@@ -62,7 +62,7 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
 
           <div className="flex items-center gap-3">
             <Button href="/add" size="sm">
-              Save a place
+              Save an experience
             </Button>
             <a
               href="/api/auth/signout"

@@ -111,7 +111,7 @@ export default async function TravelGuidePage({
       {
         '@type': 'ListItem',
         position: 1,
-        name: 'Travel Guides',
+        name: 'Explore guides',
         item: `${siteUrl}/travel-guides`,
       },
       ...(hub && destKey

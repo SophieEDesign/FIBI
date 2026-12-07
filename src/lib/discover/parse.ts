@@ -81,6 +81,8 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
       ? { ...DEFAULT_VEHICLE, imperialMpg: Math.min(200, mpg), fuelPricePencePerLitre: Math.min(500, Math.round(fuelPence)) }
       : undefined
 
+  const textQuery = (get(params, 'q') ?? '').trim().slice(0, 80) || null
+
   return {
     origin: origin ? { lat: origin.lat, lng: origin.lng } : null,
     originLabel: origin?.label ?? from,
@@ -92,6 +94,7 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
     maxMiles,
     maxMinutes,
     month: parseMonth(get(params, 'when')),
+    textQuery,
     vehicle,
   }
 }

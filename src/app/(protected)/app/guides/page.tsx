@@ -9,8 +9,8 @@ import {
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Travel Guides | FIBI',
-  description: 'Destination guides from FIBI. Save places you love into your Travel Boards.',
+  title: 'Explore guides | FIBI',
+  description: 'Destination guides from FIBI. Save experiences you love into your plans.',
 }
 
 export default async function AppGuidesHubPage() {
@@ -29,10 +29,10 @@ export default async function AppGuidesHubPage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-12">
         <section className="mb-10">
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-sky-600">
-            Travel Guides
+            Explore guides
           </p>
           <h1 className="mt-2 max-w-2xl text-3xl font-semibold tracking-[-0.028em] text-[color:var(--text-primary)] sm:text-4xl">
-            Places worth saving, organised by destination.
+            Experiences worth saving, organised by destination.
           </h1>
           <p className="mt-4 max-w-xl text-[color:var(--text-secondary)] leading-relaxed">
             Browse FIBI guides, then save what catches your eye straight into your own Travel Boards.

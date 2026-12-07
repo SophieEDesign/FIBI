@@ -100,7 +100,7 @@ export function EarlyAccessVnextEmail() {
           color: '#374151',
         }}
       >
-        <strong>What can I afford?</strong> Set a budget and see which of your
+        <strong>Find my next adventure.</strong> Set a budget and see which of your
         saves fit.
       </Text>
 

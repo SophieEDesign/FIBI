@@ -27,7 +27,7 @@ export default function CostBreakdownDemo() {
 
   return (
     <div className="rounded-2xl border border-night-700 bg-night-800 p-5 sm:p-6 shadow-soft-lg text-left">
-      <p className="text-xs uppercase tracking-wide text-mist-faint">Example, from Eastleigh</p>
+      <p className="text-xs uppercase tracking-wide text-mist-faint">Your personalised experience estimate</p>
       <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
       <p className="text-sm text-mist-muted">1 adult, 2 children (8 and 5) · day trip by car</p>
 

@@ -78,7 +78,7 @@ describe('TripCostSummary', () => {
     const html = render()
     expect(html).toMatch(/Cost for this trip/)
     expect(html).not.toMatch(/a person/)
-    expect(html).toMatch(/Add a price/)
+    expect(html).toMatch(/Estimate my visit/)
     expect(html).toMatch(/href="\/item\/a#cost"/)
     expect(html).toMatch(/2 places need a price/)
   })

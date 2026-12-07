@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl()
-  const title = 'Travel Guides | FIBI'
+  const title = 'Explore guides | FIBI'
   const description =
     'Destination guides from FIBI. Save the places you love straight into your own Travel Boards.'
 
@@ -55,14 +55,14 @@ export default async function TravelGuidesHubPage() {
             FIBI
           </Link>
           <Link href="/add" className="text-sm font-medium text-fibi-muted hover:text-fibi-text-primary">
-            Save a place
+            Save an experience
           </Link>
         </div>
       </header>
 
       <main className="flex-1">
         <section className="max-w-5xl mx-auto px-4 pt-12 pb-8 sm:pt-16">
-          <p className="text-sm text-fibi-muted mb-2">Travel Guides</p>
+          <p className="text-sm text-fibi-muted mb-2">Explore guides</p>
           <h1 className="text-3xl sm:text-4xl font-medium text-fibi-text-primary max-w-2xl leading-tight">
             Places worth saving, organised by destination.
           </h1>

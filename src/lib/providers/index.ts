@@ -101,7 +101,7 @@ class ManualFerryProvider implements FerryProvider {
 class ManualStayProvider implements StayProvider {
   readonly meta = meta('manual-stays', 'stays', 'manual', 'Type the nightly price you have found.')
   async quote(): Promise<ProviderResult> {
-    return unavailable(this.meta, 'No live room prices. Add a price per night yourself.')
+    return unavailable(this.meta, 'No live room prices. Add an estimate per night yourself.')
   }
 }
 

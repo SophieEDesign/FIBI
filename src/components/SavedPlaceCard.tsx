@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import EmbedPreview from '@/components/EmbedPreview'
@@ -17,7 +17,7 @@ interface SavedPlaceCardProps {
   onTogglePlanned: () => void
   onAddToTrip: (e: React.MouseEvent) => void
   layout?: 'vertical' | 'responsive'
-  /** What it would cost from home. "Add a price" when nobody has said. */
+  /** What it would cost from home. "Estimate my visit" when nobody has said. */
   price?: { label: string; tone: 'ok' | 'over' | 'neutral'; note?: string; href?: string } | null
 }
 
@@ -56,7 +56,7 @@ function statusMeta(item: SavedItem): { label: string; className: string } {
     }
   }
   return {
-    label: 'To plan',
+    label: 'Saved for later',
     className: 'bg-orchid-200 text-orchid-600',
   }
 }
@@ -72,7 +72,7 @@ export default function SavedPlaceCard({
   layout = 'vertical',
   price = null,
 }: SavedPlaceCardProps) {
-  const displayTitle = item.title || item.place_name || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
   const locationLine =
     [item.location_city, item.location_country].filter(Boolean).join(', ') ||
     item.place_name ||

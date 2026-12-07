@@ -225,7 +225,7 @@ export default function QuickSaveForm() {
       if (
         data.suggestedTitle &&
         (data.confidence?.title === 'high' || data.confidence?.title === 'medium') &&
-        (!currentTitle.trim() || isGenericOgTitle(currentTitle) || currentTitle.startsWith('Place from '))
+        (!currentTitle.trim() || isGenericOgTitle(currentTitle) || /^place from\s+/i.test(currentTitle) || /^experience from\s+/i.test(currentTitle))
       ) {
         setTitle(data.suggestedTitle)
       }
@@ -343,6 +343,7 @@ export default function QuickSaveForm() {
         !saveTitle.trim() ||
         isGenericOgTitle(saveTitle) ||
         /^place from\s+/i.test(saveTitle.trim()) ||
+        /^experience from\s+/i.test(saveTitle.trim()) ||
         !saveDescription.trim()
 
       if (needsMeta) {
@@ -353,10 +354,11 @@ export default function QuickSaveForm() {
           if (
             !saveTitle.trim() ||
             isGenericOgTitle(saveTitle) ||
-            /^place from\s+/i.test(saveTitle.trim())
+            /^place from\s+/i.test(saveTitle.trim()) ||
+            /^experience from\s+/i.test(saveTitle.trim())
           ) {
-            saveTitle = cleaned
-            setTitle(cleaned)
+            saveTitle = cleaned && !isGenericOgTitle(cleaned) ? cleaned : saveTitle
+            if (cleaned && !isGenericOgTitle(cleaned)) setTitle(cleaned)
           }
         }
         const caption = metadata?.description || metadata?.scrapedContent || null
@@ -588,7 +590,7 @@ export default function QuickSaveForm() {
       <main className="max-w-lg mx-auto px-4 py-10">
         <Card className="p-6 sm:p-8 space-y-6" elevation="sm">
           <div>
-            <h1 className="text-2xl font-semibold text-[color:var(--text-primary)]">Save a place</h1>
+            <h1 className="text-2xl font-semibold text-[color:var(--text-primary)]">Save an experience</h1>
             <p className="text-sm text-secondary mt-1">
               Paste a link. We&apos;ll do the rest.
             </p>
@@ -675,7 +677,7 @@ export default function QuickSaveForm() {
             {(!isAuthenticated || isAnonymous) && (
               <p className="text-xs text-secondary text-center">
                 {isAnonymous
-                  ? 'Your places are saved. '
+                  ? 'Your experiences are saved. '
                   : 'Saved on this device for now. '}
                 <Link href="/signup?redirect=/app" className="text-sky-600 hover:underline">
                   Create an account

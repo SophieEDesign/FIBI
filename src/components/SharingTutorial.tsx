@@ -106,7 +106,7 @@ export default function SharingTutorial() {
                   <p className="text-gray-700 font-medium">{isIos ? 'Open Fibi and paste' : 'Select Fibi'}</p>
                   <p className="text-sm text-gray-500">
                     {isIos
-                      ? 'Tap Save a place and paste the link'
+                      ? 'Tap Save an experience and paste the link'
                       : 'It appears in your share sheet with your other apps'}
                   </p>
                 </div>

@@ -126,14 +126,14 @@ export default function MobileMenu({ isAuthenticated, isAdmin }: MobileMenuProps
                 onClick={() => setIsOpen(false)}
                 className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
               >
-                Add Place
+                Save an experience
               </Link>
               <Link
                 href="/app/guides"
                 onClick={() => setIsOpen(false)}
                 className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
               >
-                Travel Guides
+                Explore guides
               </Link>
               <Link
                 href="/app/how-to"

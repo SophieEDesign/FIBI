@@ -56,7 +56,7 @@ export default function TripCostSummary({ places, profile, profileChecked, scena
         <p className="mt-1 text-sm text-gray-600">
           {total.knownHighPence > 0
             ? 'Not a full total yet. Fill in what is missing and it will add up.'
-            : 'Add a price to a place and the trip total builds here.'}
+            : 'Estimate a visit and the plan total builds here.'}
         </p>
       )}
 
@@ -77,7 +77,7 @@ export default function TripCostSummary({ places, profile, profileChecked, scena
             <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
               <span className="min-w-0 truncate text-gray-800">{titleOf(item)}</span>
               <Link href={`/item/${item.id}#cost`} className="shrink-0 font-medium text-accent hover:underline">
-                Add a price
+                Estimate my visit
               </Link>
             </li>
           ))}

@@ -235,16 +235,16 @@ export default function TravelGuideView({
                   href="/app"
                   className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
                 >
-                  Your places
+                  Your experiences
                 </Link>
                 <Link
                   href={guidesHome}
                   className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
                 >
-                  Travel Guides
+                  Explore guides
                 </Link>
                 <Button href="/add" variant="soft" size="sm">
-                  Save a place
+                  Save an experience
                 </Button>
               </>
             ) : (
@@ -253,10 +253,10 @@ export default function TravelGuideView({
                   href={guidesHome}
                   className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
                 >
-                  Travel Guides
+                  Explore guides
                 </Link>
                 <Button href="/add" variant="soft" size="sm">
-                  Save a place
+                  Save an experience
                 </Button>
               </>
             )}
@@ -292,7 +292,7 @@ export default function TravelGuideView({
                 <ol className="flex flex-wrap items-center gap-1.5">
                   <li>
                     <Link href={guidesHome} className="hover:text-[color:var(--text-primary)]">
-                      Travel Guides
+                      Explore guides
                     </Link>
                   </li>
                   {destinationHubSlug && destKey && (

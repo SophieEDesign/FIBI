@@ -1396,7 +1396,7 @@ export default function CalendarView({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                   </svg>
-                  New trip
+                  Create a plan
                 </button>
             </div>
 
@@ -1503,7 +1503,7 @@ export default function CalendarView({
                           }}
                           className="w-full flex items-center gap-4 px-4 py-4 rounded-[22px] text-left font-medium bg-white border border-dashed border-[color:var(--border-default)] text-secondary"
                         >
-                          New trip
+                          Create a plan
                         </button>
                       </div>
                     </div>

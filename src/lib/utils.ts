@@ -69,15 +69,40 @@ export function getHostname(url: string): string {
   }
 }
 
+/** Decode common HTML entities and numeric character references in scraped titles/captions. */
+export function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/&#8216;/g, '\u2018')
+    .replace(/&#8217;/g, '\u2019')
+    .replace(/&#8220;/g, '\u201C')
+    .replace(/&#8221;/g, '\u201D')
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = Number(code)
+      return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : _
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const n = Number.parseInt(hex, 16)
+      return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : _
+    })
+}
+
 /**
  * Clean Open Graph title by removing platform noise
  * Removes common patterns like "TikTok", "Instagram", "Watch this video", etc.
  */
 export function cleanOGTitle(title: string | null | undefined): string | null {
   if (!title) return null
-  
-  let cleaned = title.trim()
-  
+
+  let cleaned = decodeHtmlEntities(title).replace(/\s+/g, ' ').trim()
+
   // Remove platform-specific prefixes/suffixes
   const platformPatterns = [
     /^TikTok\s*[-–—]\s*/i,
@@ -95,12 +120,24 @@ export function cleanOGTitle(title: string | null | undefined): string | null {
     /^Video\s*[-–—:]\s*/i,
   ]
 
-  platformPatterns.forEach(pattern => {
+  platformPatterns.forEach((pattern) => {
     cleaned = cleaned.replace(pattern, '')
   })
 
-  // Remove extra whitespace
   cleaned = cleaned.trim()
+
+  // Full captions often land in the title field — keep a short first beat.
+  if (cleaned.length > 90) {
+    const sentence = cleaned.match(/^(.{20,90}?[.!?])(?:\s|$)/)
+    if (sentence?.[1]) {
+      cleaned = sentence[1].trim()
+    } else {
+      const cut = cleaned.slice(0, 90)
+      const lastSpace = cut.lastIndexOf(' ')
+      cleaned = (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim()
+      if (!/[.!?]$/.test(cleaned)) cleaned = `${cleaned}…`
+    }
+  }
 
   return cleaned || null
 }
@@ -111,28 +148,46 @@ export function cleanOGTitle(title: string | null | undefined): string | null {
  */
 export function isGenericOgTitle(title: string | null | undefined): boolean {
   if (!title || !title.trim()) return true
-  const t = title.trim().toLowerCase()
+  const t = decodeHtmlEntities(title).trim().toLowerCase().replace(/\s+/g, ' ')
   return (
     t === 'instagram' ||
     t === 'facebook' ||
     t === 'meta' ||
     t === 'tiktok' ||
     t === 'youtube' ||
-    t === 'tiktok - make your day' ||
-    t === 'make your day'
+    t === 'make your day' ||
+    /^tiktok\s*[-–—]\s*make your day$/.test(t) ||
+    /^instagram\s*[-–—]\s*(photo|video|post|reel)?$/.test(t) ||
+    /^experience from\s+/i.test(t) ||
+    /^place from\s+/i.test(t)
   )
 }
 
 /**
+ * Prefer a real place name over a noisy social title when showing cards.
+ */
+export function displayExperienceTitle(input: {
+  title?: string | null
+  place_name?: string | null
+  url?: string | null
+}): string {
+  const cleaned = cleanOGTitle(input.title)
+  if (cleaned && !isGenericOgTitle(cleaned)) return cleaned
+  if (input.place_name?.trim()) return input.place_name.trim()
+  if (input.url) return generateHostnameTitle(input.url)
+  return 'Untitled experience'
+}
+
+/**
  * Generate a fallback title from hostname
- * e.g. "Place from tiktok.com"
+ * e.g. "Experience from tiktok.com"
  */
 export function generateHostnameTitle(url: string): string {
   try {
     const hostname = getHostname(url)
-    return `Place from ${hostname}`
+    return `Experience from ${hostname}`
   } catch {
-    return 'Place from unknown source'
+    return 'Experience from unknown source'
   }
 }
 

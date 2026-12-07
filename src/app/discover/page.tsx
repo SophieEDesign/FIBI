@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import DiscoverSearch from '@/components/DiscoverSearch'
-import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 import ExperienceCard from '@/components/ExperienceCard'
+import { InspirationRail, MoodTile } from '@/components/InspirationRail'
 import { formatGbpWhole } from '@/lib/costing/currency'
+import { MOOD_TILES } from '@/lib/discover/editorial-images'
+import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 import { runDiscover } from '@/lib/discover/parse'
 import type { DiscoverResult } from '@/lib/discover/types'
 import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
@@ -15,10 +17,9 @@ function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? ''
 }
 
-/** Keep who, where, when and budget when moving to a single experience. */
 function carryParams(sp: SearchParams): string {
   const out = new URLSearchParams()
-  for (const key of ['from', 'when', 'adults', 'children', 'budget', 'mpg', 'fuel']) {
+  for (const key of ['from', 'when', 'adults', 'children', 'budget', 'mpg', 'fuel', 'category', 'stay', 'miles', 'hours', 'q']) {
     const value = one(sp[key])
     if (value) out.set(key, value)
   }
@@ -33,31 +34,42 @@ function partyText(adults: number, childAges: number[]): string {
   return adults === 0 ? c : `${a}, ${c}`
 }
 
-function Group({
+function take(results: DiscoverResult[], ids: string[]): DiscoverResult[] {
+  const map = new Map(results.map((r) => [r.item.id, r]))
+  return ids.map((id) => map.get(id)).filter((r): r is DiscoverResult => Boolean(r))
+}
+
+function Section({
   title,
-  hint,
+  subtitle,
   results,
   hrefFor,
   hasOrigin,
+  featuredFirst = false,
 }: {
   title: string
-  hint?: string
+  subtitle?: string
   results: DiscoverResult[]
   hrefFor: (id: string) => string
   hasOrigin: boolean
+  featuredFirst?: boolean
 }) {
   if (results.length === 0) return null
   return (
-    <section className="mt-10" aria-label={title}>
-      <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
-          {title} <span className="text-mist-faint font-normal text-base">{results.length}</span>
-        </h2>
-        {hint ? <p className="text-sm text-mist-muted">{hint}</p> : null}
+    <section className="mt-12 sm:mt-16" aria-label={title}>
+      <div className="mb-5">
+        <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em] leading-tight">{title}</h2>
+        {subtitle ? <p className="mt-1.5 text-mist-muted">{subtitle}</p> : null}
       </div>
-      <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {results.map((r) => (
-          <ExperienceCard key={r.item.id} result={r} detailHref={hrefFor(r.item.id)} hasOrigin={hasOrigin} />
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {results.map((r, index) => (
+          <ExperienceCard
+            key={r.item.id}
+            result={r}
+            detailHref={hrefFor(r.item.id)}
+            hasOrigin={hasOrigin}
+            featured={featuredFirst && index === 0}
+          />
         ))}
       </div>
     </section>
@@ -66,14 +78,21 @@ function Group({
 
 export default async function DiscoverPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams
-  const [response, approvedBoards] = await Promise.all([
-    runDiscover(sp),
-    listApprovedDirectoryBoards(),
-  ])
+  const [response, approvedBoards] = await Promise.all([runDiscover(sp), listApprovedDirectoryBoards()])
   const { query, results, located, hiddenByDate } = response
   const featuredBoards = approvedBoards.slice(0, 3)
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
+  const hasFilters = Boolean(
+    one(sp.from) ||
+      one(sp.budget) ||
+      one(sp.category) ||
+      one(sp.stay) ||
+      one(sp.miles) ||
+      one(sp.hours) ||
+      one(sp.q) ||
+      (one(sp.when) && one(sp.when) !== 'any')
+  )
 
   const defaults: DiscoverSearchDefaults = {
     ...EMPTY_DEFAULTS,
@@ -95,24 +114,74 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const might = results.filter((r) => r.verdict === 'might_fit')
   const over = results.filter((r) => r.verdict === 'over')
 
-  return (
-    <div className="bg-aurora">
-      <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14">
-        <p className="text-sm font-medium text-sky-300">Discover</p>
-        <h1 className="mt-2 text-[34px] sm:text-[48px] leading-[1.08] font-semibold tracking-[-0.03em]">
-          What can I afford?
-        </h1>
-        <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist-muted">
-          Tell us where you are starting from, who is coming and your budget. We will show things worth doing, and
-          roughly what each one costs you.
-        </p>
+  const trending = take(results, ['edinburgh-fringe', 'newquay-surf-lesson', 'borough-market', 'bath-weekend', 'longleat', 'winter-wonderland'])
+  const nearOrPopular = located
+    ? [...results].sort((a, b) => (a.distance?.roadMiles ?? 9999) - (b.distance?.roadMiles ?? 9999)).slice(0, 6)
+    : take(results, ['new-forest', 'durdle-door', 'brighton-seafront', 'cotswolds-village', 'stonehenge', 'whitby-fish-and-chips'])
+  const worthJourney = take(results, ['snowdonia-walk', 'lake-district-weekend', 'pembrokeshire-camping', 'cornwall-week', 'edinburgh-weekend'])
+  const freeThings = results.filter((r) => r.item.adultTicketPence === 0).slice(0, 6)
+  const forKids = take(results, ['longleat', 'warner-studio-tour', 'eden-project', 'winter-wonderland', 'disneyland-paris'])
+  const foodDrink = results.filter((r) => r.item.category === 'restaurant').slice(0, 6)
+  const events = results.filter((r) => ['festival', 'event', 'concert', 'sport'].includes(r.item.category)).slice(0, 6)
 
-        <div className="mt-6 rounded-2xl border border-night-700 bg-night-800/80 p-4 sm:p-6 shadow-soft-lg">
-          <DiscoverSearch defaults={defaults} idPrefix="page" />
+  return (
+    <div className="bg-night-950 min-h-screen">
+      <section className="bg-aurora overflow-hidden">
+        <div className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-10 sm:pb-14">
+          <p className="text-sm font-medium text-sky-300">Discover</p>
+          <h1 className="mt-2 max-w-3xl text-[36px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em]">
+            What would you love to do?
+          </h1>
+          <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist-muted">
+            Browse beautiful experiences first. Filters are optional — use them only when you want to refine.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {[
+              { href: '/discover?category=day_out', label: 'Days out' },
+              { href: '/discover?category=festival', label: 'Festivals' },
+              { href: '/discover?category=restaurant', label: 'Food & drink' },
+              { href: '/discover?stay=overnight', label: 'Getaways' },
+              { href: '/discover?category=activity', label: 'Adventure' },
+              { href: '/travel-guides', label: 'Hidden gems' },
+            ].map((chip) => (
+              <Link
+                key={chip.href}
+                href={chip.href}
+                className="inline-flex h-9 items-center rounded-full border border-night-600 bg-night-800/70 px-3.5 text-[13px] font-medium text-mist-muted hover:border-sky-400/50 hover:text-mist transition-colors"
+              >
+                {chip.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </section>
 
-      <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pb-6" aria-live="polite">
+      <div className="max-w-[1180px] mx-auto px-5 sm:px-8 -mt-4 relative z-10">
+        <details
+          className="rounded-2xl border border-night-700 bg-night-800/95 backdrop-blur shadow-soft-lg overflow-hidden"
+          open={hasFilters}
+        >
+          <summary className="cursor-pointer select-none list-none px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-mist">
+              {hasFilters ? 'Filters on · refine your browse' : 'Optional filters · location, date, budget and more'}
+            </span>
+            <span className="text-xs text-sky-300">{hasFilters ? 'Edit' : 'Open'}</span>
+          </summary>
+          <div className="border-t border-night-700 px-4 sm:px-6 py-5">
+            <DiscoverSearch defaults={defaults} idPrefix="page" />
+          </div>
+        </details>
+      </div>
+
+      <div className="pt-12 sm:pt-14">
+        <InspirationRail title="What's your mood?" subtitle="Jump straight into a feeling.">
+          {MOOD_TILES.map((mood) => (
+            <MoodTile key={mood.id} href={mood.href} title={mood.title} image={mood.image} />
+          ))}
+        </InspirationRail>
+      </div>
+
+      <section className="max-w-[1180px] mx-auto px-5 sm:px-8 pb-16" aria-live="polite">
         {!located && query.originLabel ? (
           <p className="mt-8 rounded-xl border border-night-700 bg-night-800 p-4 text-sm text-mist-muted" role="status">
             We couldn&apos;t find &ldquo;{query.originLabel}&rdquo;. Try a postcode such as SO50 5AA, or a town.
@@ -121,8 +190,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
         {located ? (
           <p className="mt-8 text-sm text-mist-muted" data-testid="search-summary">
-            From <span className="text-mist font-medium">{query.originLabel}</span> ·{' '}
-            {partyText(query.adults, query.childAges)}
+            From <span className="text-mist font-medium">{query.originLabel}</span> · {partyText(query.adults, query.childAges)}
             {budgetSet ? (
               <>
                 {' '}
@@ -132,38 +200,18 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           </p>
         ) : (
           <p className="mt-8 text-sm text-mist-muted">
-            Browsing {results.length} experiences. Add a starting point above to see what each one would cost you.
+            Browsing {results.length} experiences. Add a starting point only if you want personalised journey costs.
           </p>
         )}
 
         {grouped ? (
           <>
-            <Group
-              title="Within your budget"
-              hint="Even the top of the range fits."
-              results={fits}
-              hrefFor={hrefFor}
-              hasOrigin={located}
-            />
-            <Group
-              title="Close to your budget"
-              hint="The low end fits. The high end does not."
-              results={borderline}
-              hrefFor={hrefFor}
-              hasOrigin={located}
-            />
-            <Group
-              title="Might fit, but a price is missing"
-              hint="We will not guess. Add the missing price to find out."
-              results={might}
-              hrefFor={hrefFor}
-              hasOrigin={located}
-            />
+            <Section title="Within your budget" subtitle="Even the top of the range fits." results={fits} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
+            <Section title="Close to your budget" subtitle="The low end fits. The high end does not." results={borderline} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Almost ready to price" subtitle="A figure is still missing." results={might} hrefFor={hrefFor} hasOrigin={located} />
             {over.length > 0 ? (
-              <details className="mt-10">
-                <summary className="cursor-pointer text-sm text-sky-300 select-none">
-                  Show {over.length} over your budget
-                </summary>
+              <details className="mt-12">
+                <summary className="cursor-pointer text-sm text-sky-300 select-none">Show {over.length} over your budget</summary>
                 <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {over.map((r) => (
                     <ExperienceCard key={r.item.id} result={r} detailHref={hrefFor(r.item.id)} hasOrigin={located} />
@@ -171,58 +219,66 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 </div>
               </details>
             ) : null}
-            {results.length === 0 ? (
-              <p className="mt-10 text-mist-muted">Nothing matches those filters yet. Try a wider search.</p>
-            ) : null}
+            {results.length === 0 ? <p className="mt-10 text-mist-muted">Nothing matches those filters yet. Try a wider browse.</p> : null}
           </>
-        ) : (
-          <Group
-            title={located ? 'Things to do, cheapest first' : 'Popular experiences'}
+        ) : hasFilters ? (
+          <Section
+            title={located ? 'Experiences for you' : 'Matching experiences'}
             results={results}
             hrefFor={hrefFor}
             hasOrigin={located}
+            featuredFirst
           />
+        ) : (
+          <>
+            <Section title="Trending experiences" subtitle="Things people are saving and talking about." results={trending} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
+            <Section
+              title={located ? 'Closer to you' : 'Popular near home'}
+              subtitle={located ? 'Sorted by journey from your starting point.' : 'Easy inspiration for a day out.'}
+              results={nearOrPopular}
+              hrefFor={hrefFor}
+              hasOrigin={located}
+            />
+            <Section title="Make some memories" subtitle="Festivals, concerts and events worth planning around." results={events} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Worth the journey" subtitle="Weekends and escapes that repay the miles." results={worthJourney} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Food & drink" subtitle="Markets, meals and places worth tasting." results={foodDrink} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Something for the kids" subtitle="Days out that work for mixed ages." results={forKids} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Free things to do" subtitle="The experience is the point. Entry costs little or nothing." results={freeThings} hrefFor={hrefFor} hasOrigin={located} />
+          </>
         )}
 
         {hiddenByDate > 0 ? (
           <p className="mt-8 text-sm text-mist-faint">
-            {hiddenByDate} recurring {hiddenByDate === 1 ? 'experience is' : 'experiences are'} not running in the month you
-            chose.
+            {hiddenByDate} recurring {hiddenByDate === 1 ? 'experience is' : 'experiences are'} not running in the month you chose.
           </p>
         ) : null}
 
         {featuredBoards.length > 0 ? (
-          <section className="mt-14" aria-label="Community collections">
-            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+          <section className="mt-16" aria-label="Community collections">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap mb-5">
               <div>
-                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
-                  Community collections
-                </h2>
-                <p className="text-sm text-mist-muted mt-0.5">
-                  Reviewed trip boards shared by fellow travellers.
-                </p>
+                <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Community discoveries</h2>
+                <p className="text-sm text-mist-muted mt-1">Trip boards shared by fellow travellers.</p>
               </div>
               <Link href="/collections" className="text-sm text-sky-300 hover:text-sky-200">
                 See all collections →
               </Link>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               {featuredBoards.map((board) => (
                 <Link
                   key={board.id}
                   href={`/board/${board.public_slug}`}
-                  className="rounded-2xl border border-night-700 bg-night-800/80 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3"
+                  className="rounded-[22px] border border-night-700 bg-night-800 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3 min-h-[160px]"
                 >
                   <div>
                     <p className="text-xs text-mist-faint">
-                      {board.place_count} {board.place_count === 1 ? 'place' : 'places'}
+                      {board.place_count} {board.place_count === 1 ? 'experience' : 'experiences'}
                       {board.primary_city ? ` · ${board.primary_city}` : ''}
                     </p>
                     <h3 className="mt-1 text-base font-semibold text-mist">{board.name}</h3>
                     {board.public_description ? (
-                      <p className="mt-1 text-xs text-mist-muted line-clamp-2">
-                        {board.public_description}
-                      </p>
+                      <p className="mt-1 text-xs text-mist-muted line-clamp-2">{board.public_description}</p>
                     ) : null}
                   </div>
                   <p className="text-xs text-mist-faint">By {board.author_name}</p>
@@ -232,10 +288,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           </section>
         ) : null}
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-night-700/80 bg-night-900/60 px-5 py-4 text-sm">
-          <p className="text-mist-muted">
-            Know a place or event that belongs in Discover?
-          </p>
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-night-700/80 bg-night-900/60 px-5 py-4 text-sm">
+          <p className="text-mist-muted">Know an experience that belongs in Discover?</p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/collections" className="text-sky-300 hover:text-sky-200">
               Browse collections
@@ -244,27 +298,32 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               href="/discover/submit"
               className="inline-flex items-center h-9 px-4 rounded-full border border-night-600 text-xs font-medium text-mist hover:bg-night-800 transition-colors"
             >
-              Suggest a place
+              Suggest an experience
             </Link>
           </div>
         </div>
 
-        <div className="mt-10 rounded-2xl border border-night-700 bg-night-800 p-6 sm:p-8 text-center">
-          <h2 className="text-2xl font-semibold tracking-tight">Found something you love?</h2>
-          <p className="mt-2 text-mist-muted">Save it, check the cost, then plan it. Free to start.</p>
-          <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 transition"
-            >
-              Join free
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-700 transition-colors"
-            >
-              Sign in
-            </Link>
+        <div className="mt-10 rounded-[22px] border border-night-700 overflow-hidden relative min-h-[220px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/editorial/adventure.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-night-950/60" />
+          <div className="relative p-6 sm:p-10 text-center">
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Found something you love?</h2>
+            <p className="mt-2 text-mist/90">Save it, plan it, then go. Free to start.</p>
+            <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                href="/signup"
+                className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 transition"
+              >
+                Join free
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-800/80 transition-colors"
+              >
+                Sign in
+              </Link>
+            </div>
           </div>
         </div>
       </section>

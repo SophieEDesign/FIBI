@@ -78,7 +78,7 @@ describe('saved budget filters', () => {
 
   it('never calls an unpriced place affordable', () => {
     const p = price(durdleDoor, null, 100000)
-    expect(p.label).toBe('Add a price')
+    expect(p.label).toBe('Estimate my visit')
     expect(p.verdict).not.toBe('fits')
   })
 

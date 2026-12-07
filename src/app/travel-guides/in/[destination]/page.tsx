@@ -18,12 +18,12 @@ export async function generateMetadata({
 
   if (!hub) {
     return {
-      title: 'Travel Guides | FIBI',
+      title: 'Explore guides | FIBI',
       robots: { index: false },
     }
   }
 
-  const title = `Travel Guides: ${hub.label} | FIBI`
+  const title = `Explore guides: ${hub.label} | FIBI`
   const description = `FIBI travel guides for ${hub.label}. Save places into your own Travel Boards.`
   const url = `${siteUrl}/travel-guides/in/${hub.slug}`
 
@@ -64,7 +64,7 @@ export default async function DestinationGuidesPage({
       {
         '@type': 'ListItem',
         position: 1,
-        name: 'Travel Guides',
+        name: 'Explore guides',
         item: `${siteUrl}/travel-guides`,
       },
       {
@@ -99,7 +99,7 @@ export default async function DestinationGuidesPage({
       <main className="flex-1 max-w-5xl mx-auto px-4 pt-12 pb-16 w-full">
         <nav className="text-xs text-fibi-muted mb-4" aria-label="Breadcrumb">
           <Link href="/travel-guides" className="hover:text-fibi-text-primary">
-            Travel Guides
+            Explore guides
           </Link>
           <span aria-hidden> / </span>
           <span className="text-fibi-text-primary">{hub.label}</span>
@@ -109,7 +109,7 @@ export default async function DestinationGuidesPage({
           Guides for {hub.label}
         </h1>
         <p className="mt-3 text-fibi-muted max-w-xl leading-relaxed">
-          {hub.guides.length} guides. Save places into your own Travel Boards whenever you are ready.
+          {hub.guides.length} guides. Save experiences into your own plans whenever you are ready.
         </p>
 
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-10">
