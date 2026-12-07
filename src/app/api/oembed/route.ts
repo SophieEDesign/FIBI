@@ -4,9 +4,9 @@ import { extractOgMetaFromHtml } from '@/lib/og-meta'
 import {
   fetchTikTokMetadata,
   isTikTokCanonicalVideoUrl,
-  isTikTokUrl,
   resolveTikTokCanonicalUrl,
 } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'

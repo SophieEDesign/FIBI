@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 import { extractOgMetaFromHtml } from '@/lib/og-meta'
-import { fetchTikTokMetadata, isTikTokUrl } from '@/lib/tiktok-oembed'
+import { fetchTikTokMetadata } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
 
 interface MetadataResponse {

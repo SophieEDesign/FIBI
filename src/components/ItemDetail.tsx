@@ -11,7 +11,7 @@ import {
   isHostedThumbnailUrl,
   requestPersistThumbnail,
 } from '@/lib/persist-thumbnail-client'
-import { isTikTokUrl } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'
 import SavedItemCostPanel from '@/components/SavedItemCostPanel'

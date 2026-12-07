@@ -29,6 +29,7 @@
     "react-dom": "^19.0.0",
     "react-email": "^5.2.8",
     "resend": "^6.9.2",
+    "server-only": "^0.0.1",
     "svix": "^1.86.0",
     "web-push": "^3.6.7"
   },

@@ -3,7 +3,7 @@
  * and short links (vm./vt./t/) do not work with oEmbed until resolved to a video ID.
  */
 
-import { hostnameAllowedBySuffix } from '@/lib/ssrf'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 
 export type TikTokOEmbedResult = {
   title: string | null
@@ -61,15 +61,6 @@ export function isTikTokShellTitle(title: string | null | undefined): boolean {
     t === 'make your day' ||
     /^tiktok\s*[-–—]\s*make your day$/i.test(t)
   )
-}
-
-export function isTikTokUrl(url: string): boolean {
-  try {
-    const host = new URL(url).hostname.toLowerCase()
-    return hostnameAllowedBySuffix(host, ['tiktok.com'])
-  } catch {
-    return false
-  }
 }
 
 /** Extract numeric video/photo id from path or share query params. */
@@ -185,8 +176,8 @@ async function probeTikTokUrl(url: string): Promise<string | null> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 8000)
   try {
-    // Dynamic import keeps Node SSRF helpers out of the client webpack graph.
-    const { safeFetchWithRedirects } = await import('@/lib/ssrf')
+    // webpackIgnore: never pull Node SSRF into the client bundle.
+    const { safeFetchWithRedirects } = await import(/* webpackIgnore: true */ '@/lib/ssrf')
     const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
       signal: controller.signal,
@@ -290,7 +281,7 @@ async function fetchTikTokPageMetadata(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
-    const { safeFetchWithRedirects } = await import('@/lib/ssrf')
+    const { safeFetchWithRedirects } = await import(/* webpackIgnore: true */ '@/lib/ssrf')
     const { response } = await safeFetchWithRedirects(videoUrl, {
       method: 'GET',
       signal: controller.signal,

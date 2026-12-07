@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { calculateCost, formatGbp, fuelCostPence, ManualRouteProvider, parseCostEstimateInput, poundsToPence } from '@/lib/costing'
 import type { CostEstimateInput } from '@/lib/costing'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { isUrlSafeForFetch } from '@/lib/ssrf-shared'
 import { parseTravelProfileInput } from '@/lib/travel-profile'
 
 const fixture: CostEstimateInput = {
