@@ -66,7 +66,16 @@ Used by `GET /api/cron/email-automations` (daily) and `GET /api/cron/email-campa
 |----------|----------|--------|
 | `CRON_KEY` or `CRON_SECRET` | Yes | Bearer token for cron auth; min 16 characters. Set the same value in Vercel Cron’s “CRON_SECRET” if using Vercel Cron. |
 
-## Security
+## Phase 1 costing
+
+No new paid API is required. Driving cost uses a distance the user types. UK postcode centroids, when a postcode is saved, come from the free Postcodes.io service and need no key.
+
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `GOOGLE_ROUTES_API_KEY` | No | Not called. Reserved for a later live route adapter. |
+| `ENABLE_GOOGLE_ROUTES` | No | Must be the string `true` before any live route adapter is allowed to run. It does not run today. |
+
+Do not put home postcodes, child ages or cost totals into analytics.
 
 - **Never** use `NEXT_PUBLIC_` for: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CONFIRM_EMAIL_SECRET`, `EMAIL_UNSUB_SECRET`, `CRON_KEY`, `CRON_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_PLACES_API_KEY`, `TURNSTILE_SECRET_KEY`, `VAPID_PRIVATE_KEY`, or any Meta tokens. Those must be server-only.
 - Client-safe (may be `NEXT_PUBLIC_`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
