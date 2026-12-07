@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/useAuth'
 import { createClient } from '@/lib/supabase/client'
 import InstallOnPhone from '@/components/InstallOnPhone'
+import TravelProfileForm from '@/components/TravelProfileForm'
 
 interface UserStats {
   totalPlaces: number
@@ -191,7 +192,7 @@ export default function ProfilePage() {
         {/* Header */}
         <header className="mb-6">
           <h1 className="text-xl md:text-2xl font-bold text-gray-900">Profile</h1>
-          <p className="text-xs md:text-sm text-gray-500 mt-0.5">Your personal travel space</p>
+          <p className="text-xs md:text-sm text-gray-500 mt-0.5">Your home base for the things you want to do</p>
         </header>
 
         {/* Error Message */}
@@ -316,6 +317,8 @@ export default function ProfilePage() {
             <p className="text-xs text-gray-500 mt-1">Product updates and tips</p>
           </div>
         </section>
+
+        <TravelProfileForm />
 
         {/* Stats Section */}
         <section className="bg-white rounded-xl p-4 md:p-6 mb-4 shadow-sm">

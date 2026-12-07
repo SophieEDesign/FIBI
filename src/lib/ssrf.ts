@@ -38,7 +38,12 @@ const BLOCKED_HOSTNAME_PATTERNS = [
 export function isUrlSafeForFetch(url: string): boolean {
   try {
     const parsed = new URL(url)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false
+    }
+
     const hostname = parsed.hostname.toLowerCase()
+    if (!hostname) return false
 
     if (BLOCKED_HOSTNAMES.has(hostname)) {
       return false

@@ -14,6 +14,8 @@ import {
 import { isTikTokUrl } from '@/lib/tiktok-oembed'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'
+import CostEstimateCard from '@/components/CostEstimateCard'
+import ExperienceKindField from '@/components/ExperienceKindField'
 
 interface ItemDetailProps {
   itemId: string
@@ -1464,6 +1466,12 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               </div>
 
             <div className="space-y-6">
+
+            <ExperienceKindField itemId={itemId} initialKind={item.experience_kind} />
+            <CostEstimateCard
+              savedItemId={itemId}
+              placeLabel={item.place_name || item.title || 'this experience'}
+            />
 
             {/* Notes */}
             <div>

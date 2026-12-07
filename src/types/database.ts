@@ -19,6 +19,12 @@ export interface SavedItem {
   liked?: boolean
   visited?: boolean
   planned?: boolean
+  /** Optional kind. Categories stay as they are. */
+  experience_kind?: string | null
+  official_url?: string | null
+  venue_name?: string | null
+  location_confirmed?: boolean | null
+  pricing_notes?: string | null
   notes: string | null
   planned_date: string | null
   itinerary_id: string | null
