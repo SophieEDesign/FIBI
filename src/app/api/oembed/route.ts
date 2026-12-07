@@ -101,90 +101,77 @@ async function fetchTikTokOEmbed(url: string): Promise<OEmbedResponse> {
 }
 
 async function fetchInstagramOEmbed(url: string): Promise<OEmbedResponse> {
+  const empty: OEmbedResponse = {
+    html: undefined,
+    thumbnail_url: undefined,
+    author_name: undefined,
+    title: undefined,
+    provider_name: undefined,
+  }
+
   try {
-    // Instagram oEmbed requires Facebook Graph API access token
+    // Meta supports tokenless Instagram oEmbed as of May 2026. Prefer that —
+    // title/thumbnail were removed from the response anyway (Nov 2025); we use
+    // OG scrape for picture/caption. An optional token remains for higher limits.
     const accessToken = process.env.FACEBOOK_ACCESS_TOKEN || process.env.INSTAGRAM_ACCESS_TOKEN
-    
-    if (!accessToken) {
-      console.warn('Instagram oEmbed requires Facebook Graph API access token (FACEBOOK_ACCESS_TOKEN or INSTAGRAM_ACCESS_TOKEN)')
-      // Return empty response (not an error) - will fallback to generic metadata extraction
+    const tokenLooksValid = !!accessToken && accessToken.length >= 40
+
+    const endpoints = [
+      `https://graph.facebook.com/v25.0/instagram_oembed?url=${encodeURIComponent(url)}`,
+      ...(tokenLooksValid
+        ? [
+            `https://graph.facebook.com/v25.0/instagram_oembed?url=${encodeURIComponent(url)}&access_token=${encodeURIComponent(accessToken!)}`,
+          ]
+        : []),
+    ]
+
+    for (const oembedUrl of endpoints) {
+      const response = await fetch(oembedUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; FibiBot/1.0)',
+        },
+        cache: 'no-store',
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => '')
+        let errorData: { error?: { code?: number; message?: string } } = {}
+        try {
+          errorData = JSON.parse(errorText)
+        } catch {
+          // ignore
+        }
+
+        const code = errorData.error?.code
+        const message = errorData.error?.message || errorText.substring(0, 100)
+        // 190 invalid token → try next endpoint / fall through to OG
+        if (code === 190 || code === 10 || code === 200) {
+          console.debug('Instagram oEmbed unavailable:', message)
+          continue
+        }
+        console.debug(`Instagram oEmbed failed: ${response.status}`, message)
+        continue
+      }
+
+      const data = await response.json()
+      // Current IG oEmbed is embed-html only (no thumbnail_url / title).
+      // Returning html still helps consumers; OG scrape fills picture + caption.
+      if (!data.html && !data.thumbnail_url && !data.title) {
+        continue
+      }
       return {
-        html: undefined,
-        thumbnail_url: undefined,
-        author_name: undefined,
-        title: undefined,
-        provider_name: undefined,
+        html: data.html || undefined,
+        thumbnail_url: data.thumbnail_url || undefined,
+        author_name: data.author_name || undefined,
+        title: data.title || undefined,
+        provider_name: 'Instagram',
       }
     }
 
-    // Facebook Graph API Instagram oEmbed endpoint
-    // https://developers.facebook.com/docs/instagram/oembed
-    const oembedUrl = `https://graph.facebook.com/v18.0/instagram_oembed?url=${encodeURIComponent(url)}&access_token=${encodeURIComponent(accessToken)}`
-    
-    const response = await fetch(oembedUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; FibiBot/1.0)',
-      },
-      next: { revalidate: 3600 }, // Cache for 1 hour
-    })
-
-    if (!response.ok) {
-      // Check for specific error codes that indicate API not approved
-      const errorText = await response.text().catch(() => '')
-      let errorData: any = {}
-      try {
-        errorData = JSON.parse(errorText)
-      } catch {
-        // If parsing fails, use empty object
-      }
-      
-      // Common error codes:
-      // - 190: Invalid OAuth access token
-      // - 10: Permission denied (app not approved)
-      // - 200: Permissions error
-      const isApiNotApproved = errorData.error?.code === 10 || 
-                               errorData.error?.code === 200 ||
-                               errorData.error?.message?.toLowerCase().includes('permission') ||
-                               errorData.error?.message?.toLowerCase().includes('not approved')
-      
-      // Log at debug to avoid log noise; Meta oEmbed requires App Review approval
-      if (isApiNotApproved) {
-        console.debug('Instagram oEmbed: API not approved (Meta App Review required). Falling back to metadata.')
-      } else {
-        console.warn(`Instagram oEmbed failed: ${response.status}`, errorData.error?.message || errorText.substring(0, 100))
-      }
-      
-      // Return empty response (not an error) - will fallback to generic metadata extraction
-      return {
-        html: undefined,
-        thumbnail_url: undefined,
-        author_name: undefined,
-        title: undefined,
-        provider_name: undefined,
-      }
-    }
-
-    const data = await response.json()
-    
-    // Instagram oEmbed might not always return thumbnail_url
-    // The LinkPreview component will fetch OG metadata as fallback
-    return {
-      html: data.html,
-      thumbnail_url: data.thumbnail_url || undefined, // Explicitly set to undefined if not present
-      author_name: data.author_name,
-      title: data.title,
-      provider_name: 'Instagram',
-    }
+    return empty
   } catch (error) {
     console.error('Instagram oEmbed error:', error)
-    // Return empty response (not an error) - will fallback to generic metadata extraction
-    return {
-      html: undefined,
-      thumbnail_url: undefined,
-      author_name: undefined,
-      title: undefined,
-      provider_name: undefined,
-    }
+    return empty
   }
 }
 

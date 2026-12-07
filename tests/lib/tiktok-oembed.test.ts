@@ -63,6 +63,7 @@ describe('tiktok-oembed helpers', () => {
         'webapp.video-detail': {
           itemInfo: {
             itemStruct: {
+              id: '7612124153478499604',
               desc: 'Europe’s Hidden Paradise',
               author: { uniqueId: 'fortiqos' },
               video: {
@@ -79,6 +80,32 @@ describe('tiktok-oembed helpers', () => {
     expect(result?.image).toBe('https://cdn.example/origin.jpg')
     expect(result?.title).toBe('Europe’s Hidden Paradise')
     expect(result?.author_name).toBe('fortiqos')
+    expect(result?.canonical_url).toBe(
+      'https://www.tiktok.com/@fortiqos/video/7612124153478499604'
+    )
+  })
+
+  it('falls back to zoomCover when originCover is missing', () => {
+    const payload = {
+      __DEFAULT_SCOPE__: {
+        'webapp.video-detail': {
+          itemInfo: {
+            itemStruct: {
+              id: '1',
+              desc: 'Zoom cover only',
+              author: { uniqueId: 'x' },
+              video: {
+                zoomCover: { '720': 'https://cdn.example/zoom720.jpg' },
+              },
+            },
+          },
+        },
+      },
+    }
+    const html = `<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${JSON.stringify(payload)}</script>`
+    const result = extractTikTokMetadataFromHtml(html)
+    expect(result?.image).toBe('https://cdn.example/zoom720.jpg')
+    expect(result?.title).toBe('Zoom cover only')
   })
 
   it('detects shell titles', () => {
