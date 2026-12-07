@@ -17,6 +17,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Allow importing server-only modules in node tests
+      'server-only': path.resolve(__dirname, './tests/mocks/server-only.ts'),
     },
   },
 })

@@ -110,6 +110,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     }
 
     const admin = getAdminSupabase()
+
+    // Keep community suggestions (anonymised), but remove any public credit name first.
+    await admin
+      .from('experience_submissions')
+      .update({ show_credit: false, credit_display_name: null })
+      .eq('submitted_by', id)
+
     const { error } = await admin.auth.admin.deleteUser(id)
     if (error) {
       console.error('deleteUser', error)

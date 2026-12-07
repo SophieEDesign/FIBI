@@ -31,7 +31,7 @@ type GoogleMapsMarker = any
 
 const UNPLANNED = 'unplanned'
 
-const MAP_STYLE = [
+export const MAP_STYLE = [
   { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
   { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'simplified' }] },
@@ -66,7 +66,7 @@ function formatRange(start?: string | null, end?: string | null): string | null 
 }
 
 /** Loads the Google Maps script once (same key and loader approach as MapView). */
-function useGoogleMaps(): boolean {
+export function useGoogleMaps(): boolean {
   const [loaded, setLoaded] = useState(false)
   useEffect(() => {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY

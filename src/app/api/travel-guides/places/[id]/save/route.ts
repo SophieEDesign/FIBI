@@ -91,16 +91,40 @@ export async function POST(
       })
     }
 
-    const { data: inserted, error: insertError } = await supabase
+    const baseInsert = {
+      user_id: user.id,
+      ...fields,
+      itinerary_id: null,
+      trip_position: null,
+    }
+    const withCanonical = guidePlace.experience_id
+      ? {
+          ...baseInsert,
+          experience_id: guidePlace.experience_id,
+          experience_match_status: 'linked' as const,
+        }
+      : baseInsert
+
+    let insertRes = await supabase
       .from('saved_items')
-      .insert({
-        user_id: user.id,
-        ...fields,
-        itinerary_id: null,
-        trip_position: null,
-      })
+      .insert(withCanonical)
       .select('id')
       .single()
+
+    if (
+      insertRes.error &&
+      guidePlace.experience_id &&
+      (insertRes.error.code === '42703' ||
+        /column .*experience_id.* does not exist|schema cache/i.test(insertRes.error.message))
+    ) {
+      insertRes = await supabase
+        .from('saved_items')
+        .insert(baseInsert)
+        .select('id')
+        .single()
+    }
+
+    const { data: inserted, error: insertError } = insertRes
 
     if (insertError || !inserted) {
       console.error('Save guide place error:', insertError)

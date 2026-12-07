@@ -49,17 +49,17 @@ export default function GuestSavedPage() {
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-fibi-muted">
+      <div className="min-h-screen flex items-center justify-center text-secondary">
         Loading…
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-fibi-bg-light flex flex-col">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b border-gray-100">
         <div className="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link href="/" className="text-xl font-semibold text-fibi-text-primary">
+          <Link href="/" className="text-xl font-semibold text-foreground">
             FIBI
           </Link>
           <Link
@@ -73,18 +73,18 @@ export default function GuestSavedPage() {
 
       <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-8 space-y-8">
         <div>
-          <h1 className="text-2xl font-semibold text-fibi-text-primary">Your saves</h1>
-          <p className="text-sm text-fibi-muted mt-1">
+          <h1 className="text-2xl font-semibold text-foreground">Your saves</h1>
+          <p className="text-sm text-secondary mt-1">
             On this device for now. Create an account to keep them across phones.
           </p>
         </div>
 
         {saves.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center space-y-4">
-            <p className="text-fibi-muted">No saved places yet. Start with something you love.</p>
+            <p className="text-secondary">No saved places yet. Start with something you love.</p>
             <Link
               href="/add"
-              className="inline-block bg-accent text-white px-6 py-3 rounded-full font-medium"
+              className="inline-block bg-accent text-[var(--accent-fg)] px-6 py-3 rounded-full font-medium"
             >
               Try a save
             </Link>
@@ -93,7 +93,7 @@ export default function GuestSavedPage() {
           <>
             {Object.entries(grouped.withCity).map(([city, items]) => (
               <section key={city}>
-                <h2 className="text-sm font-medium text-fibi-muted uppercase tracking-wide mb-3">
+                <h2 className="text-sm font-medium text-secondary uppercase tracking-wide mb-3">
                   {city}
                 </h2>
                 <ul className="space-y-2">
@@ -106,7 +106,7 @@ export default function GuestSavedPage() {
 
             {grouped.needsPin.length > 0 && (
               <section>
-                <h2 className="text-sm font-medium text-fibi-muted uppercase tracking-wide mb-3">
+                <h2 className="text-sm font-medium text-secondary uppercase tracking-wide mb-3">
                   Needs a location
                 </h2>
                 <ul className="space-y-2">
@@ -121,16 +121,16 @@ export default function GuestSavedPage() {
 
         {saves.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center space-y-3">
-            <p className="text-sm text-fibi-muted">
+            <p className="text-sm text-secondary">
               Ready to keep these? We&apos;ll move them into your account.
             </p>
             <Link
               href="/signup?redirect=/app"
-              className="inline-block bg-accent text-white px-6 py-3 rounded-full font-medium"
+              className="inline-block bg-accent text-[var(--accent-fg)] px-6 py-3 rounded-full font-medium"
             >
               Create an account
             </Link>
-            <p className="text-xs text-fibi-muted">
+            <p className="text-xs text-secondary">
               Already have one?{' '}
               <Link href="/login?redirect=/app" className="text-fibi-primary hover:underline">
                 Sign in
@@ -164,11 +164,11 @@ function GuestSaveRow({
         <div className="w-14 h-14 rounded-lg bg-fibi-blue-light/30 shrink-0" />
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-fibi-text-primary truncate">
+        <p className="text-sm font-medium text-foreground truncate">
           {save.title || save.place_name || 'Saved place'}
         </p>
         {save.notes && (
-          <p className="text-xs text-fibi-muted mt-0.5 line-clamp-2">{save.notes}</p>
+          <p className="text-xs text-secondary mt-0.5 line-clamp-2">{save.notes}</p>
         )}
         <a
           href={save.url}
@@ -182,7 +182,7 @@ function GuestSaveRow({
       <button
         type="button"
         onClick={() => onRemove(save.id)}
-        className="text-xs text-fibi-muted hover:text-red-600 shrink-0"
+        className="text-xs text-secondary hover:text-red-600 shrink-0"
       >
         Remove
       </button>

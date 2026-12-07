@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
 import { getHostname } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
-import { requestPersistThumbnail } from '@/lib/persist-thumbnail'
+import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import EmbedPreview from '@/components/EmbedPreview'
 
 interface SavedPlaceCardProps {
@@ -17,6 +17,8 @@ interface SavedPlaceCardProps {
   onTogglePlanned: () => void
   onAddToTrip: (e: React.MouseEvent) => void
   layout?: 'vertical' | 'responsive'
+  /** What it would cost from home. "Add a price" when nobody has said. */
+  price?: { label: string; tone: 'ok' | 'over' | 'neutral'; note?: string; href?: string } | null
 }
 
 function platformDotColor(platform: string | null | undefined): string {
@@ -68,6 +70,7 @@ export default function SavedPlaceCard({
   onTogglePlanned,
   onAddToTrip,
   layout = 'vertical',
+  price = null,
 }: SavedPlaceCardProps) {
   const displayTitle = item.title || item.place_name || getHostname(item.url)
   const locationLine =
@@ -171,6 +174,22 @@ export default function SavedPlaceCard({
             </p>
           )}
         </div>
+
+        {price ? (
+          <Link
+            href={price.href ?? `/item/${item.id}#cost`}
+            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+              price.tone === 'ok'
+                ? 'bg-[color:var(--status-success-bg)] text-[color:var(--status-success-fg)]'
+                : price.tone === 'over'
+                  ? 'bg-[color:var(--status-warn-bg)] text-[color:var(--status-warn-fg)]'
+                  : 'bg-[color:var(--bg-inset)] text-[color:var(--text-secondary)]'
+            }`}
+          >
+            {price.label}
+            {price.note ? <span className="font-normal opacity-80">{price.note}</span> : null}
+          </Link>
+        ) : null}
 
         <div className="mt-auto flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">

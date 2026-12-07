@@ -22,11 +22,16 @@ import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import CreateItineraryModal from '@/components/CalendarView/CreateItineraryModal'
+import PublicBoardDirectoryBar from '@/components/PublicBoardDirectoryBar'
 import VideoFeed from '@/components/VideoFeed'
 import VideoEmbedBlock from '@/components/VideoEmbedBlock'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import TripBoardCard from '@/components/TripBoardCard'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
+import TripCostSummary from '@/components/TripCostSummary'
+import { useCostData } from '@/lib/costing/use-cost-data'
+import { totalForTrip } from '@/lib/costing/trip-places'
+import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
@@ -108,6 +113,16 @@ export default function CalendarView({
   const categoryDropdownRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
   const searchParams = useSearchParams()
+  const costData = useCostData(user?.id)
+  const tripCostLabels = useMemo(() => {
+    const labels: Record<string, string | null> = {}
+    for (const trip of itineraries) {
+      const places = items.filter((i) => i.itinerary_id === trip.id)
+      labels[trip.id] =
+        places.length > 0 ? tripTotalLabel(totalForTrip(places, costData.profile, costData.scenarios)) : null
+    }
+    return labels
+  }, [itineraries, items, costData.profile, costData.scenarios])
 
   useEffect(() => {
     if (searchParams.get('new') !== '1') return
@@ -421,7 +436,9 @@ export default function CalendarView({
       if (isPublished) {
         setItineraries((prev) =>
           prev.map((i) =>
-            i.id === selectedItineraryId ? { ...i, published_at: null } : i
+            i.id === selectedItineraryId
+              ? { ...i, published_at: null, directory_status: 'unlisted' }
+              : i
           )
         )
         setBoardUrl(null)
@@ -1383,6 +1400,22 @@ export default function CalendarView({
                 </button>
             </div>
 
+            {selectedItinerary &&
+              selectedItinerary.user_id === user?.id &&
+              selectedItinerary.published_at && (
+                <PublicBoardDirectoryBar
+                  itinerary={selectedItinerary}
+                  boardUrl={boardUrl}
+                  onUpdated={(patch) =>
+                    setItineraries((prev) =>
+                      prev.map((i) =>
+                        i.id === selectedItinerary.id ? { ...i, ...patch } : i
+                      )
+                    )
+                  }
+                />
+              )}
+
             {/* Mobile: trip switcher */}
             <div className="md:hidden">
                 <button
@@ -1507,6 +1540,7 @@ export default function CalendarView({
                       itinerary={featuredItinerary}
                       items={items}
                       featured
+                      costLabel={tripCostLabels[featuredItinerary.id]}
                       onOpen={() => setSelectedItineraryId(featuredItinerary.id)}
                     />
                   )}
@@ -1518,6 +1552,7 @@ export default function CalendarView({
                           key={itinerary.id}
                           itinerary={itinerary}
                           items={items}
+                          costLabel={tripCostLabels[itinerary.id]}
                           onOpen={() => setSelectedItineraryId(itinerary.id)}
                         />
                       ))}
@@ -1772,6 +1807,15 @@ export default function CalendarView({
                   </div>
                 )
               })()}
+
+              {selectedItineraryId && (
+                <TripCostSummary
+                  places={tripPlacesOrdered}
+                  profile={costData.profile}
+                  profileChecked={costData.profileChecked}
+                  scenarios={costData.scenarios}
+                />
+              )}
 
               {/* Trip Notes and Comments - side-by-side on desktop, stacked on mobile, collapsed if empty */}
               {selectedItineraryId && (() => {

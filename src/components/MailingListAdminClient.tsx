@@ -1,0 +1,147 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+
+type Subscriber = {
+  id: string
+  email: string
+  source: string
+  status: string
+  subscribed_at: string
+  unsubscribed_at: string | null
+  created_at: string
+}
+
+export default function MailingListAdminClient() {
+  const [rows, setRows] = useState<Subscriber[]>([])
+  const [totals, setTotals] = useState({ subscribed: 0, unsubscribed: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<'subscribed' | 'unsubscribed' | 'all'>('subscribed')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const supabase = createClient()
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        setError('Sign in again to view the mailing list.')
+        setLoading(false)
+        return
+      }
+
+      const params = new URLSearchParams()
+      if (statusFilter !== 'all') params.set('status', statusFilter)
+      params.set('limit', '200')
+
+      const res = await fetch(`/api/admin/emails/mailing-list?${params}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(typeof data.error === 'string' ? data.error : 'Could not load mailing list.')
+        setLoading(false)
+        return
+      }
+
+      setRows(Array.isArray(data.subscribers) ? data.subscribers : [])
+      setTotals({
+        subscribed: data.totals?.subscribed ?? 0,
+        unsubscribed: data.totals?.unsubscribed ?? 0,
+      })
+    } catch {
+      setError("That didn't work. Try again.")
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  return (
+    <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#17181A]">Mailing list</h1>
+          <p className="mt-1 text-sm text-[#5C574C]">
+            Visitors who signed up for occasional product updates (no account needed).
+          </p>
+        </div>
+        <div className="flex gap-4 text-sm text-[#5C574C]">
+          <span>
+            <span className="font-medium text-[#17181A]">{totals.subscribed}</span> subscribed
+          </span>
+          <span>
+            <span className="font-medium text-[#17181A]">{totals.unsubscribed}</span> unsubscribed
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-6 flex gap-2">
+        {(['subscribed', 'unsubscribed', 'all'] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setStatusFilter(value)}
+            className={`h-9 rounded-full px-3.5 text-sm font-medium transition-colors ${
+              statusFilter === value
+                ? 'bg-[#E4F4FE] text-[#14639B]'
+                : 'text-[#5C574C] hover:bg-[#F5F2EC]'
+            }`}
+          >
+            {value === 'all' ? 'All' : value === 'subscribed' ? 'Subscribed' : 'Unsubscribed'}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <p className="mt-4 text-sm text-[#8A5A2B]" role="status">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-4 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white">
+        {loading ? (
+          <p className="px-4 py-8 text-sm text-[#5C574C]">Loading…</p>
+        ) : rows.length === 0 ? (
+          <p className="px-4 py-8 text-sm text-[#5C574C]">No subscribers in this view yet.</p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-[#E5E5E5] bg-[#FAFAF8] text-[12px] uppercase tracking-[0.08em] text-[#8A857A]">
+              <tr>
+                <th className="px-4 py-3 font-medium">Email</th>
+                <th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Subscribed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-b border-[#F0EEE8] last:border-0">
+                  <td className="px-4 py-3 text-[#17181A]">{row.email}</td>
+                  <td className="px-4 py-3 text-[#5C574C]">{row.source}</td>
+                  <td className="px-4 py-3 text-[#5C574C]">{row.status}</td>
+                  <td className="px-4 py-3 text-[#5C574C]">
+                    {row.subscribed_at
+                      ? new Date(row.subscribed_at).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  )
+}

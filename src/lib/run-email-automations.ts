@@ -21,6 +21,7 @@ import {
   getUsersForAutomation,
   getUsersForOneOff,
 } from '@/lib/email-automations'
+import { personalizeEmailContent } from '@/lib/email-personalize'
 
 const MAX_SEND_PER_RUN = 200
 const MAX_ONE_OFF_PER_RUN = 500
@@ -43,14 +44,14 @@ export type RunResult = {
 }
 
 function verifyCronKey(request: Request): boolean {
-  const key = process.env.CRON_KEY
-  const secret = process.env.CRON_SECRET
-  const validToken = key || secret
-  if (!validToken || validToken.length < 16) return false
+  const key = process.env.CRON_KEY?.trim() || ''
+  const secret = process.env.CRON_SECRET?.trim() || ''
+  const candidates = [key, secret].filter((token) => token.length >= 16)
+  if (candidates.length === 0) return false
   const auth = request.headers.get('Authorization')
   if (!auth?.startsWith('Bearer ')) return false
   const provided = auth.slice(7).trim()
-  return provided === key || provided === secret
+  return candidates.includes(provided)
 }
 
 export function isCronAuthorized(request: Request): boolean {
@@ -188,10 +189,12 @@ export async function runSingleAutomation(automationId: string): Promise<RunResu
       continue
     }
     try {
+      const subject = personalizeEmailContent(template.subject, { fullName: user.full_name })
+      const html = personalizeEmailContent(template.html_content, { fullName: user.full_name })
       const resendData = await sendEmail({
         to: user.email,
-        subject: template.subject,
-        html: template.html_content,
+        subject,
+        html,
         from: FROM_EMAIL,
         userId: user.id,
       })
@@ -280,10 +283,12 @@ export async function runOneOffSend(
       continue
     }
     try {
+      const subject = personalizeEmailContent(template.subject, { fullName: user.full_name })
+      const html = personalizeEmailContent(template.html_content, { fullName: user.full_name })
       const resendData = await sendEmail({
         to: user.email,
-        subject: template.subject,
-        html: template.html_content,
+        subject,
+        html,
         from: FROM_EMAIL,
         userId: user.id,
       })
@@ -408,10 +413,12 @@ export async function runEmailAutomations(): Promise<RunResult> {
       }
 
       try {
+        const subject = personalizeEmailContent(template.subject, { fullName: user.full_name })
+        const html = personalizeEmailContent(template.html_content, { fullName: user.full_name })
         const resendData = await sendEmail({
           to: user.email,
-          subject: template.subject,
-          html: template.html_content,
+          subject,
+          html,
           from: FROM_EMAIL,
           userId: user.id,
         })

@@ -1,23 +1,12 @@
+import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
+import { isHostedThumbnailUrl } from '@/lib/persist-thumbnail-client'
+
+export { isHostedThumbnailUrl }
 
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'])
-
-/** True when the URL is already on our public screenshots bucket. */
-export function isHostedThumbnailUrl(url: string | null | undefined): boolean {
-  if (!url) return false
-  try {
-    const parsed = new URL(url)
-    return (
-      parsed.pathname.includes('/storage/v1/object/public/screenshots/') ||
-      (parsed.hostname.includes('supabase.co') &&
-        parsed.pathname.includes('/screenshots/'))
-    )
-  } catch {
-    return false
-  }
-}
 
 function extFromContentType(contentType: string): string {
   const type = contentType.split(';')[0].trim().toLowerCase()
@@ -68,7 +57,7 @@ export async function fetchRemoteImageBytes(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
-    const response = await fetch(imageUrl, {
+    const { response } = await safeFetchWithRedirects(imageUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent':
@@ -80,7 +69,6 @@ export async function fetchRemoteImageBytes(
         'Sec-Fetch-Dest': 'image',
         'Sec-Fetch-Mode': 'cors',
       },
-      redirect: 'follow',
     })
     clearTimeout(timeoutId)
 
@@ -198,32 +186,4 @@ export async function persistAndUpdateItemThumbnail(
   }
 
   return result.publicUrl
-}
-
-/** Client helper: ask the API to rehost a thumbnail (cookie session). */
-export async function requestPersistThumbnail(
-  itemId: string,
-  imageUrl?: string | null
-): Promise<string | null> {
-  try {
-    const response = await fetch('/api/persist-thumbnail', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        itemId,
-        ...(imageUrl ? { imageUrl } : {}),
-      }),
-    })
-    if (!response.ok) return null
-    const data = await response.json()
-    // A 200 with persisted:false means the CDN URL was kept. Callers must
-    // treat that as failure so they can fetch a fresh preview.
-    if (data.persisted === false) return null
-    const next = typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null
-    if (!next) return null
-    if (data.persisted || data.already_hosted || isHostedThumbnailUrl(next)) return next
-    return null
-  } catch {
-    return null
-  }
 }

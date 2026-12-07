@@ -170,6 +170,7 @@ DROP POLICY IF EXISTS "Public can view published trip boards" ON itineraries;
 -- Tighten SELECT: owner or collaborator only — not "any active share exists"
 DROP POLICY IF EXISTS "itineraries_select_owner_or_shared" ON itineraries;
 DROP POLICY IF EXISTS "Public can view itinerary when it has an active share" ON itineraries;
+DROP POLICY IF EXISTS "itineraries_select_owner_or_collaborator" ON itineraries;
 CREATE POLICY "itineraries_select_owner_or_collaborator"
   ON itineraries
   FOR SELECT

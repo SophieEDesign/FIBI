@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { hostnameAllowedBySuffix, isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,18 +38,19 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    // Only proxy images from known CDNs that block direct access
+    // Only proxy images from known CDNs that block direct access (exact / suffix match)
     const allowedHosts = [
       'fbcdn.net',
       'cdninstagram.com',
       'instagram.com',
       'facebook.com',
-      'tiktokcdn',
+      'tiktokcdn.com',
+      'tiktokcdn-us.com',
       'tiktok.com',
-    ]
-    
+    ] as const
+
     const hostname = parsedUrl.hostname.toLowerCase()
-    const isAllowedHost = allowedHosts.some(allowed => hostname.includes(allowed))
+    const isAllowedHost = hostnameAllowedBySuffix(hostname, allowedHosts)
 
     if (!isAllowedHost) {
       // For other hosts, redirect only if URL is safe (no open redirect to internal/hostile hosts)
@@ -65,16 +66,16 @@ export async function GET(request: NextRequest) {
     try {
       // Use site-origin Referer for FB/IG CDNs (they often block wrong or missing Referer)
       let referer = `${parsedUrl.origin}/`
-      if (hostname.includes('cdninstagram.com') || hostname.includes('instagram.com')) {
+      if (hostnameAllowedBySuffix(hostname, ['cdninstagram.com', 'instagram.com'])) {
         referer = 'https://www.instagram.com/'
-      } else if (hostname.includes('fbcdn.net') || hostname.includes('facebook.com')) {
+      } else if (hostnameAllowedBySuffix(hostname, ['fbcdn.net', 'facebook.com'])) {
         referer = 'https://www.facebook.com/'
-      } else if (hostname.includes('tiktokcdn') || hostname.includes('tiktok.com')) {
+      } else if (hostnameAllowedBySuffix(hostname, ['tiktokcdn.com', 'tiktokcdn-us.com', 'tiktok.com'])) {
         referer = 'https://www.tiktok.com/'
       }
 
-      // Fetch with browser-like headers; some CDNs block non-browser or data-center requests
-      const response = await fetch(imageUrl, {
+      // Hop-validated fetch; some CDNs block non-browser or data-center requests
+      const { response } = await safeFetchWithRedirects(imageUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
@@ -84,7 +85,6 @@ export async function GET(request: NextRequest) {
           'Sec-Fetch-Dest': 'image',
           'Sec-Fetch-Mode': 'cors',
         },
-        next: { revalidate: 3600 }, // Cache for 1 hour
       })
 
       if (!response.ok) {

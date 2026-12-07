@@ -10,10 +10,13 @@ import { deriveLocationStatus } from '@/lib/location-status'
 import {
   isHostedThumbnailUrl,
   requestPersistThumbnail,
-} from '@/lib/persist-thumbnail'
-import { isTikTokUrl } from '@/lib/tiktok-oembed'
+} from '@/lib/persist-thumbnail-client'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'
+import SavedItemCostPanel from '@/components/SavedItemCostPanel'
+import ExperienceKindField from '@/components/ExperienceKindField'
+import SavedItemDirectoryLinkCard from '@/components/SavedItemDirectoryLinkCard'
 
 interface ItemDetailProps {
   itemId: string
@@ -1464,6 +1467,32 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               </div>
 
             <div className="space-y-6">
+
+            <ExperienceKindField
+              itemId={itemId}
+              initialKind={item.experience_kind}
+              initialScheduleType={item.schedule_type}
+              initialStartDate={item.event_start_date}
+              initialEndDate={item.event_end_date}
+              initialRecurrenceNote={item.recurrence_note}
+            />
+            <SavedItemDirectoryLinkCard
+              item={item}
+              onUpdated={(patch) =>
+                setItem((prev) => (prev ? { ...prev, ...patch } : prev))
+              }
+            />
+            <SavedItemCostPanel
+              itemId={itemId}
+              title={item.place_name || item.title || 'this experience'}
+              source={{
+                latitude: item.latitude,
+                longitude: item.longitude,
+                experience_kind: item.experience_kind,
+                experience_id: item.experience_id ?? null,
+                experience_occurrence_id: item.experience_occurrence_id ?? null,
+              }}
+            />
 
             {/* Notes */}
             <div>

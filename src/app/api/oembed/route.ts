@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 import { extractOgMetaFromHtml } from '@/lib/og-meta'
 import {
   fetchTikTokMetadata,
   isTikTokCanonicalVideoUrl,
-  isTikTokUrl,
   resolveTikTokCanonicalUrl,
 } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
+import { clientIp, rateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,9 +60,8 @@ async function resolveCanonicalUrl(url: string, platform: 'tiktok' | 'instagram'
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 8000)
-    const response = await fetch(url, {
+    const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
-      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'User-Agent': DEFAULT_FETCH_UA,
@@ -74,7 +74,6 @@ async function resolveCanonicalUrl(url: string, platform: 'tiktok' | 'instagram'
     } catch {
       // ignore
     }
-    const finalUrl = response.url
     if (finalUrl && finalUrl !== url && isUrlSafeForFetch(finalUrl)) return finalUrl
   } catch (_) {
     // Ignore; use original URL
@@ -301,7 +300,7 @@ async function processOEmbedRequest(url: string): Promise<OEmbedResponse> {
         const controller = new AbortController()
         const timeoutId = setTimeout(() => controller.abort(), 10000) // Increased timeout for slower sites
         
-        const response = await fetch(fetchUrl, {
+        const { response } = await safeFetchWithRedirects(fetchUrl, {
           signal: controller.signal,
           headers: {
             'User-Agent': getUserAgentForFetchUrl(fetchUrl),
@@ -420,6 +419,17 @@ async function processOEmbedRequest(url: string): Promise<OEmbedResponse> {
  */
 export async function GET(request: NextRequest) {
   try {
+    const limited = rateLimit(`oembed:${clientIp(request)}`, {
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many requests. Try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      )
+    }
+
     const searchParams = request.nextUrl.searchParams
     const url = searchParams.get('url')
     const format = searchParams.get('format') || 'json'
@@ -482,6 +492,17 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(`oembed:${clientIp(request)}`, {
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many requests. Try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      )
+    }
+
     const { url } = await request.json()
 
     if (!url || typeof url !== 'string') {

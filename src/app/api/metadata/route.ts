@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 import { extractOgMetaFromHtml } from '@/lib/og-meta'
-import { fetchTikTokMetadata, isTikTokUrl } from '@/lib/tiktok-oembed'
+import { fetchTikTokMetadata } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
+import { clientIp, rateLimit } from '@/lib/rate-limit'
 
 interface MetadataResponse {
   title: string | null
@@ -35,10 +37,9 @@ async function resolveCanonicalUrlIfNeeded(url: string): Promise<string> {
     if (!isShortOrRedirect) return url
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 8000)
-    // Prefer GET — TikTok/Meta short links often ignore HEAD redirects
-    const response = await fetch(url, {
+    // Prefer GET with hop-by-hop SSRF validation — TikTok/Meta short links often ignore HEAD redirects
+    const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
-      redirect: 'follow',
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -51,7 +52,6 @@ async function resolveCanonicalUrlIfNeeded(url: string): Promise<string> {
     } catch {
       // ignore
     }
-    const finalUrl = response.url
     if (finalUrl && finalUrl !== url && isUrlSafeForFetch(finalUrl)) return finalUrl
   } catch (_) {
     // Ignore; use original URL
@@ -80,7 +80,7 @@ async function fetchWithTimeout(url: string, timeout: number = 5000): Promise<Re
   const userAgent = getUserAgentForUrl(url)
 
   try {
-    const response = await fetch(url, {
+    const { response } = await safeFetchWithRedirects(url, {
       signal: controller.signal,
       headers: {
         'User-Agent': userAgent,
@@ -247,6 +247,17 @@ function extractMetadata(html: string): MetadataResponse {
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimit(`metadata:${clientIp(request)}`, {
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Too many requests. Try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(limited.retryAfterSec) } }
+      )
+    }
+
     const { url } = await request.json()
 
     if (!url || typeof url !== 'string') {

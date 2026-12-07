@@ -6,8 +6,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import SiteFooter from '@/components/SiteFooter'
+import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
 import { getHostname } from '@/lib/utils'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+
+type BoardItem = SavedItem & { experience_slug?: string | null }
 
 type BoardMeta = {
   id: string
@@ -25,7 +28,7 @@ type BoardMeta = {
 interface TripBoardViewProps {
   slug: string
   board: BoardMeta
-  items: SavedItem[]
+  items: BoardItem[]
 }
 
 export default function TripBoardView({ slug, board, items }: TripBoardViewProps) {
@@ -202,18 +205,36 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                   <p className="text-sm font-medium text-fibi-text-primary truncate">{title}</p>
                   {loc && <p className="text-xs text-fibi-muted truncate mt-0.5">{loc}</p>}
                 </div>
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-fibi-primary hover:underline shrink-0"
-                >
-                  Open
-                </a>
+                <div className="flex items-center gap-3 shrink-0">
+                  {item.experience_slug ? (
+                    <Link
+                      href={`/discover/${item.experience_slug}`}
+                      className="text-xs font-medium text-sky-700 hover:underline"
+                    >
+                      Cost & details
+                    </Link>
+                  ) : null}
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-fibi-primary hover:underline"
+                  >
+                    Open
+                  </a>
+                </div>
               </li>
             )
           })}
         </ul>
+
+        <div className="pt-1">
+          <ReportOrSuggestEditPanel
+            targetType="board"
+            targetId={board.id}
+            variant="light"
+          />
+        </div>
 
         {error && (
           <p className="text-sm text-red-600 text-center">{error}</p>

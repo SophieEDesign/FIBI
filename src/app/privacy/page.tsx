@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Contract (Art. 6(1)(b)):</strong> account creation, providing the service, account-related emails (e.g. confirmation, password reset).</li>
           <li><strong>Legitimate interests (Art. 6(1)(f)):</strong> security, preventing abuse, improving the service, necessary technical processing (e.g. cookies for login).</li>
-          <li><strong>Consent (Art. 6(1)(a)):</strong> marketing and product-update emails. You give consent when you tick the optional box at signup; you can withdraw it anytime (e.g. via unsubscribe or by contacting us).</li>
+          <li><strong>Consent (Art. 6(1)(a)):</strong> marketing and product-update emails. You give consent when you tick the optional box at signup, or when you join the updates mailing list with your email; you can withdraw it anytime (e.g. via unsubscribe or by contacting us).</li>
         </ul>
         <p className="mt-3">
           We retain your data for as long as your account is active and as long as needed to comply with legal obligations. After account deletion, we remove or anonymise your data within a reasonable period except where we must keep it for law or disputes.

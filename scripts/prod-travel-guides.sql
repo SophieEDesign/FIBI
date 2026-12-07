@@ -174,14 +174,14 @@ INSERT INTO travel_guides (
   $intro$
 Beyond Yr Wyddfa, Conwy Castle and the usual tourist stops, North Wales is full of quiet lakes, tiny villages, forest walks and coastal spots that are ridiculously easy to scroll past and immediately forget where you found them.
 
-We've picked eight places worth adding to your FIBI Travel Board — from mountain reflections in Eryri to an old fishing village tucked away on the Llŷn Peninsula.
+We've picked eight places worth saving — from mountain reflections in Eryri to an old fishing village tucked away on the Llŷn Peninsula.
 $intro$,
   'North Wales',
   'Wales',
   'United Kingdom',
-  'https://images.unsplash.com/photo-1486299267070-83823f5448dd?w=1600&q=80',
+  'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1600&q=80',
   '8 Hidden Gems in North Wales Worth Saving | FIBI',
-  'Quiet lakes, coastal villages and Eryri walks worth saving to your FIBI Travel Board for the next North Wales road trip.',
+  'Quiet lakes, coastal villages and Eryri walks worth saving to FIBI for the next North Wales road trip.',
   'published',
   true,
   'FIBI'
@@ -299,7 +299,7 @@ $d6$,
     'Coast', 5, 53.138::float8, -4.412::float8,
     'Anglesey', 'United Kingdom',
     'https://www.visitwales.com/destinations/north-wales/reasons-visit-north-wales',
-    'Web', 'https://images.unsplash.com/photo-1486299267070-83823f5448dd?w=800&q=80'
+    'Web', 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=800&q=80'
   ),
   (
     'Cwm Idwal',

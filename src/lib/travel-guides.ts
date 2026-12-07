@@ -82,7 +82,34 @@ export async function getPublishedGuideBySlug(
     return { guide: guide as TravelGuide, places: [] }
   }
 
-  return { guide: guide as TravelGuide, places: (places || []) as TravelGuidePlace[] }
+  const typedPlaces = (places || []) as TravelGuidePlace[]
+  const expIds = typedPlaces
+    .map((p) => p.experience_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+
+  if (expIds.length > 0) {
+    try {
+      const { data: expRows } = await supabase
+        .from('experiences')
+        .select('id, slug')
+        .in('id', expIds)
+        .eq('status', 'published')
+
+      const slugById = new Map<string, string>()
+      for (const row of expRows || []) {
+        if (row.id && row.slug) slugById.set(String(row.id), String(row.slug))
+      }
+      for (const p of typedPlaces) {
+        if (p.experience_id && slugById.has(p.experience_id)) {
+          p.experience_slug = slugById.get(p.experience_id) ?? null
+        }
+      }
+    } catch {
+      // Migration 065 optional fallback
+    }
+  }
+
+  return { guide: guide as TravelGuide, places: typedPlaces }
 }
 
 export async function listRelatedGuides(

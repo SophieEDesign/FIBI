@@ -1,7 +1,7 @@
 {
   "name": "FIBI",
   "short_name": "FIBI",
-  "description": "See it. Save it. Go there. — save places from TikTok, Instagram and the web",
+  "description": "Less scrolling. More living. Save the things you want to do, see what they cost, and make a plan.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

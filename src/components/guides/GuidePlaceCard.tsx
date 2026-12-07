@@ -165,6 +165,12 @@ export default function GuidePlaceCard({
             </Button>
           )}
 
+          {place.experience_slug && (
+            <Button href={`/discover/${place.experience_slug}`} variant="ghost" size="sm">
+              Check cost
+            </Button>
+          )}
+
           <Button
             type="button"
             variant={saved ? 'soft' : 'primary'}

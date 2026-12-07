@@ -19,9 +19,9 @@ import Link from 'next/link'
 import { addGuestSave } from '@/lib/guest-saves'
 import { deriveLocationStatus } from '@/lib/location-status'
 import { ensureSaveSession, isAnonymousUser } from '@/lib/anonymous-auth'
-import { requestPersistThumbnail } from '@/lib/persist-thumbnail'
+import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
-import { isTikTokUrl } from '@/lib/tiktok-oembed'
+import { isTikTokUrl } from '@/lib/tiktok-url'
 import { buildLocationSearchQuery, geocodePlaceQuery } from '@/lib/geocode-place'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -427,20 +427,93 @@ export default function QuickSaveForm() {
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
 
-      const { data: inserted, error: insertError } = await supabase
+      // Check published canonical directory for a high-confidence match without delaying save
+      let canonicalLink: {
+        experience_id: string | null
+        experience_occurrence_id: string | null
+        experience_match_status: 'linked' | 'candidate_suggested' | null
+      } = {
+        experience_id: null,
+        experience_occurrence_id: null,
+        experience_match_status: null,
+      }
+
+      if (payload.place_id || (payload.latitude != null && payload.longitude != null) || payload.url) {
+        try {
+          const matchCtrl = new AbortController()
+          const matchTimer = setTimeout(() => matchCtrl.abort(), 2000)
+          const matchRes = await fetch('/api/experiences/match', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: matchCtrl.signal,
+            body: JSON.stringify({
+              name: payload.place_name || payload.title,
+              venueName: payload.place_name,
+              city: payload.location_city,
+              country: payload.location_country,
+              latitude: payload.latitude,
+              longitude: payload.longitude,
+              googlePlaceId: payload.place_id,
+              url: payload.url,
+            }),
+          })
+          clearTimeout(matchTimer)
+          if (matchRes.ok) {
+            const matchJson = await matchRes.json()
+            if (matchJson.decision === 'auto_link' && matchJson.topMatch?.experienceId) {
+              canonicalLink = {
+                experience_id: matchJson.topMatch.experienceId,
+                experience_occurrence_id: matchJson.topMatch.occurrenceId ?? null,
+                experience_match_status: 'linked',
+              }
+            } else if (matchJson.decision === 'manual_review' && matchJson.topMatch) {
+              canonicalLink = {
+                experience_id: null,
+                experience_occurrence_id: null,
+                experience_match_status: 'candidate_suggested',
+              }
+            }
+          }
+        } catch {
+          // Never block saving a place if matching times out
+        }
+      }
+
+      const baseInsertRow = {
+        user_id: user.id,
+        ...payload,
+        screenshot_url: null,
+        liked: false,
+        visited: false,
+        planned: false,
+        itinerary_id: itineraryId,
+        trip_position: tripPosition,
+      }
+
+      let insertResult = await supabase
         .from('saved_items')
-        .insert({
-          user_id: user.id,
-          ...payload,
-          screenshot_url: null,
-          liked: false,
-          visited: false,
-          planned: false,
-          itinerary_id: itineraryId,
-          trip_position: tripPosition,
-        })
+        .insert(
+          canonicalLink.experience_match_status
+            ? { ...baseInsertRow, ...canonicalLink }
+            : baseInsertRow
+        )
         .select('id')
         .single()
+
+      if (
+        insertResult.error &&
+        canonicalLink.experience_match_status &&
+        (insertResult.error.code === '42703' ||
+          /column .*experience_.* does not exist|schema cache/i.test(insertResult.error.message))
+      ) {
+        insertResult = await supabase
+          .from('saved_items')
+          .insert(baseInsertRow)
+          .select('id')
+          .single()
+      }
+
+      const { data: inserted, error: insertError } = insertResult
 
       if (insertError) throw insertError
 

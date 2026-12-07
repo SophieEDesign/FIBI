@@ -101,6 +101,13 @@ export default function MobileMenu({ isAuthenticated, isAdmin }: MobileMenuProps
           {isAuthenticated ? (
             <>
               <Link
+                href="/discover"
+                onClick={() => setIsOpen(false)}
+                className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                Discover
+              </Link>
+              <Link
                 href="/app/map"
                 onClick={() => setIsOpen(false)}
                 className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
@@ -112,7 +119,7 @@ export default function MobileMenu({ isAuthenticated, isAdmin }: MobileMenuProps
                 onClick={() => setIsOpen(false)}
                 className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
               >
-                Trips
+                Plans
               </Link>
               <Link
                 href="/app/add"

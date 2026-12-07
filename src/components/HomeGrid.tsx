@@ -14,6 +14,18 @@ import { Button } from '@/components/ui/Button'
 import FirstRunCard from '@/components/FirstRunCard'
 import { pickFeaturedTrip } from '@/lib/trip-board-meta'
 import { useIsIos } from '@/lib/useIsIos'
+import {
+  applyCostFilters,
+  filtersActive,
+  NO_COST_FILTERS,
+  priceSavedItem,
+  type BudgetBucket,
+  type SavedCostFilters,
+  type SavedItemPrice,
+} from '@/lib/costing/saved-filter'
+import type { StoredScenarioLike } from '@/lib/costing/saved-item'
+import { poundsToPence } from '@/lib/costing/currency'
+import type { TravelProfile } from '@/lib/travel-profile'
 
 const LIBRARY_GROUP_BY_KEY = 'fibi-library-group-by'
 
@@ -59,6 +71,12 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   const [libraryTab, setLibraryTab] = useState<'places' | 'map' | 'boards'>('places')
   const [statusFilter, setStatusFilter] = useState<'all' | 'todo' | 'visited'>('all')
   const [showShareTip, setShowShareTip] = useState(false)
+  const [costFilters, setCostFilters] = useState<SavedCostFilters>(NO_COST_FILTERS)
+  const [budgetText, setBudgetText] = useState('')
+  const [showCostFilters, setShowCostFilters] = useState(false)
+  const [travelProfile, setTravelProfile] = useState<TravelProfile | null>(null)
+  const [profileChecked, setProfileChecked] = useState(false)
+  const [scenarios, setScenarios] = useState<Record<string, StoredScenarioLike>>({})
   const supabase = createClient()
   const confirmError = searchParams?.get('confirm') === 'error'
   const confirmExpired = searchParams?.get('confirm') === 'expired'
@@ -106,9 +124,37 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
       loadUserCustomOptions()
       loadItineraries()
       loadEmailVerified()
+      loadCostData()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
+
+  // Travel profile and saved estimates, used for the price on each card and the budget filters.
+  // Both are optional. Without them cards say "Add a price" and nothing is guessed.
+  const loadCostData = async () => {
+    try {
+      const response = await fetch('/api/travel-profile')
+      if (response.ok) setTravelProfile(((await response.json()).profile as TravelProfile | null) ?? null)
+    } catch {
+      setTravelProfile(null)
+    }
+    setProfileChecked(true)
+    try {
+      const { data, error } = await supabase
+        .from('cost_scenarios')
+        .select('saved_item_id, inputs, created_at')
+        .not('saved_item_id', 'is', null)
+        .order('created_at', { ascending: false })
+      if (error || !data) return
+      const latest: Record<string, StoredScenarioLike> = {}
+      for (const row of data) {
+        if (row.saved_item_id && !latest[row.saved_item_id]) latest[row.saved_item_id] = { inputs: row.inputs }
+      }
+      setScenarios(latest)
+    } catch {
+      // Saved estimates need the costing migration. Without it everything starts from the profile.
+    }
+  }
 
   const loadEmailVerified = async () => {
     if (!user?.id) return
@@ -151,6 +197,16 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
       localStorage.setItem(LIBRARY_GROUP_BY_KEY, groupBy)
     }
   }, [groupBy])
+
+  // Nothing saved yet: send people to Discover once per session, so there is
+  // something to look at. Skipped for email confirmation and first-place flows.
+  useEffect(() => {
+    if (loading || items.length > 0 || typeof window === 'undefined') return
+    if (confirmed || searchParams?.get('firstPlace') || searchParams?.get('confirm')) return
+    if (sessionStorage.getItem('fibi-discover-landed')) return
+    sessionStorage.setItem('fibi-discover-landed', '1')
+    router.replace('/discover')
+  }, [loading, items.length, confirmed, searchParams, router])
 
   // Show "Nice start." when returning after adding first place
   useEffect(() => {
@@ -282,7 +338,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   }, [items, userCustomCategories])
 
   // Filter items based on selected filters + search
-  const filteredItems = useMemo(() => {
+  const baseFilteredItems = useMemo(() => {
     let list = items
     if (filters.categories.length > 0) {
       list = list.filter((item) => {
@@ -316,6 +372,23 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
     }
     return list
   }, [items, filters, searchQuery, statusFilter])
+
+  const prices = useMemo(() => {
+    const map = new Map<string, SavedItemPrice>()
+    for (const item of items) {
+      map.set(
+        item.id,
+        priceSavedItem(item, travelProfile, scenarios[item.id] ?? null, costFilters.budgetPence)
+      )
+    }
+    return map
+  }, [items, travelProfile, scenarios, costFilters.budgetPence])
+
+  const costOutcome = useMemo(
+    () => applyCostFilters(baseFilteredItems, (item) => prices.get(item.id)!, costFilters),
+    [baseFilteredItems, prices, costFilters]
+  )
+  const filteredItems = costOutcome.items
 
   // Order items: sort by liked/planned when grouping that way
   const orderedItems = useMemo(() => {
@@ -416,6 +489,8 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
 
   const clearFilters = () => {
     setFilters({ categories: [] })
+    setCostFilters(NO_COST_FILTERS)
+    setBudgetText('')
     setStatusFilter('all')
   }
 
@@ -610,9 +685,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
         )}
 
         {!loading && itineraries.length > 0 && libraryTab === 'places' && (
-          <section className="mb-6 md:mb-8" aria-label="Trips">
+          <section className="mb-6 md:mb-8" aria-label="Plans">
             <div className="flex items-baseline justify-between mb-3">
-              <h2 className="text-xs font-medium uppercase tracking-wider text-secondary">Trips</h2>
+              <h2 className="text-xs font-medium uppercase tracking-wider text-secondary">Plans</h2>
               <Link href="/app/calendar" className="text-sm text-secondary hover:text-charcoal">
                 See all
               </Link>
@@ -652,7 +727,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
           <div className="mb-6 space-y-3 md:mb-8">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium uppercase tracking-[0.11em] text-[color:var(--text-tertiary)]">
-                Places · {filteredItems.length}
+                Saved · {filteredItems.length}
               </p>
               <div className="flex shrink-0 gap-0.5 rounded-full bg-[color:var(--bg-inset)] p-0.5" role="group" aria-label="Status">
                 {([
@@ -700,7 +775,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     {category} {categoryCounts[category] || 0}
                   </button>
                 ))}
-              {(activeFiltersCount > 0 || searchQuery || statusFilter !== 'all') && (
+              {(activeFiltersCount > 0 || searchQuery || statusFilter !== 'all' || filtersActive(costFilters)) && (
                 <button
                   onClick={() => {
                     clearFilters()
@@ -710,6 +785,156 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 >
                   Clear
                 </button>
+              )}
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCostFilters((v) => !v)}
+                  aria-expanded={showCostFilters}
+                  aria-controls="cost-filters"
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                    showCostFilters || filtersActive(costFilters)
+                      ? 'border-transparent bg-accent text-white'
+                      : 'border-sky-300 bg-white text-accent hover:bg-sky-50'
+                  }`}
+                >
+                  <span aria-hidden className="text-base leading-none">£</span>
+                  {showCostFilters ? 'Hide budget and distance' : 'What can I afford?'}
+                  {!showCostFilters && filtersActive(costFilters) ? ' · on' : ''}
+                </button>
+                {profileChecked && travelProfile?.originLatitude == null && (
+                  <Link href="/profile" className="text-sm text-accent hover:underline">
+                    Add your starting point to see costs from home
+                  </Link>
+                )}
+              </div>
+
+              {showCostFilters && (
+                <div
+                  id="cost-filters"
+                  className="mt-3 grid gap-4 rounded-2xl border border-[color:var(--border-subtle)] bg-white p-4 shadow-soft"
+                >
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <div>
+                      <label htmlFor="saved-budget" className="mb-1 block text-xs font-medium text-secondary">
+                        Budget for everyone
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm text-secondary" aria-hidden>£</span>
+                        <input
+                          id="saved-budget"
+                          inputMode="decimal"
+                          value={budgetText}
+                          placeholder="150"
+                          onChange={(e) => {
+                            const text = e.target.value
+                            setBudgetText(text)
+                            const pence = poundsToPence(text)
+                            setCostFilters((prev) => ({
+                              ...prev,
+                              budgetPence: pence === 'invalid' ? prev.budgetPence : pence,
+                              bucket: pence == null || pence === 'invalid' ? 'all' : prev.bucket,
+                            }))
+                          }}
+                          className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-charcoal focus:border-sky-400 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="saved-stay" className="mb-1 block text-xs font-medium text-secondary">
+                        Day out or overnight
+                      </label>
+                      <select
+                        id="saved-stay"
+                        value={costFilters.stay}
+                        onChange={(e) => setCostFilters((prev) => ({ ...prev, stay: e.target.value as SavedCostFilters['stay'] }))}
+                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-charcoal"
+                      >
+                        <option value="any">Either</option>
+                        <option value="day">Day out</option>
+                        <option value="overnight">Overnight</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="saved-miles" className="mb-1 block text-xs font-medium text-secondary">
+                        How far
+                      </label>
+                      <select
+                        id="saved-miles"
+                        value={costFilters.maxMiles ?? ''}
+                        onChange={(e) => setCostFilters((prev) => ({ ...prev, maxMiles: e.target.value ? Number(e.target.value) : null }))}
+                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-charcoal"
+                      >
+                        <option value="">Any distance</option>
+                        <option value="25">Within 25 miles</option>
+                        <option value="50">Within 50 miles</option>
+                        <option value="100">Within 100 miles</option>
+                        <option value="200">Within 200 miles</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="saved-minutes" className="mb-1 block text-xs font-medium text-secondary">
+                        Journey time each way
+                      </label>
+                      <select
+                        id="saved-minutes"
+                        value={costFilters.maxMinutes ?? ''}
+                        onChange={(e) => setCostFilters((prev) => ({ ...prev, maxMinutes: e.target.value ? Number(e.target.value) : null }))}
+                        className="h-10 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-charcoal"
+                      >
+                        <option value="">Any time</option>
+                        <option value="60">Up to 1 hour</option>
+                        <option value="120">Up to 2 hours</option>
+                        <option value="180">Up to 3 hours</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {costFilters.budgetPence != null && (
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+                      {([
+                        ['all', 'All'],
+                        ['fits', `Within budget · ${costOutcome.counts.fits}`],
+                        ['close', `Close · ${costOutcome.counts.close}`],
+                        ['unpriced', `Add a price · ${costOutcome.counts.unpriced}`],
+                        ['over', `Over · ${costOutcome.counts.over}`],
+                      ] as [BudgetBucket, string][]).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={costFilters.bucket === value}
+                          onClick={() => setCostFilters((prev) => ({ ...prev, bucket: value }))}
+                          className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
+                            costFilters.bucket === value
+                              ? 'bg-accent text-white'
+                              : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-xs text-secondary">
+                    Prices are estimates, shown as ranges. A place only counts as within budget once every part of the
+                    cost is filled in. Tap the price on a place to calculate the cost and add what is missing.
+                    {!travelProfile?.originLatitude && (
+                      <>
+                        {' '}
+                        <Link href="/profile" className="text-accent hover:underline">
+                          Add your home postcode
+                        </Link>{' '}
+                        to work out distances.
+                      </>
+                    )}
+                    {costOutcome.withoutDistance > 0 &&
+                      ` ${costOutcome.withoutDistance} ${costOutcome.withoutDistance === 1 ? 'place has' : 'places have'} no distance yet, so ${costOutcome.withoutDistance === 1 ? 'is' : 'are'} left out.`}
+                  </p>
+                </div>
               )}
             </div>
           </div>
@@ -851,6 +1076,18 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     item={item}
                     category={itemCategories[0] || null}
                     layout="responsive"
+                    price={(() => {
+                      const p = prices.get(item.id)
+                      if (!p) return null
+                      if (profileChecked && p.roadMiles == null && p.basis !== 'saved' && travelProfile?.originLatitude == null) {
+                        return { label: 'Add your starting point', tone: 'neutral', href: '/profile' } as const
+                      }
+                      const tone = p.verdict === 'fits' ? 'ok' : p.verdict === 'over' ? 'over' : 'neutral'
+                      if (!p.estimate.complete && p.verdict === 'over') {
+                        return { label: 'Already over budget', tone, note: undefined } as const
+                      }
+                      return { label: p.label, tone, note: p.estimate.complete ? 'estimate' : undefined } as const
+                    })()}
                     failedScreenshot={failedScreenshotIds.has(item.id)}
                     onScreenshotError={() =>
                       setFailedScreenshotIds((prev) => new Set(prev).add(item.id))
@@ -1306,9 +1543,9 @@ function AddToTripModal({
             </button>
           </div>
           <p className="text-center text-xs text-gray-500">
-            Manage trips in the{' '}
+            Open them in{' '}
             <Link href="/app/calendar" className="font-medium text-gray-700 hover:text-gray-900">
-              Trips
+              Plans
             </Link>
             .
           </p>

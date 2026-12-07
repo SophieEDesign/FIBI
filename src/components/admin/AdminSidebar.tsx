@@ -18,6 +18,7 @@ const NAV = [
       { href: '/app/admin/emails/automations', label: 'Automations' },
       { href: '/app/admin/emails/templates', label: 'Templates' },
       { href: '/app/admin/emails/campaigns', label: 'Campaigns & segments' },
+      { href: '/app/admin/emails/mailing-list', label: 'Mailing list' },
       { href: '/app/admin/emails/log', label: 'Log' },
     ],
   },
@@ -27,7 +28,11 @@ const NAV = [
   },
   {
     label: 'Content',
-    items: [{ href: '/app/admin/guides', label: 'Travel guides' }],
+    items: [
+      { href: '/app/admin/experiences', label: 'Experiences' },
+      { href: '/app/admin/moderation', label: 'Moderation' },
+      { href: '/app/admin/guides', label: 'Travel guides' },
+    ],
   },
 ] as const
 
@@ -38,6 +43,9 @@ function linkActive(pathname: string, href: string, exact?: boolean) {
   }
   if (href === '/app/admin/guides') {
     return pathname === href || pathname.startsWith('/app/admin/guides/')
+  }
+  if (href === '/app/admin/experiences') {
+    return pathname === href || pathname.startsWith('/app/admin/experiences/')
   }
   return pathname === href || pathname.startsWith(`${href}/`)
 }

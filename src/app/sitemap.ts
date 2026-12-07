@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { listPublishedExperienceSlugs } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/server'
 import { destinationSlug, guideDestinationKey } from '@/lib/travel-guides'
 import type { TravelGuide } from '@/types/database'
@@ -25,12 +26,45 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     {
+      url: `${baseUrl}/sample-trip`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/discover`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/collections`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly',
+      priority: 0.85,
+    },
+    {
       url: `${baseUrl}/travel-guides`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
       priority: 0.85,
     },
   ]
+
+  try {
+    const experienceSlugs = await listPublishedExperienceSlugs()
+    for (const exp of experienceSlugs) {
+      if (!exp.slug) continue
+      entries.push({
+        url: `${baseUrl}/discover/${exp.slug}`,
+        lastModified: exp.updated_at ? new Date(exp.updated_at) : new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.8,
+      })
+    }
+  } catch (err) {
+    console.error('Sitemap experiences fetch failed:', err)
+  }
 
   try {
     const supabase = await createClient()

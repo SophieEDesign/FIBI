@@ -31,7 +31,7 @@ export async function GET() {
       {
         name: 'FIBI',
         short_name: 'FIBI',
-        description: 'Save your travel places from social media before you lose them',
+        description: 'Less scrolling. More living. Save the things you want to do.',
         start_url: '/?source=pwa',
         scope: '/',
         display: 'standalone',
