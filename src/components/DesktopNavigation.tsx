@@ -43,6 +43,9 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
           </div>
 
           <div className="flex items-center space-x-1">
+            <Link href="/discover" className={navClass(isActive('/discover'))}>
+              Discover
+            </Link>
             <Link href="/app" className={navClass(isActive('/app') || isActive('/'))}>
               Saved
             </Link>

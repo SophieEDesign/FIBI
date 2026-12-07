@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import { CATALOGUE } from '@/lib/discover/catalogue'
+import { discover, priceItem, seasonMultiplier } from '@/lib/discover/afford'
+import { parseChildAges, parseMonth } from '@/lib/discover/parse'
+import type { DiscoverQuery } from '@/lib/discover/types'
+
+const eastleigh = { lat: 50.9697, lng: -1.3504 }
+
+function query(overrides: Partial<DiscoverQuery> = {}): DiscoverQuery {
+  return {
+    origin: eastleigh,
+    originLabel: 'Eastleigh',
+    adults: 1,
+    childAges: [8, 5],
+    budgetPence: 15000,
+    categories: [],
+    stay: 'any',
+    maxMiles: null,
+    maxMinutes: null,
+    month: null,
+    ...overrides,
+  }
+}
+
+describe('discover', () => {
+  it('has no fixed-date events with invented dates', () => {
+    expect(CATALOGUE.filter((i) => i.schedule.type === 'fixed')).toHaveLength(0)
+  })
+
+  it('prices a day out as an estimated range, never one exact number', () => {
+    const durdle = CATALOGUE.find((i) => i.id === 'durdle-door')!
+    const result = priceItem(durdle, query())
+    expect(result.best.estimate.complete).toBe(true)
+    expect(result.best.estimate.confidence).toBe('estimated')
+    expect(result.best.estimate.totalLowPence!).toBeLessThan(result.best.estimate.totalHighPence!)
+    expect(result.best.estimate.lines.every((l) => l.status !== 'live')).toBe(true)
+  })
+
+  it('never calls an incomplete price affordable', () => {
+    const concert = CATALOGUE.find((i) => i.id === 'o2-concert')!
+    const result = priceItem(concert, query({ budgetPence: 1_000_000 }))
+    expect(result.best.estimate.complete).toBe(false)
+    expect(result.best.estimate.totalLowPence).toBeNull()
+    expect(result.verdict).toBe('might_fit')
+    expect(result.missing).toContain('Tickets')
+  })
+
+  it('keeps a Channel crossing as a missing cost', () => {
+    const paris = CATALOGUE.find((i) => i.id === 'disneyland-paris')!
+    const result = priceItem(paris, query({ budgetPence: 1_000_000 }))
+    expect(result.verdict).toBe('might_fit')
+    expect(result.missing).toContain('Channel crossing')
+  })
+
+  it('marks something over budget when the known part already exceeds it', () => {
+    const paris = CATALOGUE.find((i) => i.id === 'disneyland-paris')!
+    const result = priceItem(paris, query({ budgetPence: 5000 }))
+    expect(result.verdict).toBe('over')
+  })
+
+  it('separates fits, borderline and over for a day trip budget', () => {
+    const res = discover(query({ stay: 'day', budgetPence: 6000 }))
+    const verdicts = new Set(res.results.map((r) => r.verdict))
+    expect(verdicts.has('fits') || verdicts.has('borderline')).toBe(true)
+    for (const r of res.results.filter((x) => x.verdict === 'fits')) {
+      expect(r.best.estimate.totalHighPence!).toBeLessThanOrEqual(6000)
+    }
+    // fits sort before might_fit and over
+    const order = res.results.map((r) => r.verdict)
+    expect(order.indexOf('over')).toBeGreaterThan(order.lastIndexOf('fits'))
+  })
+
+  it('filters by stay, category and distance', () => {
+    expect(discover(query({ stay: 'day' })).results.every((r) => r.item.nights === 0)).toBe(true)
+    expect(discover(query({ stay: 'overnight' })).results.every((r) => r.item.nights > 0)).toBe(true)
+    expect(
+      discover(query({ categories: ['festival'] })).results.every((r) => r.item.category === 'festival')
+    ).toBe(true)
+    const near = discover(query({ maxMiles: 60 }))
+    for (const r of near.results) if (r.distance) expect(r.distance.roadMiles).toBeLessThanOrEqual(60)
+  })
+
+  it('hides recurring events outside their months', () => {
+    const july = discover(query({ month: 7, categories: ['festival', 'event'] }))
+    expect(july.results.find((r) => r.item.id === 'winter-wonderland')).toBeUndefined()
+    const august = discover(query({ month: 8, categories: ['festival'] }))
+    expect(august.results.find((r) => r.item.id === 'edinburgh-fringe')).toBeDefined()
+    expect(july.hiddenByDate).toBeGreaterThan(0)
+  })
+
+  it('raises stay prices in the school summer holidays', () => {
+    expect(seasonMultiplier(8)).toBeGreaterThan(seasonMultiplier(3))
+    const bath = CATALOGUE.find((i) => i.id === 'bath-weekend')!
+    const spring = priceItem(bath, query({ month: 3 })).best.estimate.totalLowPence!
+    const august = priceItem(bath, query({ month: 8 })).best.estimate.totalLowPence!
+    expect(august).toBeGreaterThan(spring)
+  })
+
+  it('offers a train price for a London day and picks the cheaper complete option', () => {
+    const wb = CATALOGUE.find((i) => i.id === 'warner-studio-tour')!
+    const result = priceItem(wb, query({ origin: { lat: 51.4543, lng: -0.9781 } }))
+    const modes = [result.best.mode, ...result.alternatives.map((a) => a.mode)]
+    expect(modes).toContain('car')
+    expect(modes).toContain('train')
+    for (const alt of result.alternatives) {
+      if (alt.estimate.complete && result.best.estimate.complete) {
+        expect(alt.estimate.totalHighPence!).toBeGreaterThanOrEqual(result.best.estimate.totalHighPence!)
+      }
+    }
+  })
+
+  it('without a starting point nothing is priced as complete', () => {
+    const res = discover(query({ origin: null }))
+    expect(res.located).toBe(false)
+    expect(res.results.some((r) => r.item.transport.includes('car') && r.best.estimate.complete)).toBe(false)
+  })
+
+  it('parses child ages and months safely', () => {
+    expect(parseChildAges('5, 8 ,x,40')).toEqual([5, 8])
+    expect(parseMonth('2026-08')).toBe(8)
+    expect(parseMonth('any')).toBeNull()
+    expect(parseMonth('13')).toBeNull()
+  })
+})

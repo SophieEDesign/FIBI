@@ -29,3 +29,22 @@ export function penceToPoundsInput(pence: number | null | undefined): string {
   if (rem === 0) return String(pounds)
   return `${pounds}.${rem.toString().padStart(2, '0')}`
 }
+
+/** Whole pounds, for ranges. Avoids false precision on estimates. */
+export function formatGbpWhole(pence: number): string {
+  const sign = pence < 0 ? '-' : ''
+  return `${sign}£${Math.round(Math.abs(pence) / 100).toLocaleString('en-GB')}`
+}
+
+/**
+ * "£54 to £75" for a range, "£54.20" for an exact figure.
+ * Ranges round the low end down and the high end up, so the real cost is never outside them.
+ */
+export function formatPriceRange(lowPence: number, highPence: number): string {
+  if (lowPence === 0 && highPence === 0) return 'Free'
+  if (lowPence === highPence) return formatGbp(lowPence)
+  const low = Math.floor(lowPence / 100)
+  const high = Math.ceil(highPence / 100)
+  if (low === high) return `£${low.toLocaleString('en-GB')}`
+  return `£${low.toLocaleString('en-GB')} to £${high.toLocaleString('en-GB')}`
+}

@@ -25,6 +25,11 @@ export interface SavedItem {
   venue_name?: string | null
   location_confirmed?: boolean | null
   pricing_notes?: string | null
+  /** fixed | recurring | permanent. Needs migration 064. */
+  schedule_type?: 'fixed' | 'recurring' | 'permanent' | null
+  event_start_date?: string | null
+  event_end_date?: string | null
+  recurrence_note?: string | null
   notes: string | null
   planned_date: string | null
   itinerary_id: string | null

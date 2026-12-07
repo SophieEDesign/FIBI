@@ -24,7 +24,16 @@ Places search already returns an empty result when `GOOGLE_PLACES_API_KEY` is un
 | Postcodes.io | Optional lookup | `src/lib/postcodes.ts`. Free ONS postcode centroids. No key. Called only when a home postcode is saved. A failed lookup still saves the profile. |
 | Google Routes | Not called | `GoogleRoutesProvider` returns null. A later call needs `GOOGLE_ROUTES_API_KEY` and `ENABLE_GOOGLE_ROUTES=true`, plus owner approval. |
 
-Straight-line distance is not a fuel input. `calculateCost` refuses `routeSource: 'straight_line'`.
+Straight-line distance is not a fuel input. `calculateCost` refuses `routeSource: 'straight_line'`. The discovery pages use `estimated_road` instead: straight line × 1.3, shown as a labelled range. A typed distance replaces it.
+
+## Provider scaffolding
+
+`src/lib/providers/` holds typed interfaces for flights, rail, ferries, stays, tickets, events, seasonal prices and affiliate links. It is scaffolding only.
+
+- No network calls. `LIVE_ADAPTERS` is empty.
+- No price is ever returned as `live`.
+- Two flags are needed before an adapter can run: `ENABLE_LIVE_PROVIDERS=true` and `ENABLE_PROVIDER_<KIND>=true` (for example `ENABLE_PROVIDER_STAYS`).
+- With the flags off, or no adapter, the app uses manual and estimated prices.
 
 ## Not approved
 

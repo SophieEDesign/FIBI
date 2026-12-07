@@ -86,6 +86,17 @@ export default function FirstRunCard({ hasTrip }: FirstRunCardProps) {
 
   return (
     <div className="max-w-md mx-auto grid gap-6 py-4 md:py-10 relative">
+      <Link
+        href="/discover"
+        className="block p-5 rounded-2xl border border-sky-200 bg-sky-50 hover:border-sky-400 transition-colors"
+      >
+        <h2 className="text-[20px] leading-tight font-medium text-charcoal">Start with something you love</h2>
+        <p className="mt-1.5 text-[15px] text-secondary">
+          Find days out and weekends away, with the cost from your front door. Save the ones you like.
+        </p>
+        <span className="mt-3 inline-block text-sm font-medium text-sky-700">Open Discover →</span>
+      </Link>
+
       <div className="p-5 rounded-2xl border border-gray-200 bg-white bg-aurora shadow-soft grid gap-4">
         <div>
           <h2 className="text-[22px] leading-tight font-medium text-charcoal">Save your first place</h2>

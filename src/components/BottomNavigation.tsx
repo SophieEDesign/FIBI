@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 export default function BottomNavigation() {
   const pathname = usePathname()
 
+  const discoverActive = pathname?.startsWith('/discover') ?? false
   const placesActive = pathname === '/app' || pathname === '/'
   const mapActive = pathname?.startsWith('/app/map') ?? false
   const tripsActive = pathname?.startsWith('/app/calendar') ?? false
@@ -20,6 +21,19 @@ export default function BottomNavigation() {
     <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-[color:var(--border-subtle)] bg-[color:var(--surface-glass)] backdrop-blur-[18px] backdrop-saturate-150 shadow-soft">
       <div className="max-w-7xl mx-auto px-2">
         <div className="flex items-end justify-around h-16 pb-1">
+          <Link
+            href="/discover"
+            className={itemClass(discoverActive)}
+            aria-label="Discover"
+            aria-current={discoverActive ? 'page' : undefined}
+          >
+            <svg className="w-6 h-6 mb-1" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.3-4.3" />
+            </svg>
+            <span className="text-xs font-medium">Discover</span>
+          </Link>
+
           <Link
             href="/app"
             className={itemClass(placesActive)}

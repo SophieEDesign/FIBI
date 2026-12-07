@@ -132,7 +132,8 @@ CREATE TABLE IF NOT EXISTS public.cost_scenarios (
   CONSTRAINT cost_scenarios_child_ages_valid CHECK (public.child_ages_valid(child_ages)),
   CONSTRAINT cost_scenarios_nights_range CHECK (nights >= 0 AND nights <= 60),
   CONSTRAINT cost_scenarios_currency_gbp CHECK (currency = 'GBP'),
-  CONSTRAINT cost_scenarios_route_source CHECK (route_source IN ('manual', 'google_routes', 'straight_line')),
+  CONSTRAINT cost_scenarios_route_source CHECK (route_source IN ('manual', 'google_routes', 'straight_line', 'estimated_road')),
+  CONSTRAINT cost_scenarios_transport CHECK (transport_mode IN ('car', 'train', 'coach', 'flight', 'ferry', 'walk_or_local')),
   CONSTRAINT cost_scenarios_version CHECK (calculation_version >= 1)
 );
 
@@ -240,7 +241,8 @@ BEGIN
         experience_kind IS NULL
         OR experience_kind IN (
           'place', 'attraction', 'event', 'festival', 'concert',
-          'restaurant', 'sport', 'accommodation', 'destination', 'other'
+          'restaurant', 'sport', 'accommodation', 'destination', 'other',
+          'day_out', 'activity', 'weekend_break', 'holiday', 'experience'
         )
       );
   END IF;

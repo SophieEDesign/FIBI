@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
         adults: parsed.value.party.adults,
         child_ages: parsed.value.party.childAges,
         nights: parsed.value.nights,
-        transport_mode: 'car',
+        transport_mode: parsed.value.transport ?? 'car',
         return_journey: parsed.value.distanceIsReturn,
         distance_miles: parsed.value.distanceMiles,
         route_source: parsed.value.routeSource,

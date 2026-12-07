@@ -1,64 +1,97 @@
 # FIBI implementation checklist
 
 Positioning: **Less scrolling. More living.**
+Journey: **Discover → Save → Price → Plan → Go.**
 
-UK English. GBP. Mobile first. Keep accounts, saves, maps, trips, sharing and the current visual system.
+UK English. GBP. Mobile first. Accounts, saves, maps, trips, sharing, calendars and social imports are kept.
 
-Branch: `feature/experience-costing`.
+Branch: `feature/experience-costing`. Updated 7 December 2026.
 
-Nothing here is deployed. Migration `063` is not applied to any database.
+## Status in one line
+
+Built and tested locally. Pushed to the branch. **Not deployed to production.** Migrations 063 and 064 are applied to Supabase project `dpunimqnmwgisvewhgrp` only.
+
+## What is real, and what is not
+
+| Area | State |
+| --- | --- |
+| Public homepage with discovery search | Real. Works without an account. |
+| `/discover` and `/discover/[id]` | Real. 22 editorial experiences, no database or login needed. |
+| Cost engine (v2) | Real. Integer pence, ranges for estimates, missing never counts as zero. |
+| Catalogue prices | **Rounded editorial estimates. They need a human review before launch.** |
+| Road distance | Estimated from the straight line (×1.3), shown as a range and labelled. Typed miles replace it. |
+| Live prices (tickets, hotels, trains, flights) | **Not built.** `src/lib/providers/` is scaffolding only. No network calls. No `live` price exists anywhere. |
+| Saved filter by budget, distance, time, stay | Real. Only a `fits` verdict counts as affordable. |
+| Add-a-place form (`QuickSaveForm`) | Unchanged on purpose. Kind and schedule are set on the detail page. |
+| Plans (trip totals without double-counting shared travel) | **Not built.** |
 
 ## Decision log
 
 | Date | Decision |
 | --- | --- |
 | 7 Dec 2026 | Base the work on `main` (`4e49f18`), not `add-share-url-fe182`. |
-| 7 Dec 2026 | Keep home postcode, party and vehicle data on `travel_profiles`, not `profiles`. Admin tools read `profiles`. |
+| 7 Dec 2026 | Home postcode, party and vehicle data live on `travel_profiles`, not `profiles`. |
 | 7 Dec 2026 | Money is integer pence. Fuel uses imperial MPG and litres (`4.54609` litres per gallon). |
-| 7 Dec 2026 | A blank tolls field is left out of the total. Blank parking or tickets stay unknown and the total stays incomplete. |
-| 7 Dec 2026 | Food is either a group total or a daily allowance, never both. |
-| 7 Dec 2026 | Live Google Routes is not called. Distance is typed. Postcodes.io is used only to store a centroid after save, and only if the lookup succeeds. |
-| 7 Dec 2026 | `saved_items.url` stays required until a later migration. No fake URLs. |
-| 7 Dec 2026 | Shared trip SQL keeps its column list, so home profile and cost rows are not on public boards. |
+| 7 Dec 2026 | Price statuses: `calculated`, `estimated`, `live`, `manual`, `unknown`. Unknown is never zero. |
+| 7 Dec 2026 | Estimates show a range (about ±15%, road estimate 0.85 to 1.25). |
+| 7 Dec 2026 | Verdicts: `fits`, `borderline`, `over`, `might_fit`, `no_budget`. An incomplete estimate is never "fits". A known part already over budget is `over`. |
+| 7 Dec 2026 | **Changed:** estimated road distance is allowed as a labelled range. Straight line itself is still refused for fuel. |
+| 7 Dec 2026 | Free (a typed 0) displays as "Free". A blank stays "Not priced yet". |
+| 7 Dec 2026 | Guests save to the device (`fibi_guest_saves`). Signed-in saves fall back across migrations 064, 063 and the base schema. |
+| 7 Dec 2026 | `saved_items.url` stays required. No fake URLs. |
+| 7 Dec 2026 | Default search values live in `src/lib/discover/search-defaults.ts`. Values exported from a client component do not reach server pages. |
 
-## Phase 0
+## Checklist
 
-- [x] Read migrations `supabase/migrations/001_initial_schema.sql` through `062_refresh_system_update_oct_2026.sql`
-- [x] Record routes, env names and existing product areas in `docs/FIBI-REPO-AUDIT.md`
-- [x] Run lint, TypeScript and Vitest. Record existing failures separately.
-- [x] Create `feature/experience-costing`
-- [ ] Confirm the Vercel production branch in the dashboard before any deploy
-- [ ] Apply migration 063 on a development database only, after review
+### Implemented and tested
 
-## Phase 1
+- [x] **Costing engine v2.** `src/lib/costing/`. Tests: `costing`, `costing-v2`, `saved-costs`.
+- [x] **Public catalogue and affordability.** `src/lib/discover/`. Tests: `discover`.
+- [x] **Homepage.** `src/components/LandingPage.tsx`, `CostBreakdownDemo.tsx` (runs the real engine for an example family), `DiscoverSearch.tsx`.
+- [x] **Discover.** `/discover` (search, filters, "What can I afford?") and `/discover/[id]` (guest-friendly calculator, save).
+- [x] **Navigation.** Discover, Saved, Map, Plans, Profile. Discover works for guests. `FirstRunCard` points to it.
+- [x] **Cost on every saved place.** `SavedItemCostPanel` on `ItemDetail`, using the editable `CostCalculator`. Replaces the old `CostEstimateCard`.
+- [x] **Saved filters.** Budget, category, day or overnight, distance and journey time in `HomeGrid` using `src/lib/costing/saved-filter.ts`.
+- [x] **Schedule fields.** Migration `064_experience_schedule.sql`: fixed date, recurring or always available, with dates.
+- [x] **Provider scaffolding.** `src/lib/providers/`. Tests: `providers`.
+- [x] **Database.** 063 and 064 applied to `dpunimqnmwgisvewhgrp`. Advisors run for the new tables. Two-user RLS check run in a rolled-back transaction.
+- [x] **Checks.** `npm run build` passes. Lint has warnings only. 70 of 71 tests pass.
 
-- [x] **1A profile.** `supabase/migrations/063_travel_profiles_and_costing.sql`, `src/lib/travel-profile.ts`, `src/app/api/travel-profile/route.ts`, `src/components/TravelProfileForm.tsx` on `src/app/(protected)/profile/page.tsx`
-- [x] **1B kind, partial.** Optional `experience_kind` and related columns in migration 063. Selector: `src/components/ExperienceKindField.tsx` inside `src/components/ItemDetail.tsx`. URL is still required. Old categories are unchanged.
-- [x] **1C engine.** `src/lib/costing/` and `tests/lib/costing.test.ts`. Worked example: 240 return miles, 40 MPG, £1.40/litre → £38.19 fuel; plus £10 parking, £40 tickets and £30 food → £118.19. Missing tickets do not become a complete £78.19.
-- [x] **1D manual route.** `src/lib/costing/providers/route.ts`. Google adapter returns nothing and does not send a request.
-- [x] **1E detail card, partial.** `src/components/CostEstimateCard.tsx` and `POST /api/costs/estimate`. Saving uses `cost_scenarios` when the migration exists. Saved-grid budget filter is not built yet.
-- [ ] **1E filter.** Budget, journey time and “complete estimates only” on `src/components/HomeGrid.tsx`
-- [ ] **1F plans.** Trip totals that do not double-count shared travel, in `src/components/CalendarView.tsx`. Regression pass on share (`src/app/share/itinerary/[token]/page.tsx`) after migration 063.
-- [ ] Two-user RLS check on `travel_profiles` and `cost_scenarios` once a development database has the migration
-- [ ] Browser pass of profile save and estimate while signed in
+### Walked through in the browser
 
-## Later phases
+- [x] 1. Anonymous visitor reaches the homepage with no redirect.
+- [x] 2. Postcode, party, children's ages and budget go into the search.
+- [x] 3. Results show meaningful estimated ranges.
+- [x] 4. Guest save ("Saved on this device"), and signed-in save with the cost.
+- [x] 5. Open a saved place, edit the cost, reload, and it persists.
+- [x] 6. Saved filters by budget, distance, time and stay.
+- [x] 7. Existing accounts, trips, maps and imports still load (route smoke test, all 200).
+- [x] Every catalogue detail page (22) loads with and without a starting point.
 
-Do not start these until the day-trip estimate is reviewed.
+Screenshots are in `docs/screenshots/`.
 
-- [ ] Phase 2 events. No Ticketmaster or Skiddle calls until access and terms are confirmed. See `docs/FIBI-PROVIDERS.md`.
-- [ ] Phase 3 stay, flight, rail and ferry adapters, one provider at a time, behind flags
-- [ ] Phase 4 date and budget comparison, using labelled samples only
-- [ ] Phase 5 affiliate disclosure and premium flags. No checkout and no package sales
+### Not deployed
 
-## How to continue in a new session
+- [ ] Preview deployment on Vercel (needs Vercel access approval)
+- [ ] Production deployment (**needs your approval**)
+- [ ] Migrations 063 and 064 on whichever Supabase project production actually uses (see below)
 
-1. Stay on `feature/experience-costing`.
-2. Apply `supabase/migrations/063_travel_profiles_and_costing.sql` to the development database only.
-3. Run `npm test -- tests/lib/costing.test.ts`.
-4. Sign in, save a home profile, open a saved place, and run “What would it cost?”.
-5. Next code task: budget filter on the saved grid, using stored scenarios only. Do not call a paid API from the grid.
+### Outstanding
+
+- [ ] **Which Supabase project is real?** `.env.local` points to `yjvztlidisxkxkarjfce`. The Supabase tools can only reach `dpunimqnmwgisvewhgrp`. Migrations are applied only to the second.
+- [ ] Review the 22 catalogue prices and official links.
+- [ ] Plans: trip totals that do not double-count shared travel (`CalendarView`), then a regression pass on `share/itinerary`.
+- [ ] Add `http://localhost:3000/*` and the preview URL to the Google Maps key referrers.
+- [ ] Confirm the Vercel production branch and the GitHub default branch (`add-share-url-fe182`).
+- [ ] Live providers, one at a time, behind flags, after access and terms are confirmed. See `docs/FIBI-PROVIDERS.md`.
+- [ ] Existing, unrelated failures: 14 TypeScript errors in `tests/api/admin-*`, the `isCronAuthorized` test, and three admin and cron suites that fail to load a mock.
+
+## Developer notes
+
+- In dev, the service worker caches JavaScript. After edits, unregister it and clear caches before testing in a browser.
+- Public pages use the night theme directly. App pages rely on `dark.css`.
+- Run `npx vitest run tests/lib/costing.test.ts tests/lib/costing-v2.test.ts tests/lib/discover.test.ts tests/lib/saved-costs.test.ts tests/lib/providers.test.ts` for this work.
 
 ## Environment names
 
-No new required secret. Optional names, unused for live calls: `GOOGLE_ROUTES_API_KEY`, `ENABLE_GOOGLE_ROUTES`. Details in `docs/ENV.md`.
+No new required secret. Optional, unused for live calls: `GOOGLE_ROUTES_API_KEY`, `ENABLE_GOOGLE_ROUTES`, `ENABLE_LIVE_PROVIDERS`, `ENABLE_PROVIDER_<KIND>`. Details in `docs/ENV.md`.

@@ -1,10 +1,32 @@
-import type { CostEstimateInput, FoodMode, FuelType, Party, RouteSource } from '@/lib/costing/types'
+import type {
+  AgeRules,
+  CostEstimateInput,
+  FoodMode,
+  FuelType,
+  LineKey,
+  Party,
+  PriceStatus,
+  RouteSource,
+  TransportMode,
+} from '@/lib/costing/types'
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
 const FUEL_TYPES = new Set<FuelType>(['petrol', 'diesel', 'hybrid', 'ev', 'other'])
 const FOOD_MODES = new Set<FoodMode>(['allowance', 'group_total', 'skip'])
-const ROUTE_SOURCES = new Set<RouteSource>(['manual', 'google_routes', 'straight_line'])
+const ROUTE_SOURCES = new Set<RouteSource>(['manual', 'google_routes', 'straight_line', 'estimated_road'])
+const TRANSPORT_MODES = new Set<TransportMode>(['car', 'train', 'coach', 'flight', 'ferry', 'walk_or_local'])
+const PRICE_STATUSES = new Set<PriceStatus>(['calculated', 'estimated', 'live', 'manual', 'unknown'])
+const LINE_KEYS = new Set<LineKey>([
+  'travel',
+  'parking',
+  'tolls',
+  'transfers',
+  'tickets',
+  'food',
+  'accommodation',
+  'extras',
+])
 
 function intField(value: unknown, name: string, min: number, max: number): ParseResult<number> {
   if (typeof value !== 'number' || !Number.isInteger(value)) {
@@ -80,6 +102,44 @@ export function parseCostEstimateInput(body: unknown): ParseResult<CostEstimateI
     return { ok: false, error: 'That route source is not available.' }
   }
 
+  const transport = raw.transport ?? 'car'
+  if (typeof transport !== 'string' || !TRANSPORT_MODES.has(transport as TransportMode)) {
+    return { ok: false, error: 'Choose how you would travel.' }
+  }
+  const adultFare = optionalPence(raw.adultFarePence ?? null, 'Adult fare')
+  if (!adultFare.ok) return adultFare
+  const childFare = optionalPence(raw.childFarePence ?? null, 'Child fare')
+  if (!childFare.ok) return childFare
+  const transfers = optionalPence(raw.transfersPence ?? null, 'Transfers')
+  if (!transfers.ok) return transfers
+  const extras = optionalPence(raw.extraSpendPence ?? null, 'Additional spending')
+  if (!extras.ok) return extras
+
+  let ageRules: AgeRules | undefined
+  if (raw.ageRules != null) {
+    if (typeof raw.ageRules !== 'object') return { ok: false, error: 'Those age rules could not be read.' }
+    const r = raw.ageRules as Record<string, unknown>
+    const free = r.freeUnderAge == null ? { ok: true as const, value: null } : intField(r.freeUnderAge, 'Free under age', 0, 18)
+    if (!free.ok) return free
+    const adultFrom = r.adultFromAge == null ? { ok: true as const, value: null } : intField(r.adultFromAge, 'Adult price from age', 0, 18)
+    if (!adultFrom.ok) return adultFrom
+    ageRules = { freeUnderAge: free.value, adultFromAge: adultFrom.value }
+  }
+
+  let fieldStatus: Partial<Record<LineKey, PriceStatus>> | undefined
+  if (raw.fieldStatus != null) {
+    if (typeof raw.fieldStatus !== 'object') return { ok: false, error: 'Those price labels could not be read.' }
+    fieldStatus = {}
+    for (const [key, value] of Object.entries(raw.fieldStatus as Record<string, unknown>)) {
+      if (!LINE_KEYS.has(key as LineKey) || typeof value !== 'string' || !PRICE_STATUSES.has(value as PriceStatus)) {
+        return { ok: false, error: 'Those price labels could not be read.' }
+      }
+      // Nothing returns live prices yet, so a caller cannot claim one.
+      if (value === 'live') return { ok: false, error: 'Live prices are not available yet.' }
+      fieldStatus[key as LineKey] = value as PriceStatus
+    }
+  }
+
   const distance = optionalNumber(raw.distanceMiles ?? null, 'Distance', 0, 2000)
   if (!distance.ok) return distance
 
@@ -114,6 +174,13 @@ export function parseCostEstimateInput(body: unknown): ParseResult<CostEstimateI
     value: {
       party: party.value,
       nights: nights.value,
+      transport: transport as TransportMode,
+      adultFarePence: adultFare.value,
+      childFarePence: childFare.value,
+      transfersPence: transfers.value,
+      extraSpendPence: extras.value,
+      ageRules,
+      fieldStatus,
       distanceIsReturn: raw.distanceIsReturn !== false,
       distanceMiles: distance.value,
       routeSource: routeSource as RouteSource,

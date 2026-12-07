@@ -1,0 +1,107 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import CostCalculator from '@/components/CostCalculator'
+import { toRequestBody } from '@/lib/costing/form'
+import { seedForSavedItem, type SavedItemCostSource } from '@/lib/costing/saved-item'
+import type { CostEstimate, CostEstimateInput } from '@/lib/costing/types'
+import { createClient } from '@/lib/supabase/client'
+import type { TravelProfile } from '@/lib/travel-profile'
+
+interface Loaded {
+  initial: CostEstimateInput
+  basis: string
+}
+
+/**
+ * "Calculate cost" for a place you have saved.
+ * Starts from your last saved estimate if there is one. Otherwise from your travel profile.
+ * Every number can be changed, and nothing unknown is counted as free.
+ */
+export default function SavedItemCostPanel({
+  itemId,
+  title,
+  source,
+}: {
+  itemId: string
+  title: string
+  source: SavedItemCostSource
+}) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function load() {
+      let profile: TravelProfile | null = null
+      try {
+        const response = await fetch('/api/travel-profile')
+        if (response.ok) profile = ((await response.json()).profile as TravelProfile | null) ?? null
+      } catch {
+        // No profile still allows a manual estimate.
+      }
+
+      let saved: CostEstimateInput | null = null
+      try {
+        const { data, error } = await createClient()
+          .from('cost_scenarios')
+          .select('inputs')
+          .eq('saved_item_id', itemId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (!error && data?.inputs && typeof data.inputs === 'object') saved = data.inputs as CostEstimateInput
+      } catch {
+        // Saved estimates need the costing migration. Without it we start from the profile.
+      }
+
+      if (cancelled) return
+      if (saved) {
+        setLoaded({ initial: saved, basis: 'Your last saved estimate for this place.' })
+      } else {
+        const seed = seedForSavedItem(source, profile)
+        setLoaded({ initial: seed.input, basis: seed.basis })
+      }
+    }
+
+    load()
+    return () => {
+      cancelled = true
+    }
+    // The source object is rebuilt on each render of the parent. Its values are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemId, source.latitude, source.longitude, source.experience_kind])
+
+  async function save(input: CostEstimateInput, _estimate: CostEstimate): Promise<string> {
+    const response = await fetch('/api/costs/estimate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...toRequestBody(input), savedItemId: itemId, save: true }),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) return typeof body.error === 'string' ? body.error : "That didn't work. Try again."
+    if (body.scenarioId) return 'Saved with this place.'
+    return typeof body.warning === 'string' ? body.warning : 'The estimate is shown here. It is not saved yet.'
+  }
+
+  if (!loaded) {
+    return (
+      <section className="rounded-2xl border border-gray-200 bg-gray-50 p-4" aria-busy="true">
+        <p className="text-sm text-gray-500">Getting your figures ready…</p>
+      </section>
+    )
+  }
+
+  return (
+    <div id="cost" className="scroll-mt-20">
+      <CostCalculator
+        tone="app"
+        title={title}
+        initial={loaded.initial}
+        basisNote={loaded.basis}
+        onSave={save}
+        saveLabel="Save this estimate"
+      />
+    </div>
+  )
+}
