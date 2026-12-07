@@ -18,7 +18,7 @@ interface SavedPlaceCardProps {
   onAddToTrip: (e: React.MouseEvent) => void
   layout?: 'vertical' | 'responsive'
   /** What it would cost from home. "Add a price" when nobody has said. */
-  price?: { label: string; tone: 'ok' | 'over' | 'neutral'; note?: string } | null
+  price?: { label: string; tone: 'ok' | 'over' | 'neutral'; note?: string; href?: string } | null
 }
 
 function platformDotColor(platform: string | null | undefined): string {
@@ -177,7 +177,7 @@ export default function SavedPlaceCard({
 
         {price ? (
           <Link
-            href={`/item/${item.id}#cost`}
+            href={price.href ?? `/item/${item.id}#cost`}
             className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
               price.tone === 'ok'
                 ? 'bg-[color:var(--status-success-bg)] text-[color:var(--status-success-fg)]'

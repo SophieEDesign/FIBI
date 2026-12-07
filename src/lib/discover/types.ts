@@ -1,5 +1,12 @@
 import type { AgeRules, CostEstimate, CostEstimateInput, FuelType, TransportMode } from '@/lib/costing/types'
 import type { LatLng } from '@/lib/costing/distance'
+import type {
+  ExperienceMedia,
+  ExperienceOccurrence,
+  ExperiencePriceSourceType,
+  ExperiencePriceStatus,
+  ExperienceType,
+} from '@/types/database'
 
 export type ExperienceCategory =
   | 'day_out'
@@ -72,6 +79,26 @@ export interface CatalogueItem {
   /** What the price covers, in plain words. */
   priceNote: string
   officialUrl: string
+  /** Optional canonical directory metadata when loaded from public.experiences. */
+  experienceId?: string | null
+  occurrenceId?: string | null
+  slug?: string
+  description?: string | null
+  experienceType?: ExperienceType
+  featured?: boolean
+  venueExperienceId?: string | null
+  venueName?: string | null
+  bookingUrl?: string | null
+  priceStatus?: ExperiencePriceStatus
+  priceSource?: ExperiencePriceSourceType | null
+  priceSourceUrl?: string | null
+  priceVerifiedAt?: string | null
+  sourceAttribution?: string | null
+  hasAffiliateLink?: boolean
+  affiliateDisclosureLabel?: string | null
+  affiliateGoHref?: string | null
+  media?: ExperienceMedia[]
+  occurrences?: ExperienceOccurrence[]
 }
 
 export type Verdict = 'fits' | 'borderline' | 'over' | 'might_fit' | 'no_budget'

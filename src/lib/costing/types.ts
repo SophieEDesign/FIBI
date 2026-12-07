@@ -1,4 +1,4 @@
-export const CALCULATION_VERSION = 2 as const
+export const CALCULATION_VERSION = 3 as const
 
 export type FuelType = 'petrol' | 'diesel' | 'hybrid' | 'ev' | 'other'
 

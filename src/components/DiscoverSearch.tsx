@@ -36,6 +36,7 @@ export default function DiscoverSearch({
   prefillFromProfile = true,
   idPrefix = 'ds',
   compact = false,
+  stacked = false,
 }: {
   action?: string
   defaults?: DiscoverSearchDefaults
@@ -44,7 +45,12 @@ export default function DiscoverSearch({
   idPrefix?: string
   /** Hides category, stay and distance filters. */
   compact?: boolean
+  /** Two columns at every width, for narrow spaces such as the homepage hero. */
+  stacked?: boolean
 }) {
+  // Wide layout uses six columns from lg. Stacked stays on two so it fits a half-width card.
+  const lg2 = stacked ? '' : 'lg:col-span-2'
+  const lg6 = stacked ? '' : 'lg:col-span-6'
   const { user } = useAuth()
   const [from, setFrom] = useState(defaults.from)
   const [when, setWhen] = useState(defaults.when)
@@ -102,8 +108,8 @@ export default function DiscoverSearch({
 
   return (
     <form action={action} method="get" className="text-left" aria-label="Find experiences you can afford">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        <div className="sm:col-span-2 lg:col-span-2">
+      <div className={`grid gap-4 sm:grid-cols-2 ${stacked ? '' : 'lg:grid-cols-6'}`}>
+        <div className={`sm:col-span-2 ${lg2}`}>
           <label htmlFor={`${idPrefix}-from`} className={label}>
             Starting postcode or town
           </label>
@@ -118,7 +124,7 @@ export default function DiscoverSearch({
           />
         </div>
 
-        <div className="lg:col-span-2">
+        <div className={stacked ? 'sm:col-span-2' : 'lg:col-span-2'}>
           <label htmlFor={`${idPrefix}-when`} className={label}>
             When
           </label>
@@ -165,7 +171,7 @@ export default function DiscoverSearch({
         </div>
 
         {ages.length > 0 ? (
-          <div className="sm:col-span-2 lg:col-span-6">
+          <div className={`sm:col-span-2 ${lg6}`}>
             <p className={label}>Children&apos;s ages</p>
             <div className="flex flex-wrap gap-2">
               {ages.map((age, index) => (
@@ -188,7 +194,7 @@ export default function DiscoverSearch({
           </div>
         ) : null}
 
-        <div className="sm:col-span-2 lg:col-span-2">
+        <div className={`sm:col-span-2 ${lg2}`}>
           <label htmlFor={`${idPrefix}-budget`} className={label}>
             Total budget for everyone
           </label>
@@ -233,7 +239,7 @@ export default function DiscoverSearch({
           </>
         ) : (
           <>
-        <div className="lg:col-span-2">
+        <div className={lg2}>
           <label htmlFor={`${idPrefix}-category`} className={label}>
             What kind of thing
           </label>
@@ -247,7 +253,7 @@ export default function DiscoverSearch({
           </select>
         </div>
 
-        <div className="lg:col-span-2">
+        <div className={lg2}>
           <label htmlFor={`${idPrefix}-stay`} className={label}>
             Day trip or overnight
           </label>
@@ -258,7 +264,7 @@ export default function DiscoverSearch({
           </select>
         </div>
 
-        <details className="sm:col-span-2 lg:col-span-6" open={Boolean(miles || hours)}>
+        <details className={`sm:col-span-2 ${lg6}`} open={Boolean(miles || hours)}>
           <summary className="cursor-pointer text-sm text-sky-300 select-none">More filters</summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>

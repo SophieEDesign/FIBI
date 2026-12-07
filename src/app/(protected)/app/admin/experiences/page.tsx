@@ -1,0 +1,205 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
+import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/discover/types'
+import { formatGbp } from '@/lib/costing/currency'
+import type { Experience } from '@/types/database'
+
+export default function AdminExperiencesPage() {
+  const router = useRouter()
+  const [experiences, setExperiences] = useState<Experience[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+
+  const [statusFilter, setStatusFilter] = useState<string>('')
+  const [categoryFilter, setCategoryFilter] = useState<string>('')
+  const [staleOnly, setStaleOnly] = useState<boolean>(false)
+  const [search, setSearch] = useState<string>('')
+
+  const loadExperiences = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const qs = new URLSearchParams()
+      if (statusFilter) qs.set('status', statusFilter)
+      if (categoryFilter) qs.set('category', categoryFilter)
+      if (staleOnly) qs.set('stale_price', 'true')
+      if (search.trim()) qs.set('q', search.trim())
+      const res = await fetch(`/api/admin/experiences${qs.toString() ? `?${qs.toString()}` : ''}`, {
+        credentials: 'include',
+        headers,
+      })
+      if (!res.ok) throw new Error('Failed to load experiences')
+      const data = await res.json()
+      setExperiences(data.experiences || [])
+    } catch {
+      setError("That didn't work. Try again.")
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter, categoryFilter, staleOnly, search])
+
+  useEffect(() => {
+    void loadExperiences()
+  }, [loadExperiences])
+
+  const createExperience = async () => {
+    setCreating(true)
+    setError(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch('/api/admin/experiences', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Untitled experience', category: 'day_out', experience_type: 'place' }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to create')
+      router.push(`/app/admin/experiences/${data.experience.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-[#17181A]">Experiences</h1>
+            <p className="mt-1 text-sm text-[#5C574C]">
+              Shared public directory of places, venues, stays and events. Separate from private saves.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={createExperience}
+            disabled={creating}
+            className="rounded-full bg-[#2E9EE8] px-4 py-2 text-sm font-medium text-white transition-opacity duration-[130ms] hover:opacity-90 disabled:opacity-60"
+          >
+            {creating ? 'Creating…' : 'New experience'}
+          </button>
+        </div>
+
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[14px] border border-[#E5E5E5] bg-white p-3.5">
+          <input
+            type="search"
+            placeholder="Search name, slug or place…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] px-3 text-sm text-[#17181A] focus:border-[#2E9EE8] focus:outline-none"
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] bg-white px-3 text-sm text-[#17181A]"
+          >
+            <option value="">All statuses</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="pending_review">Pending review</option>
+            <option value="archived">Archived</option>
+          </select>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] bg-white px-3 text-sm text-[#17181A]"
+          >
+            <option value="">All categories</option>
+            {CATEGORY_ORDER.map((cat) => (
+              <option key={cat} value={cat}>
+                {CATEGORY_LABELS[cat]}
+              </option>
+            ))}
+          </select>
+          <label className="inline-flex items-center gap-2 text-xs text-[#5C574C]">
+            <input
+              type="checkbox"
+              checked={staleOnly}
+              onChange={(e) => setStaleOnly(e.target.checked)}
+              className="rounded border-[#E5E5E5]"
+            />
+            Needs price check (90d+)
+          </label>
+        </div>
+
+        {error && <p className="mb-4 text-sm text-[#9C3226]">{error}</p>}
+
+        {loading ? (
+          <p className="text-[#8A857A]">Loading…</p>
+        ) : experiences.length === 0 ? (
+          <p className="text-[#5C574C]">No experiences match those filters yet.</p>
+        ) : (
+          <div className="overflow-hidden rounded-[14px] border border-[#E5E5E5] bg-white shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
+            <table className="min-w-full divide-y divide-[#E5E5E5] text-sm">
+              <thead className="bg-[#F5F2EC]">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Experience</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Category &amp; type</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Status</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Adult ticket</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Price checked</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Where</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E5E5]">
+                {experiences.map((exp) => (
+                  <tr key={exp.id} className="hover:bg-[#FAF8F3]">
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/app/admin/experiences/${exp.id}`}
+                        className="font-medium text-[#17181A] hover:underline"
+                      >
+                        {exp.name}
+                      </Link>
+                      {exp.featured && (
+                        <span className="ml-2 rounded-full bg-[#FEF6DF] px-2 py-0.5 text-xs text-[#8C6500]">
+                          Featured
+                        </span>
+                      )}
+                      {exp.has_affiliate_link && (
+                        <span className="ml-1.5 rounded-full bg-[#E4F4FE] px-2 py-0.5 text-xs text-[#14639B]">
+                          Partner
+                        </span>
+                      )}
+                      <p className="text-xs text-[#8A857A]">/{exp.slug}</p>
+                    </td>
+                    <td className="px-4 py-3 text-[#5C574C]">
+                      {CATEGORY_LABELS[exp.category] ?? exp.category}
+                      <span className="ml-1 text-xs text-[#8A857A]">({exp.experience_type})</span>
+                    </td>
+                    <td className="px-4 py-3 capitalize text-[#5C574C]">
+                      {exp.status.replace('_', ' ')}
+                    </td>
+                    <td className="px-4 py-3 text-[#5C574C]">
+                      {exp.adult_ticket_pence == null
+                        ? 'Unknown'
+                        : exp.adult_ticket_pence === 0
+                          ? 'Free'
+                          : formatGbp(exp.adult_ticket_pence)}
+                    </td>
+                    <td className="px-4 py-3 text-[#8A857A]">
+                      {exp.price_verified_at
+                        ? new Date(exp.price_verified_at).toLocaleDateString('en-GB')
+                        : 'Not yet'}
+                    </td>
+                    <td className="px-4 py-3 text-[#5C574C]">
+                      {exp.where_label || exp.city || exp.country || '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -125,5 +125,10 @@ describe('ssrf url checks', () => {
     expect(isUrlSafeForFetch('http://169.254.169.254/latest')).toBe(false)
     expect(isUrlSafeForFetch('file:///etc/passwd')).toBe(false)
     expect(isUrlSafeForFetch('http://localhost/admin')).toBe(false)
+    // Decimal / weird IP forms that map to loopback or metadata
+    expect(isUrlSafeForFetch('http://2130706433/')).toBe(false)
+    expect(isUrlSafeForFetch('http://2852039166/')).toBe(false)
+    expect(isUrlSafeForFetch('http://0x7f.0.0.1/')).toBe(false)
+    expect(isUrlSafeForFetch('https://user:pass@example.com/')).toBe(false)
   })
 })

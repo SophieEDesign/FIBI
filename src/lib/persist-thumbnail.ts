@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isUrlSafeForFetch } from '@/lib/ssrf'
+import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'])
@@ -68,7 +68,7 @@ export async function fetchRemoteImageBytes(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
-    const response = await fetch(imageUrl, {
+    const { response } = await safeFetchWithRedirects(imageUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent':
@@ -80,7 +80,6 @@ export async function fetchRemoteImageBytes(
         'Sec-Fetch-Dest': 'image',
         'Sec-Fetch-Mode': 'cors',
       },
-      redirect: 'follow',
     })
     clearTimeout(timeoutId)
 

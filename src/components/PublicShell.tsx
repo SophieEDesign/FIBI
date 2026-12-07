@@ -2,8 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import BottomNavigation from '@/components/BottomNavigation'
+import UpdatesSignupPopup from '@/components/UpdatesSignupPopup'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 import { useAuth } from '@/lib/useAuth'
 
@@ -23,6 +24,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
   const pathname = usePathname()
   const signedIn = !loading && !!user && !isAnonymousUser(user)
+  const [updatesOpenSignal, setUpdatesOpenSignal] = useState(0)
 
   return (
     <div className="min-h-screen bg-night-950 text-mist">
@@ -82,7 +84,18 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             Prices on FIBI are estimates shown as ranges, not live quotes. Check the official site before you book.
           </p>
           <p className="flex flex-wrap gap-x-5 gap-y-1">
+            <Link href="/collections" className="text-sky-300 hover:text-sky-200">Collections</Link>
             <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">Guides</Link>
+            <Link href="/discover/submit" className="text-sky-300 hover:text-sky-200">Suggest a place</Link>
+            {!signedIn ? (
+              <button
+                type="button"
+                onClick={() => setUpdatesOpenSignal((n) => n + 1)}
+                className="text-sky-300 hover:text-sky-200"
+              >
+                Get updates
+              </button>
+            ) : null}
             <Link href="/privacy" className="text-sky-300 hover:text-sky-200">Privacy</Link>
             <Link href="/terms" className="text-sky-300 hover:text-sky-200">Terms</Link>
           </p>
@@ -90,6 +103,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
       </footer>
 
       {signedIn ? <BottomNavigation /> : null}
+      {!signedIn ? <UpdatesSignupPopup openSignal={updatesOpenSignal} /> : null}
     </div>
   )
 }

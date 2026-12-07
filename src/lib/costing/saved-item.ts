@@ -1,8 +1,9 @@
 import { calculateCost } from '@/lib/costing/calculate'
 import { estimateRoad } from '@/lib/costing/distance'
-import type { CostEstimate, CostEstimateInput } from '@/lib/costing/types'
-import { DEFAULT_VEHICLE, judge } from '@/lib/discover/afford'
+import type { CostEstimate, CostEstimateInput, LineKey, PriceStatus } from '@/lib/costing/types'
+import { DEFAULT_VEHICLE, judge, partyRooms } from '@/lib/discover/afford'
 import type { Verdict } from '@/lib/discover/types'
+import type { CanonicalExperienceCostBaseline } from '@/lib/experiences/mappers'
 import type { TravelProfile } from '@/lib/travel-profile'
 
 /** The parts of a saved item the costing needs. */
@@ -10,6 +11,10 @@ export interface SavedItemCostSource {
   latitude: number | null
   longitude: number | null
   experience_kind?: string | null
+  experience_id?: string | null
+  experience_occurrence_id?: string | null
+  /** Optional public canonical unit baseline. Personal travel profile & saved scenarios stay separate. */
+  canonicalBaseline?: CanonicalExperienceCostBaseline | null
 }
 
 export interface SavedItemSeed {
@@ -21,7 +26,8 @@ export interface SavedItemSeed {
 }
 
 /** Nights are only guessed for kinds that are normally overnight. The person can change it. */
-export function defaultNights(kind: string | null | undefined): number {
+export function defaultNights(kind: string | null | undefined, canonicalDefaultNights?: number | null): number {
+  if (canonicalDefaultNights != null && canonicalDefaultNights >= 0) return canonicalDefaultNights
   if (kind === 'weekend_break') return 2
   if (kind === 'holiday') return 7
   return 0
@@ -29,8 +35,9 @@ export function defaultNights(kind: string | null | undefined): number {
 
 /**
  * Starting figures for a saved place.
- * Distance comes from the travel profile's home location when both ends are known.
- * Tickets and parking are left blank. They are unknown until someone adds them, and unknown is never free.
+ * Distance, party, vehicle and personal allowances come from the user's private travel profile.
+ * When linked to a canonical experience, public baseline unit figures (tickets, parking, typical stay)
+ * fill in only as estimated starting figures, and any saved personal scenario overrides them.
  */
 export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfile | null): SavedItemSeed {
   const fuelType = profile?.vehicleFuelType ?? DEFAULT_VEHICLE.fuelType
@@ -56,9 +63,34 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
     driveMinutes = road.driveMinutesOneWay
   }
 
-  const nights = defaultNights(item.experience_kind)
+  const baseline = item.canonicalBaseline ?? null
+  const nights = defaultNights(item.experience_kind, baseline?.defaultNights)
   const adults = profile?.adults ?? 2
   const childAges = profile?.childAges ?? []
+  const partySize = adults + childAges.length
+
+  const foodFromProfile = profile?.foodAllowancePence ?? null
+  const foodFromBaseline = baseline?.foodPencePerPersonPerDay ?? null
+  const stayFromProfile = profile?.accommodationBudgetPence ?? null
+  const stayFromBaseline = baseline?.stayPencePerNight ?? null
+
+  const fieldStatus: Partial<Record<LineKey, PriceStatus>> = {}
+  if (assumedVehicle) fieldStatus.travel = 'estimated'
+  if (baseline) {
+    if (baseline.parkingPence != null) fieldStatus.parking = 'estimated'
+    if (baseline.adultTicketPence != null || baseline.childTicketPence != null) {
+      fieldStatus.tickets = 'estimated'
+    }
+    if (foodFromProfile == null && foodFromBaseline != null) {
+      fieldStatus.food = 'estimated'
+    }
+    if (nights > 0 && stayFromProfile == null && stayFromBaseline != null) {
+      fieldStatus.accommodation = 'estimated'
+    }
+    if (baseline.extraSpendPence != null) {
+      fieldStatus.extras = 'estimated'
+    }
+  }
 
   const input: CostEstimateInput = {
     party: { adults, childAges },
@@ -75,16 +107,19 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
       : (profile?.fuelPricePencePerLitre ?? DEFAULT_VEHICLE.fuelPricePencePerLitre),
     electricityPricePencePerKwh: isElectric ? (profile?.electricityPricePencePerKwh ?? null) : null,
     vehicles: profile?.vehicleCount ?? 1,
-    parkingPence: null,
+    parkingPence: baseline ? baseline.parkingPence : null,
     tollsPence: null,
-    adultTicketPence: null,
-    childTicketPence: null,
+    adultTicketPence: baseline ? baseline.adultTicketPence : null,
+    childTicketPence: baseline ? baseline.childTicketPence : null,
+    ageRules: baseline ? baseline.ageRules : undefined,
+    extraSpendPence: baseline?.extraSpendPence ?? null,
     foodMode: 'allowance',
-    foodPencePerPersonPerDay: profile?.foodAllowancePence ?? null,
+    foodPencePerPersonPerDay: foodFromProfile ?? foodFromBaseline ?? null,
     foodGroupTotalPence: null,
-    rooms: null,
-    accommodationPencePerNight: null,
-    fieldStatus: assumedVehicle ? { travel: 'estimated' } : undefined,
+    rooms: nights > 0 ? partyRooms(Math.max(1, partySize)) : null,
+    accommodationPencePerNight:
+      nights > 0 ? (stayFromProfile ?? stayFromBaseline ?? null) : null,
+    fieldStatus: Object.keys(fieldStatus).length > 0 ? fieldStatus : undefined,
   }
 
   const parts: string[] = []
@@ -96,6 +131,10 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
     )
   } else {
     parts.push('No travel profile yet, so this assumes 2 adults and a typical car.')
+  }
+  if (baseline) {
+    parts.push('Ticket and venue figures come from the FIBI directory as estimates.')
+    if (baseline.priceNote) parts.push(baseline.priceNote)
   }
   if (roadMiles != null) {
     parts.push('Distance is an estimated road distance, not a route. Check it before you set off.')
@@ -114,7 +153,7 @@ export interface SavedItemQuickEstimate {
   roadMiles: number | null
   driveMinutes: number | null
   /** Where the figures came from. A saved scenario is the person's own. */
-  basis: 'saved' | 'profile'
+  basis: 'saved' | 'experience' | 'profile'
 }
 
 /** A scenario row, as stored. Only the fields the quick estimate needs. */
@@ -124,15 +163,15 @@ export interface StoredScenarioLike {
 
 /**
  * The best available estimate for a saved place:
- * the person's saved scenario if there is one, otherwise a quick one from their profile.
+ * 1. The person's saved scenario if there is one (personal overrides win).
+ * 2. Canonical experience baseline prices combined with the person's travel profile.
+ * 3. A profile-only quick estimate when unlinked.
  */
 export function quickEstimate(
   item: SavedItemCostSource,
   profile: TravelProfile | null,
   scenario?: StoredScenarioLike | null
 ): SavedItemQuickEstimate {
-  // Distance always comes from home to the place, so distance filters work whether or not
-  // the person has saved their own figures. The cost uses their figures when they exist.
   const seed = seedForSavedItem(item, profile)
   if (scenario?.inputs) {
     return {
@@ -146,7 +185,7 @@ export function quickEstimate(
     estimate: calculateCost(seed.input),
     roadMiles: seed.roadMiles,
     driveMinutes: seed.driveMinutes,
-    basis: 'profile',
+    basis: item.canonicalBaseline ? 'experience' : 'profile',
   }
 }
 

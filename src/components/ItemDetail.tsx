@@ -16,6 +16,7 @@ import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'
 import SavedItemCostPanel from '@/components/SavedItemCostPanel'
 import ExperienceKindField from '@/components/ExperienceKindField'
+import SavedItemDirectoryLinkCard from '@/components/SavedItemDirectoryLinkCard'
 
 interface ItemDetailProps {
   itemId: string
@@ -1475,6 +1476,12 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               initialEndDate={item.event_end_date}
               initialRecurrenceNote={item.recurrence_note}
             />
+            <SavedItemDirectoryLinkCard
+              item={item}
+              onUpdated={(patch) =>
+                setItem((prev) => (prev ? { ...prev, ...patch } : prev))
+              }
+            />
             <SavedItemCostPanel
               itemId={itemId}
               title={item.place_name || item.title || 'this experience'}
@@ -1482,6 +1489,8 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                 latitude: item.latitude,
                 longitude: item.longitude,
                 experience_kind: item.experience_kind,
+                experience_id: item.experience_id ?? null,
+                experience_occurrence_id: item.experience_occurrence_id ?? null,
               }}
             />
 

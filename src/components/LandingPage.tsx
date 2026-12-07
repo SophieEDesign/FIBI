@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import CostBreakdownDemo from '@/components/CostBreakdownDemo'
-import DiscoverSearch from '@/components/DiscoverSearch'
+import HeroCostForm from '@/components/HeroCostForm'
+import HeroPhoneCard from '@/components/HeroPhoneCard'
+import UpdatesSignupPopup from '@/components/UpdatesSignupPopup'
 import { formatGbpWhole } from '@/lib/costing/currency'
 import { getCatalogueItem } from '@/lib/discover/catalogue'
 import { CATEGORY_LABELS } from '@/lib/discover/types'
@@ -15,6 +17,12 @@ const JOURNEY = [
   { n: '03', title: 'Price', body: 'See roughly what it costs you, from your own front door.' },
   { n: '04', title: 'Plan', body: 'Pick a date, build the day, share it.' },
   { n: '05', title: 'Go', body: 'Head out knowing it fits your budget.' },
+]
+
+const NAV_LINKS = [
+  { href: '/discover', label: 'Days out' },
+  { href: '/travel-guides', label: 'Guides' },
+  { href: '/#how', label: 'How it works' },
 ]
 
 const TEASER_IDS = ['durdle-door', 'longleat', 'bath-weekend', 'borough-market', 'edinburgh-fringe', 'newquay-surf-lesson']
@@ -47,62 +55,89 @@ function Logo() {
 
 export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
   const [mapImageFailed, setMapImageFailed] = useState(false)
+  const [updatesOpenSignal, setUpdatesOpenSignal] = useState(0)
   const teasers = TEASER_IDS.map((id) => getCatalogueItem(id)).filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   return (
     <div className="min-h-screen bg-night-950 text-mist">
       <header className="sticky top-0 z-20 bg-night-950/70 backdrop-blur-xl backdrop-saturate-150">
-        <div className="max-w-[1120px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+        <div className="max-w-[1180px] mx-auto px-5 sm:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
           <Logo />
-          <nav className="flex items-center gap-1 sm:gap-2 shrink-0" aria-label="Main">
-            <Link href="/discover" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
-              Discover
-            </Link>
-            <Link href="/travel-guides" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
-              Guides
-            </Link>
-            <Link href="/login" className="px-3 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
+          <nav className="flex items-center gap-0.5 sm:gap-2 shrink-0" aria-label="Main">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="hidden sm:inline-flex px-3 lg:px-4 h-10 items-center rounded-full text-sm font-medium text-mist-muted hover:bg-night-800 hover:text-mist transition-colors"
+              >
+                {link.label}
+              </Link>
+            ))}
+            <Link href="/login" className="px-2.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
               Sign in
             </Link>
-            <Link href="/signup" className="px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
+            <Link href="/signup" className="px-3.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
               Join free
             </Link>
           </nav>
         </div>
+        <nav className="sm:hidden border-t border-night-800" aria-label="Sections">
+          <div className="max-w-[1180px] mx-auto px-5 h-10 flex items-center gap-0.5 overflow-x-auto">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="px-3 h-8 inline-flex items-center shrink-0 rounded-full text-[13px] text-mist-muted hover:bg-night-800 hover:text-mist transition-colors"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="bg-aurora">
-          <div className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-4">
-            <div className="text-center">
-              <h1 className="mx-auto max-w-[940px] text-[40px] sm:text-[56px] lg:text-[64px] leading-[1.06] font-semibold tracking-[-0.032em]">
-                Less scrolling. More living.
+        {/* Hero — image before the form on small screens; side by side on large */}
+        <section className="bg-aurora overflow-hidden">
+          <div className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-8 sm:pt-14 pb-14 sm:pb-24 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-x-14 lg:gap-y-6">
+            <div className="order-1 flex flex-col gap-5 sm:gap-6 min-w-0">
+              <p className="inline-flex self-start items-center gap-2 rounded-full border border-night-600 bg-night-800/70 px-3 py-1.5 text-[12px] sm:text-[13px] text-mist">
+                <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="#F0C23A" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+                </svg>
+                For everything you&apos;ve saved and never done
+              </p>
+              <h1 className="text-[36px] sm:text-[60px] lg:text-[72px] leading-[1.02] font-semibold tracking-[-0.035em]">
+                Less scrolling.
+                <br />
+                More living.
               </h1>
-              <p className="mt-5 mx-auto max-w-2xl text-lg sm:text-xl text-mist-muted">
-                Find things worth doing. See what they would cost from your own front door. Plan it, then go.
+              <p className="max-w-[540px] text-[16px] sm:text-xl leading-[1.5] text-mist-muted">
+                Save days out, weekends away and events straight from Instagram or TikTok. FIBI shows what each one would cost from
+                your front door, so you can stop saving and start going.
               </p>
             </div>
 
-            <div id="search" className="mt-9 rounded-2xl border border-night-700 bg-night-800/80 backdrop-blur p-4 sm:p-6 shadow-soft-xl">
-              <h2 className="text-lg sm:text-xl font-semibold">What can I afford?</h2>
-              <p className="mt-1 mb-5 text-sm text-mist-muted">
-                Tell us where you are starting from, who is coming and your budget.
-              </p>
-              <DiscoverSearch idPrefix="home" prefillFromProfile={false} />
+            <div className="order-2 min-w-0 overflow-hidden lg:col-start-2 lg:row-start-1 lg:row-span-2">
+              <HeroPhoneCard />
             </div>
 
-            <p className="mt-4 text-center text-sm text-mist-faint">
-              No account needed.{' '}
-              <Link href="/sample-trip" className="text-sky-300 hover:text-sky-200">
-                Or look around a sample trip.
-              </Link>
-            </p>
+            <div className="order-3 flex flex-col gap-4 min-w-0 lg:col-start-1">
+              <div id="search" className="max-w-[600px] scroll-mt-24 rounded-[22px] border border-night-700 bg-night-800/70 backdrop-blur p-4 sm:p-5 shadow-soft-xl">
+                <HeroCostForm />
+              </div>
+              <p className="text-[13px] text-mist-muted">
+                Free. No account needed to try it. Every price is a labelled estimate.{' '}
+                <Link href="/sample-trip" className="text-sky-300 hover:text-sky-200">
+                  Or look around a sample trip.
+                </Link>
+              </p>
+            </div>
           </div>
         </section>
 
         {/* Journey */}
-        <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-20" aria-labelledby="journey">
+        <section id="how" className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-20 scroll-mt-24" aria-labelledby="journey">
           <h2 id="journey" className="sr-only">
             How FIBI works
           </h2>
@@ -160,7 +195,7 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
         </section>
 
         {/* Discoverable without registration */}
-        <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24" aria-labelledby="try">
+        <section id="days-out" className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 scroll-mt-24" aria-labelledby="try">
           <div className="flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h2 id="try" className="text-[28px] sm:text-[36px] leading-[1.1] font-semibold tracking-[-0.018em]">
@@ -201,7 +236,7 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
         </section>
 
         {/* Guides */}
-        <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24" aria-labelledby="guides">
+        <section id="guides-section" className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 scroll-mt-24" aria-labelledby="guides">
           <div className="flex items-end justify-between gap-4 flex-wrap">
             <div>
               <h2 id="guides" className="text-[28px] sm:text-[36px] leading-[1.1] font-semibold tracking-[-0.018em]">
@@ -303,8 +338,15 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <p>© {new Date().getFullYear()} FIBI. Less scrolling. More living.</p>
             <div className="flex items-center gap-6">
-              <Link href="/discover" className="text-sky-300 hover:text-sky-200">Discover</Link>
+              <Link href="/discover" className="text-sky-300 hover:text-sky-200">Days out</Link>
               <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">Guides</Link>
+              <button
+                type="button"
+                onClick={() => setUpdatesOpenSignal((n) => n + 1)}
+                className="text-sky-300 hover:text-sky-200"
+              >
+                Get updates
+              </button>
               <Link href="/privacy" className="text-sky-300 hover:text-sky-200">Privacy</Link>
               <Link href="/terms" className="text-sky-300 hover:text-sky-200">Terms</Link>
             </div>
@@ -312,6 +354,8 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
           <p>Prices are estimates shown as ranges, not live quotes. Check the official site before you book.</p>
         </div>
       </footer>
+
+      <UpdatesSignupPopup openSignal={updatesOpenSignal} />
     </div>
   )
 }

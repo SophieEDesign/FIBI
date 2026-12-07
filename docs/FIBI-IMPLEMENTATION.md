@@ -9,7 +9,7 @@ Branch: `feature/experience-costing`. Updated 7 December 2026.
 
 ## Status in one line
 
-Built and tested locally. Pushed to the branch. **Not deployed to production.** Migrations 063 and 064 are applied to Supabase project `dpunimqnmwgisvewhgrp` only.
+Built and tested locally. Pushed to the branch. **Not deployed to production.** Migrations 047, 055, 056, 058–068 applied to live Supabase project `yjvztlidisxkxkarjfce` on 7 Dec 2026 (after a local data dump).
 
 ## What is real, and what is not
 
@@ -23,7 +23,8 @@ Built and tested locally. Pushed to the branch. **Not deployed to production.** 
 | Live prices (tickets, hotels, trains, flights) | **Not built.** `src/lib/providers/` is scaffolding only. No network calls. No `live` price exists anywhere. |
 | Saved filter by budget, distance, time, stay | Real. Only a `fits` verdict counts as affordable. |
 | Add-a-place form (`QuickSaveForm`) | Unchanged on purpose. Kind and schedule are set on the detail page. |
-| Plans (trip totals without double-counting shared travel) | **Not built.** |
+| Plans: trip totals | Real. `src/lib/costing/trip-total.ts`, shown in `CalendarView` (trip view and trip cards). Journey, parking, tolls and food count once per day, or once per overnight trip. A stay counts once. Tickets, transfers and extras are added up. Missing prices keep the total incomplete. |
+| Plans: shared itineraries and public boards | **No cost shown.** Off by default so a home postcode or private budget never leaks. An owner-controlled toggle is not built. |
 
 ## Decision log
 
@@ -34,11 +35,14 @@ Built and tested locally. Pushed to the branch. **Not deployed to production.** 
 | 7 Dec 2026 | Money is integer pence. Fuel uses imperial MPG and litres (`4.54609` litres per gallon). |
 | 7 Dec 2026 | Price statuses: `calculated`, `estimated`, `live`, `manual`, `unknown`. Unknown is never zero. |
 | 7 Dec 2026 | Estimates show a range (about ±15%, road estimate 0.85 to 1.25). |
+| 7 Dec 2026 | Estimated rows are held in whole pounds (low down, high up), so the rows add up to the total shown. Calculation version 3. |
 | 7 Dec 2026 | Verdicts: `fits`, `borderline`, `over`, `might_fit`, `no_budget`. An incomplete estimate is never "fits". A known part already over budget is `over`. |
 | 7 Dec 2026 | **Changed:** estimated road distance is allowed as a labelled range. Straight line itself is still refused for fuel. |
 | 7 Dec 2026 | Free (a typed 0) displays as "Free". A blank stays "Not priced yet". |
 | 7 Dec 2026 | Guests save to the device (`fibi_guest_saves`). Signed-in saves fall back across migrations 064, 063 and the base schema. |
 | 7 Dec 2026 | `saved_items.url` stays required. No fake URLs. |
+| 7 Dec 2026 | Trip totals: travel, parking, tolls and food once per outing (a day, or the whole trip when overnight, using the highest figure). A stay once per trip. Tickets, transfers and extras added up. |
+| 7 Dec 2026 | Do not delete `.next` while a dev server runs. It corrupts the build cache and every page returns a 500. The project sits on Google Drive, which makes this easier to hit. |
 | 7 Dec 2026 | Default search values live in `src/lib/discover/search-defaults.ts`. Values exported from a client component do not reach server pages. |
 
 ## Checklist
@@ -53,9 +57,11 @@ Built and tested locally. Pushed to the branch. **Not deployed to production.** 
 - [x] **Cost on every saved place.** `SavedItemCostPanel` on `ItemDetail`, using the editable `CostCalculator`. Replaces the old `CostEstimateCard`.
 - [x] **Saved filters.** Budget, category, day or overnight, distance and journey time in `HomeGrid` using `src/lib/costing/saved-filter.ts`.
 - [x] **Schedule fields.** Migration `064_experience_schedule.sql`: fixed date, recurring or always available, with dates.
+- [x] **Trip totals in Plans.** `trip-total.ts`, `trip-places.ts`, `use-cost-data.ts`, `TripCostSummary.tsx`. Tests: `trip-costs` (11), `trip-cost-summary` (4, rendered with real data).
+- [x] **Costs easier to find when signed in.** Saved: a visible "What can I afford?" button, an "Add your starting point" prompt, and a card chip that links to Profile when there is no starting point.
 - [x] **Provider scaffolding.** `src/lib/providers/`. Tests: `providers`.
-- [x] **Database.** 063 and 064 applied to `dpunimqnmwgisvewhgrp`. Advisors run for the new tables. Two-user RLS check run in a rolled-back transaction.
-- [x] **Checks.** `npm run build` passes. Lint has warnings only. 70 of 71 tests pass.
+- [x] **Database.** 047, 055, 056, 058–068 applied to live `yjvztlidisxkxkarjfce` on 7 Dec 2026. Local data dump first. Advisors run after.
+- [x] **Checks.** `npm run build` passes. Lint has warnings only. 106 of 107 tests pass.
 
 ### Walked through in the browser
 
@@ -74,13 +80,16 @@ Screenshots are in `docs/screenshots/`.
 
 - [ ] Preview deployment on Vercel (needs Vercel access approval)
 - [ ] Production deployment (**needs your approval**)
-- [ ] Migrations 063 and 064 on whichever Supabase project production actually uses (see below)
+- [x] Migrations 047, 055, 056, 058–068 on live `yjvztlidisxkxkarjfce` (7 Dec 2026)
 
 ### Outstanding
 
-- [ ] **Which Supabase project is real?** `.env.local` points to `yjvztlidisxkxkarjfce`. The Supabase tools can only reach `dpunimqnmwgisvewhgrp`. Migrations are applied only to the second.
+- [x] **Production database catch-up.** Applied to `yjvztlidisxkxkarjfce` on 7 Dec 2026. Backup: `backups/yjvztlidisxkxkarjfce-20261207T184502Z`. 057 was already present. Advisors: intentional public board RPCs flagged as SECURITY DEFINER; several admin tables have RLS with no policies (service-role only).
+- [ ] Review the Edinburgh Fringe entry. A single "ticket" price does not fit it. It is also on the homepage teaser and in seed migration 066.
 - [ ] Review the 22 catalogue prices and official links.
-- [ ] Plans: trip totals that do not double-count shared travel (`CalendarView`), then a regression pass on `share/itinerary`.
+- [ ] Plans: a signed-in browser pass of the trip total against a database that has migrations 063 and 064 (covered by unit and render tests, plus `docs/screenshots/plans-trip-cost-preview.png` from the real total helper).
+- [ ] Plans: an owner-controlled option to show a trip total on a shared itinerary.
+- [ ] Parking is counted once per day. Two venues with separate car parks will be slightly under-counted. Revisit if it matters.
 - [ ] Add `http://localhost:3000/*` and the preview URL to the Google Maps key referrers.
 - [ ] Confirm the Vercel production branch and the GitHub default branch (`add-share-url-fe182`).
 - [ ] Live providers, one at a time, behind flags, after access and terms are confirmed. See `docs/FIBI-PROVIDERS.md`.

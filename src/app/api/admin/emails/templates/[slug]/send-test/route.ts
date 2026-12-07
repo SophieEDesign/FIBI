@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
+import { personalizeEmailContent } from '@/lib/email-personalize'
 import { sendEmail } from '@/lib/resend'
 
 export const dynamic = 'force-dynamic'
@@ -41,10 +42,13 @@ export async function POST(
       return NextResponse.json({ error: 'Template not found' }, { status: 404 })
     }
 
+    const subject = personalizeEmailContent(`[Test] ${template.subject}`, { firstName: 'there' })
+    const html = personalizeEmailContent(template.html_content, { firstName: 'there' })
+
     await sendEmail({
       to,
-      subject: `[Test] ${template.subject}`,
-      html: template.html_content,
+      subject,
+      html,
       from: FROM_EMAIL,
     })
 

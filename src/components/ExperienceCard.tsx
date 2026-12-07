@@ -64,10 +64,23 @@ export default function ExperienceCard({
   const { item, best, distance, verdict, missing, notes } = result
   const e = best.estimate
   const priced = hasOrigin && e.complete && e.totalLowPence != null && e.totalHighPence != null && missing.length === 0
+  const coverMedia = item.media?.[0]
 
   return (
     <article className="flex flex-col rounded-2xl overflow-hidden bg-night-800 border border-night-700 shadow-soft-lg">
-      <div className={`relative h-24 bg-gradient-to-br ${TILE[item.category] ?? TILE.experience}`}>
+      <div className={`relative h-28 bg-gradient-to-br ${TILE[item.category] ?? TILE.experience}`}>
+        {coverMedia ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverMedia.image_url}
+              alt={coverMedia.alt_text || item.title}
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-night-950/60 via-transparent to-night-950/30" />
+          </>
+        ) : null}
         <span className="absolute left-3 top-3 inline-flex items-center h-6 px-2.5 rounded-full bg-night-900/70 backdrop-blur text-xs font-medium text-mist">
           {CATEGORY_LABELS[item.category]}
         </span>

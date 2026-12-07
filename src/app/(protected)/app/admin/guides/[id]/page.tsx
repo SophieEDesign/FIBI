@@ -6,10 +6,11 @@ import { useParams, useRouter } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog'
-import type { TravelGuide, TravelGuidePlace, TravelGuideStatus } from '@/types/database'
+import type { Experience, TravelGuide, TravelGuidePlace, TravelGuideStatus } from '@/types/database'
 
 type EditablePlace = {
   key: string
+  experience_id: string
   name: string
   description: string
   section: string
@@ -29,6 +30,7 @@ type EditablePlace = {
 function emptyPlace(order: number): EditablePlace {
   return {
     key: `new_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    experience_id: '',
     name: '',
     description: '',
     section: '',
@@ -49,6 +51,7 @@ function emptyPlace(order: number): EditablePlace {
 function fromDbPlace(p: TravelGuidePlace): EditablePlace {
   return {
     key: p.id,
+    experience_id: p.experience_id || '',
     name: p.name || '',
     description: p.description || '',
     section: p.section || '',
@@ -72,6 +75,7 @@ export default function AdminGuideEditorPage() {
   const guideId = typeof routeParams?.id === 'string' ? routeParams.id : null
   const [guide, setGuide] = useState<TravelGuide | null>(null)
   const [places, setPlaces] = useState<EditablePlace[]>([])
+  const [directoryExperiences, setDirectoryExperiences] = useState<Experience[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -86,15 +90,23 @@ export default function AdminGuideEditorPage() {
       setLoading(true)
       try {
         const headers = await getAdminAuthHeaders()
-        const res = await fetch(`/api/admin/guides/${guideId}`, {
-          credentials: 'include',
-          headers,
-        })
+        const [res, expRes] = await Promise.all([
+          fetch(`/api/admin/guides/${guideId}`, {
+            credentials: 'include',
+            headers,
+          }),
+          fetch('/api/admin/experiences?status=published', {
+            credentials: 'include',
+            headers,
+          }).catch(() => null),
+        ])
         if (!res.ok) throw new Error('Failed to load')
         const data = await res.json()
+        const expData = expRes && expRes.ok ? await expRes.json().catch(() => ({})) : {}
         if (cancelled) return
         setGuide(data.guide)
         setPlaces((data.places || []).map(fromDbPlace))
+        setDirectoryExperiences(expData.experiences || [])
       } catch {
         if (!cancelled) setError("That didn't work. Try again.")
       } finally {
@@ -173,6 +185,7 @@ export default function AdminGuideEditorPage() {
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           places: places.map((p, index) => ({
+            experience_id: p.experience_id || null,
             name: p.name,
             description: p.description || null,
             section: p.section || null,
@@ -492,6 +505,46 @@ export default function AdminGuideEditorPage() {
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>Link canonical experience (optional)</label>
+                  <select
+                    className={inputClass}
+                    value={place.experience_id}
+                    onChange={(e) => {
+                      const chosenId = e.target.value
+                      const chosen = directoryExperiences.find((exp) => exp.id === chosenId)
+                      setPlaces((prev) =>
+                        prev.map((p, i) =>
+                          i === index
+                            ? {
+                                ...p,
+                                experience_id: chosenId,
+                                name: p.name || chosen?.name || '',
+                                description: p.description || chosen?.summary || '',
+                                latitude: p.latitude ?? chosen?.latitude ?? null,
+                                longitude: p.longitude ?? chosen?.longitude ?? null,
+                                formatted_address:
+                                  p.formatted_address || chosen?.formatted_address || '',
+                                location_city:
+                                  p.location_city || chosen?.city || chosen?.where_label || '',
+                                location_country:
+                                  p.location_country || chosen?.country || '',
+                                place_id: p.place_id || chosen?.google_place_id || '',
+                                source_url: p.source_url || chosen?.official_url || '',
+                              }
+                            : p
+                        )
+                      )
+                    }}
+                  >
+                    <option value="">Not linked to directory</option>
+                    {directoryExperiences.map((exp) => (
+                      <option key={exp.id} value={exp.id}>
+                        {exp.name} ({exp.where_label || exp.country})
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className={labelClass}>Name</label>
                   <input

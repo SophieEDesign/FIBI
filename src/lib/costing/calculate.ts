@@ -27,14 +27,20 @@ interface LineArgs {
   note?: string
 }
 
+/**
+ * Estimated ranges are held in whole pounds, low end down and high end up, so the
+ * rows shown on screen add up to the total shown.
+ */
 function line(args: LineArgs): CostLine {
   const useSpread = args.pence != null && args.status === 'estimated'
   const spread = args.spread ?? ESTIMATE_SPREAD
   return {
     key: args.key,
     label: args.label,
-    lowPence: args.pence == null ? null : useSpread ? Math.round(args.pence * spread.low) : args.pence,
-    highPence: args.pence == null ? null : useSpread ? Math.round(args.pence * spread.high) : args.pence,
+    lowPence:
+      args.pence == null ? null : useSpread ? Math.floor(Math.round(args.pence * spread.low) / 100) * 100 : args.pence,
+    highPence:
+      args.pence == null ? null : useSpread ? Math.ceil(Math.round(args.pence * spread.high) / 100) * 100 : args.pence,
     complete: args.complete,
     optional: args.optional,
     source: args.status === 'estimated' || args.status === 'calculated' ? 'estimate' : 'manual',

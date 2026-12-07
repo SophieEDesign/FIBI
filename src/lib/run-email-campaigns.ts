@@ -8,6 +8,7 @@ import {
   type AutomationConditions,
   getUsersForOneOff,
 } from '@/lib/email-automations'
+import { personalizeEmailContent } from '@/lib/email-personalize'
 import { isCronAuthorized, type RunResult } from '@/lib/run-email-automations'
 
 const MAX_CAMPAIGN_PER_RUN = 500
@@ -169,10 +170,14 @@ export async function runCampaignSend(campaignId: string): Promise<RunResult> {
       continue
     }
     try {
-      const subject =
+      const rawSubject =
         (typeof campaign.subject === 'string' && campaign.subject.trim()) || template.subject
+      const subject = personalizeEmailContent(rawSubject, { fullName: user.full_name })
       const from = buildFromAddress(campaign.from_name, campaign.from_email)
-      const html = withPreheader(template.html_content, campaign.preview_text)
+      const html = withPreheader(
+        personalizeEmailContent(template.html_content, { fullName: user.full_name }),
+        campaign.preview_text
+      )
 
       const resendData = await sendEmail({
         to: user.email,

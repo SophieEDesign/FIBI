@@ -164,13 +164,28 @@ export function priceItem(item: CatalogueItem, query: DiscoverQuery): DiscoverRe
   }
 }
 
+function monthInSpan(month: number, startMonth: number, endMonth: number): boolean {
+  if (startMonth <= endMonth) return month >= startMonth && month <= endMonth
+  return month >= startMonth || month <= endMonth
+}
+
 function availableInMonth(item: CatalogueItem, month: number | null): boolean {
   if (month == null) return true
+  if (item.occurrences && item.occurrences.length > 0) {
+    const active = item.occurrences.filter((o) => o.status !== 'cancelled')
+    if (active.length > 0) {
+      return active.some((occ) => {
+        const s = new Date(occ.start_date).getUTCMonth() + 1
+        const e = occ.end_date ? new Date(occ.end_date).getUTCMonth() + 1 : s
+        return monthInSpan(month, s, e)
+      })
+    }
+  }
   if (item.schedule.type === 'permanent') return true
   if (item.schedule.type === 'recurring') return item.schedule.months.length === 0 || item.schedule.months.includes(month)
   const start = new Date(item.schedule.start).getUTCMonth() + 1
   const end = item.schedule.end ? new Date(item.schedule.end).getUTCMonth() + 1 : start
-  return month >= start && month <= end
+  return monthInSpan(month, start, end)
 }
 
 const VERDICT_ORDER: Record<Verdict, number> = { fits: 0, borderline: 1, no_budget: 2, might_fit: 3, over: 4 }

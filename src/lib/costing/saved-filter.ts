@@ -39,7 +39,7 @@ export interface SavedItemPrice {
   /** Short text for the card. Never a bare zero for something nobody has priced. */
   label: string
   /** Where the figures came from. A saved estimate is the person's own. */
-  basis: 'saved' | 'profile'
+  basis: 'saved' | 'experience' | 'profile'
 }
 
 export function priceLabel(estimate: CostEstimate): string {
@@ -56,7 +56,8 @@ export function priceSavedItem(
   budgetPence: number | null
 ): SavedItemPrice {
   const quick = quickEstimate(item, profile, scenario)
-  const nights = scenario?.inputs?.nights ?? defaultNights(item.experience_kind)
+  const nights =
+    scenario?.inputs?.nights ?? defaultNights(item.experience_kind, item.canonicalBaseline?.defaultNights)
   return {
     estimate: quick.estimate,
     roadMiles: quick.roadMiles,

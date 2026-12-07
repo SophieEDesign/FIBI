@@ -226,15 +226,18 @@ export default function ProfilePage() {
         {/* Identity Section */}
         <section className="bg-white rounded-xl p-4 md:p-6 mb-4 shadow-sm">
           <h2 className="text-base md:text-lg font-semibold text-gray-900 mb-3">Identity</h2>
-          
-          <div className="flex items-center gap-3 md:gap-4 mb-4">
-            {/* Avatar */}
-            <div className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-accent text-white flex items-center justify-center text-base md:text-xl font-semibold flex-shrink-0">
+
+          {/* Avatar first */}
+          <div className="flex justify-center mb-5">
+            <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-accent text-white flex items-center justify-center text-xl md:text-2xl font-semibold">
               {getInitials(displayName || email || user.email || '')}
             </div>
-            
-            <div className="flex-1">
-              <div className="text-sm text-gray-500 mb-1">Email</div>
+          </div>
+
+          {/* Form fields */}
+          <div className="space-y-4">
+            <div>
+              <div className="text-sm font-medium text-gray-700 mb-1">Email</div>
               {isEditingEmail ? (
                 <div className="space-y-2">
                   <input
@@ -253,7 +256,7 @@ export default function ProfilePage() {
                       className="px-4 py-1.5 bg-accent text-white text-sm font-medium rounded-full hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       aria-label="Save email"
                     >
-                      {updatingEmail ? 'Saving...' : 'Save'}
+                      {updatingEmail ? 'Saving…' : 'Save'}
                     </button>
                     <button
                       onClick={handleCancelEmailEdit}
@@ -266,11 +269,11 @@ export default function ProfilePage() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-between">
-                  <div className="text-base text-gray-900">{user.email}</div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-base text-gray-900 break-all">{user.email}</div>
                   <button
                     onClick={() => setIsEditingEmail(true)}
-                    className="text-sm text-gray-600 hover:text-gray-900 underline"
+                    className="text-sm text-gray-600 hover:text-gray-900 underline flex-shrink-0"
                     aria-label="Edit email"
                   >
                     Edit
@@ -278,33 +281,32 @@ export default function ProfilePage() {
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Display Name (optional) */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Display Name (optional)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Your name"
-                disabled={savingName}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Display name"
-              />
-              <button
-                onClick={handleSaveDisplayName}
-                disabled={savingName}
-                className="px-4 py-2 bg-accent text-white text-sm font-medium rounded-full hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                aria-label="Save display name"
-              >
-                {savingName ? 'Saving…' : 'Save'}
-              </button>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Display Name (optional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Your name"
+                  disabled={savingName}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Display name"
+                />
+                <button
+                  onClick={handleSaveDisplayName}
+                  disabled={savingName}
+                  className="px-4 py-2 bg-accent text-white text-sm font-medium rounded-full hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                  aria-label="Save display name"
+                >
+                  {savingName ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">Used when you share trips or comment</p>
             </div>
-            <p className="text-xs text-gray-500 mt-1">Used when you share trips or comment</p>
           </div>
 
           <div className="mt-4 pt-4 border-t border-gray-100">

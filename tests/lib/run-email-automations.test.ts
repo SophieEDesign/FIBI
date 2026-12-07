@@ -44,7 +44,7 @@ describe('isCronAuthorized', () => {
   })
 
   it('returns true when CRON_SECRET set and Bearer matches', async () => {
-    process.env.CRON_KEY = undefined
+    delete process.env.CRON_KEY
     process.env.CRON_SECRET = 'a-long-secret-at-least-16-chars'
     const request = new Request('http://localhost/api/cron/email-automations', {
       headers: { Authorization: 'Bearer a-long-secret-at-least-16-chars' },
@@ -54,7 +54,7 @@ describe('isCronAuthorized', () => {
 
   it('returns true when CRON_KEY set and Bearer matches', async () => {
     process.env.CRON_KEY = 'a-long-cron-key-16-chars'
-    process.env.CRON_SECRET = undefined
+    delete process.env.CRON_SECRET
     const request = new Request('http://localhost/api/cron/email-automations', {
       headers: { Authorization: 'Bearer a-long-cron-key-16-chars' },
     })

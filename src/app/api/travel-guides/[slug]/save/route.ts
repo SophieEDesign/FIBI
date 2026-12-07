@@ -79,7 +79,7 @@ export async function POST(
     }
 
     if (guidePlaces.length > 0) {
-      const rows = guidePlaces.map((place, index) => {
+      const baseRows = guidePlaces.map((place, index) => {
         const fields = guidePlaceToSavedItemFields(place)
         return {
           user_id: user!.id,
@@ -89,10 +89,29 @@ export async function POST(
         }
       })
 
-      const { data: insertedItems, error: insertItemsError } = await supabase
+      const withCanonicalRows = guidePlaces.map((place, index) => ({
+        ...baseRows[index],
+        experience_id: place.experience_id ?? null,
+        experience_match_status: place.experience_id ? ('linked' as const) : null,
+      }))
+
+      let itemsRes = await supabase
         .from('saved_items')
-        .insert(rows)
+        .insert(withCanonicalRows)
         .select('id, thumbnail_url')
+
+      if (
+        itemsRes.error &&
+        (itemsRes.error.code === '42703' ||
+          /column .*experience_id.* does not exist|schema cache/i.test(itemsRes.error.message))
+      ) {
+        itemsRes = await supabase
+          .from('saved_items')
+          .insert(baseRows)
+          .select('id, thumbnail_url')
+      }
+
+      const { data: insertedItems, error: insertItemsError } = itemsRes
 
       if (insertItemsError) {
         console.error('Error copying guide places:', insertItemsError)

@@ -5,6 +5,7 @@ import ExperienceCard from '@/components/ExperienceCard'
 import { formatGbpWhole } from '@/lib/costing/currency'
 import { runDiscover } from '@/lib/discover/parse'
 import type { DiscoverResult } from '@/lib/discover/types'
+import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,8 +66,12 @@ function Group({
 
 export default async function DiscoverPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams
-  const response = await runDiscover(sp)
+  const [response, approvedBoards] = await Promise.all([
+    runDiscover(sp),
+    listApprovedDirectoryBoards(),
+  ])
   const { query, results, located, hiddenByDate } = response
+  const featuredBoards = approvedBoards.slice(0, 3)
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
 
@@ -186,7 +191,65 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           </p>
         ) : null}
 
-        <div className="mt-14 rounded-2xl border border-night-700 bg-night-800 p-6 sm:p-8 text-center">
+        {featuredBoards.length > 0 ? (
+          <section className="mt-14" aria-label="Community collections">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                  Community collections
+                </h2>
+                <p className="text-sm text-mist-muted mt-0.5">
+                  Reviewed trip boards shared by fellow travellers.
+                </p>
+              </div>
+              <Link href="/collections" className="text-sm text-sky-300 hover:text-sky-200">
+                See all collections →
+              </Link>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {featuredBoards.map((board) => (
+                <Link
+                  key={board.id}
+                  href={`/board/${board.public_slug}`}
+                  className="rounded-2xl border border-night-700 bg-night-800/80 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-xs text-mist-faint">
+                      {board.place_count} {board.place_count === 1 ? 'place' : 'places'}
+                      {board.primary_city ? ` · ${board.primary_city}` : ''}
+                    </p>
+                    <h3 className="mt-1 text-base font-semibold text-mist">{board.name}</h3>
+                    {board.public_description ? (
+                      <p className="mt-1 text-xs text-mist-muted line-clamp-2">
+                        {board.public_description}
+                      </p>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-mist-faint">By {board.author_name}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-night-700/80 bg-night-900/60 px-5 py-4 text-sm">
+          <p className="text-mist-muted">
+            Know a place or event that belongs in Discover?
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/collections" className="text-sky-300 hover:text-sky-200">
+              Browse collections
+            </Link>
+            <Link
+              href="/discover/submit"
+              className="inline-flex items-center h-9 px-4 rounded-full border border-night-600 text-xs font-medium text-mist hover:bg-night-800 transition-colors"
+            >
+              Suggest a place
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-10 rounded-2xl border border-night-700 bg-night-800 p-6 sm:p-8 text-center">
           <h2 className="text-2xl font-semibold tracking-tight">Found something you love?</h2>
           <p className="mt-2 text-mist-muted">Save it, check the cost, then plan it. Free to start.</p>
           <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-3">

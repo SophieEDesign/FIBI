@@ -26,6 +26,16 @@ export interface GuestSave {
   formatted_address: string | null
   category: string | null
   location_status?: 'resolved' | 'needs_review' | 'unknown' | null
+  experience_kind?: string | null
+  official_url?: string | null
+  venue_name?: string | null
+  pricing_notes?: string | null
+  schedule_type?: 'fixed' | 'recurring' | 'permanent' | null
+  event_start_date?: string | null
+  event_end_date?: string | null
+  recurrence_note?: string | null
+  experience_id?: string | null
+  experience_occurrence_id?: string | null
   created_at: string
 }
 
@@ -61,10 +71,16 @@ export function addGuestSave(
     created_at: save.created_at || new Date().toISOString(),
   }
   const existing = getGuestSaves()
-  // Dedupe by place_id or url
+  // Dedupe by experience_id + occurrence_id, place_id, or url + title
   const filtered = existing.filter((s) => {
+    if (entry.experience_id && s.experience_id) {
+      return (
+        s.experience_id !== entry.experience_id ||
+        (s.experience_occurrence_id ?? null) !== (entry.experience_occurrence_id ?? null)
+      )
+    }
     if (entry.place_id && s.place_id && s.place_id === entry.place_id) return false
-    if (entry.url && s.url && s.url === entry.url) return false
+    if (entry.url && s.url && s.url === entry.url && s.title === entry.title) return false
     return true
   })
   filtered.unshift(entry)
@@ -144,7 +160,7 @@ export async function mergeGuestSavesToAccount(
 
   const pendingIds = new Set(pending?.saveIds || [])
 
-  const rows = saves.map((s, index) => {
+  const baseRows = saves.map((s, index) => {
     const onBoard = itineraryId && pendingIds.has(s.id)
     return {
       user_id: userId,
@@ -168,16 +184,41 @@ export async function mergeGuestSavesToAccount(
       planned: false,
       itinerary_id: onBoard ? itineraryId : null,
       trip_position: onBoard ? index : null,
-      location_status:
-        (s as GuestSave & { location_status?: string }).location_status ||
-        deriveLocationStatus(s),
+      location_status: s.location_status || deriveLocationStatus(s),
     }
   })
 
-  const { data: inserted, error } = await supabase
+  const fullRows = saves.map((s, index) => ({
+    ...baseRows[index],
+    experience_kind: s.experience_kind ?? null,
+    official_url: s.official_url ?? null,
+    venue_name: s.venue_name ?? null,
+    pricing_notes: s.pricing_notes ?? null,
+    schedule_type: s.schedule_type ?? null,
+    event_start_date: s.event_start_date ?? null,
+    event_end_date: s.event_end_date ?? null,
+    recurrence_note: s.recurrence_note ?? null,
+    experience_id: s.experience_id ?? null,
+    experience_occurrence_id: s.experience_occurrence_id ?? null,
+    experience_match_status: s.experience_id ? ('linked' as const) : null,
+  }))
+
+  const columnMissing = (err: { code?: string; message?: string } | null) =>
+    Boolean(err && (err.code === '42703' || /column .* does not exist|schema cache/i.test(err.message || '')))
+
+  let insertRes = await supabase
     .from('saved_items')
-    .insert(rows)
+    .insert(fullRows)
     .select('id, thumbnail_url')
+
+  if (columnMissing(insertRes.error)) {
+    insertRes = await supabase
+      .from('saved_items')
+      .insert(baseRows)
+      .select('id, thumbnail_url')
+  }
+
+  const { data: inserted, error } = insertRes
 
   if (error) {
     console.error('mergeGuestSavesToAccount:', error)
@@ -201,7 +242,7 @@ export async function mergeGuestSavesToAccount(
   }
 
   return {
-    merged: rows.length,
+    merged: baseRows.length,
     itinerary_id: itineraryId || undefined,
   }
 }

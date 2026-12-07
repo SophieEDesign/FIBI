@@ -17,9 +17,9 @@ INSERT INTO travel_guides (
 ) VALUES (
   '8 Mallorca Hidden Gems Worth Saving',
   'mallorca-hidden-gems',
-  'Beyond Palma and the obvious beach clubs — mountain villages, tiny coves and old fishing ports for your Travel Board.',
+  'Beyond Palma and the obvious beach clubs — mountain villages, tiny coves and old fishing ports for your next trip.',
   $intro$
-Beyond Palma and the obvious beach clubs, Mallorca is full of mountain villages, tiny coves and old fishing ports that deserve their own Travel Board.
+Beyond Palma and the obvious beach clubs, Mallorca is full of mountain villages, tiny coves and old fishing ports worth saving.
 
 The island has far more than beaches: the official tourism board highlights its mountain landscapes, historic villages, secluded corners and small fishing ports as some of Mallorca’s key attractions.
 $intro$,
@@ -28,7 +28,7 @@ $intro$,
   'Spain',
   'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?auto=format&fit=crop&w=1600&q=80',
   '8 Mallorca Hidden Gems Worth Saving | FIBI',
-  'Mountain villages, tiny coves and old fishing ports in Mallorca worth saving to your FIBI Travel Board.',
+  'Mountain villages, tiny coves and old fishing ports in Mallorca worth saving to FIBI.',
   'published',
   true,
   'FIBI'
@@ -125,7 +125,7 @@ $d4$,
     $d5$
 A smaller cove tucked into the protected Mondragó landscape.
 
-It can be incorporated into one of the park’s walking routes, so rather than driving from beach to beach you can save several places into one little Mondragó Travel Board and connect them on foot.
+It can be incorporated into one of the park’s walking routes, so rather than driving from beach to beach you can save several places into one little Mondragó trip and connect them on foot.
 
 Good for: quieter swimming · coastal walks
 FIBI category: Hidden beach

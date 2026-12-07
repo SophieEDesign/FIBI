@@ -18,6 +18,8 @@ interface TripBoardCardProps {
   onOpen: () => void
   /** Large featured layout with description + thumbnail strip */
   featured?: boolean
+  /** What the trip would cost, for example "£120 to £180". Left out when not given. */
+  costLabel?: string | null
 }
 
 export default function TripBoardCard({
@@ -25,6 +27,7 @@ export default function TripBoardCard({
   items,
   onOpen,
   featured = false,
+  costLabel = null,
 }: TripBoardCardProps) {
   const places = tripPlaces(itinerary.id, items)
   const coverUrl = tripCoverUrl(itinerary, places)
@@ -121,6 +124,11 @@ export default function TripBoardCard({
               >
                 {status.label}
               </span>
+              {costLabel ? (
+                <span className="inline-flex items-center rounded-full bg-[color:var(--bg-inset)] px-2.5 py-0.5 text-[11px] font-medium text-[color:var(--text-secondary)]">
+                  {costLabel}
+                </span>
+              ) : null}
               <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white">
                 Open board
                 <span aria-hidden>›</span>
@@ -170,6 +178,9 @@ export default function TripBoardCard({
               {status.label}
             </span>
           </div>
+          {costLabel ? (
+            <p className="truncate text-[11px] font-medium text-[color:var(--text-secondary)]">{costLabel}</p>
+          ) : null}
         </div>
       </button>
     </article>

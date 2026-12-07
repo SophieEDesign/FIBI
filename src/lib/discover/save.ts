@@ -31,12 +31,12 @@ export function savedRowFromItem(item: CatalogueItem, userId: string) {
     platform: 'Web',
     title: item.title,
     description: item.summary,
-    thumbnail_url: null,
+    thumbnail_url: item.media?.[0]?.image_url ?? null,
     screenshot_url: null,
     notes: item.priceNote,
     location_country: item.where === 'France' ? 'France' : 'United Kingdom',
     location_city: item.where,
-    place_name: item.title,
+    place_name: item.venueName || item.title,
     place_id: null,
     latitude: item.lat,
     longitude: item.lng,
@@ -55,9 +55,28 @@ export type SaveOutcome =
   | { kind: 'already' }
   | { kind: 'error'; message: string }
 
+async function resolveCanonicalExperienceId(
+  supabase: SupabaseClient,
+  item: CatalogueItem
+): Promise<string | null> {
+  if (item.experienceId) return item.experienceId
+  try {
+    const { data, error } = await supabase
+      .from('experiences')
+      .select('id')
+      .eq('slug', item.slug || item.id)
+      .eq('status', 'published')
+      .maybeSingle()
+    if (error || !data?.id) return null
+    return String(data.id)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Save a catalogue experience. Guests keep it on this device until they sign up.
- * Signed-in people get a saved_items row, plus the costing columns when the database has them.
+ * Signed-in people get a saved_items row linked to the canonical experience when migration 065 is present.
  */
 export async function saveCatalogueItem(
   supabase: SupabaseClient,
@@ -66,15 +85,24 @@ export async function saveCatalogueItem(
 ): Promise<SaveOutcome> {
   const { data } = await supabase.auth.getUser()
   const user = data.user
+  const resolvedExperienceId = await resolveCanonicalExperienceId(supabase, item)
+
   if (!user || isAnonymousUser(user)) {
-    if (getGuestSaves().some((s) => s.url === item.officialUrl)) return { kind: 'already' }
+    const alreadyGuest = getGuestSaves().some((s) =>
+      resolvedExperienceId && s.experience_id
+        ? s.experience_id === resolvedExperienceId &&
+          (s.experience_occurrence_id ?? null) === (item.occurrenceId ?? null)
+        : s.url === item.officialUrl && s.title === item.title
+    )
+    if (alreadyGuest) return { kind: 'already' }
+
     const row = savedRowFromItem(item, 'guest')
     addGuestSave({
       url: row.url,
       platform: row.platform,
       title: row.title,
       description: row.description,
-      thumbnail_url: null,
+      thumbnail_url: row.thumbnail_url,
       notes: row.notes,
       location_country: row.location_country,
       location_city: row.location_city,
@@ -85,24 +113,55 @@ export async function saveCatalogueItem(
       formatted_address: row.formatted_address,
       category: row.category,
       location_status: 'resolved',
+      experience_kind: item.category,
+      official_url: item.officialUrl,
+      venue_name: item.venueName || item.title,
+      pricing_notes: item.priceNote,
+      schedule_type: item.schedule.type,
+      event_start_date: item.schedule.type === 'fixed' ? item.schedule.start : null,
+      event_end_date: item.schedule.type === 'fixed' ? item.schedule.end : null,
+      recurrence_note: item.schedule.type === 'recurring' ? item.schedule.note : null,
+      experience_id: resolvedExperienceId,
+      experience_occurrence_id: item.occurrenceId ?? null,
     })
     return { kind: 'guest' }
   }
 
-  const existing = await supabase
-    .from('saved_items')
-    .select('id')
-    .eq('user_id', user.id)
-    .eq('url', item.officialUrl)
-    .maybeSingle()
-  if (existing.data?.id) return { kind: 'already' }
+  const columnMissing = (error: { code?: string; message: string } | null) =>
+    Boolean(error && (error.code === '42703' || /column .* does not exist|schema cache/i.test(error.message)))
+
+  if (resolvedExperienceId) {
+    let dupQuery = supabase
+      .from('saved_items')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('experience_id', resolvedExperienceId)
+
+    dupQuery = item.occurrenceId
+      ? dupQuery.eq('experience_occurrence_id', item.occurrenceId)
+      : dupQuery.is('experience_occurrence_id', null)
+
+    const dupByExp = await dupQuery.maybeSingle()
+    if (!columnMissing(dupByExp.error) && dupByExp.data?.id) {
+      return { kind: 'already' }
+    }
+  } else {
+    const existing = await supabase
+      .from('saved_items')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('url', item.officialUrl)
+      .eq('title', item.title)
+      .maybeSingle()
+    if (existing.data?.id) return { kind: 'already' }
+  }
 
   const base = savedRowFromItem(item, user.id)
   const withExperience = {
     ...base,
     experience_kind: item.category,
     official_url: item.officialUrl,
-    venue_name: item.title,
+    venue_name: item.venueName || item.title,
     location_confirmed: true,
     pricing_notes: item.priceNote,
   }
@@ -115,12 +174,18 @@ export async function saveCatalogueItem(
     recurrence_note: item.schedule.type === 'recurring' ? item.schedule.note : null,
   }
 
-  const columnMissing = (error: { code?: string; message: string } | null) =>
-    Boolean(error && (error.code === '42703' || /column .* does not exist|schema cache/i.test(error.message)))
+  const withCanonical = {
+    ...withSchedule,
+    experience_id: resolvedExperienceId,
+    experience_occurrence_id: item.occurrenceId ?? null,
+    experience_match_status: resolvedExperienceId ? ('linked' as const) : null,
+  }
 
-  // Newer columns arrive with migrations 063 and 064. Fall back one step at a time
-  // so saving always works, whichever migrations the database has.
-  let inserted = await supabase.from('saved_items').insert(withSchedule).select('id').single()
+  // Newer columns arrive across migrations 063, 064, and 065. Step down cleanly so saving always works.
+  let inserted = await supabase.from('saved_items').insert(withCanonical).select('id').single()
+  if (columnMissing(inserted.error)) {
+    inserted = await supabase.from('saved_items').insert(withSchedule).select('id').single()
+  }
   if (columnMissing(inserted.error)) {
     inserted = await supabase.from('saved_items').insert(withExperience).select('id').single()
   }

@@ -75,6 +75,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   const [budgetText, setBudgetText] = useState('')
   const [showCostFilters, setShowCostFilters] = useState(false)
   const [travelProfile, setTravelProfile] = useState<TravelProfile | null>(null)
+  const [profileChecked, setProfileChecked] = useState(false)
   const [scenarios, setScenarios] = useState<Record<string, StoredScenarioLike>>({})
   const supabase = createClient()
   const confirmError = searchParams?.get('confirm') === 'error'
@@ -137,6 +138,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
     } catch {
       setTravelProfile(null)
     }
+    setProfileChecked(true)
     try {
       const { data, error } = await supabase
         .from('cost_scenarios')
@@ -787,16 +789,28 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
             </div>
 
             <div>
-              <button
-                type="button"
-                onClick={() => setShowCostFilters((v) => !v)}
-                aria-expanded={showCostFilters}
-                aria-controls="cost-filters"
-                className="text-sm font-medium text-accent hover:underline"
-              >
-                {showCostFilters ? 'Hide budget and distance' : 'What can I afford?'}
-                {!showCostFilters && filtersActive(costFilters) ? ' · on' : ''}
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCostFilters((v) => !v)}
+                  aria-expanded={showCostFilters}
+                  aria-controls="cost-filters"
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                    showCostFilters || filtersActive(costFilters)
+                      ? 'border-transparent bg-accent text-white'
+                      : 'border-sky-300 bg-white text-accent hover:bg-sky-50'
+                  }`}
+                >
+                  <span aria-hidden className="text-base leading-none">£</span>
+                  {showCostFilters ? 'Hide budget and distance' : 'What can I afford?'}
+                  {!showCostFilters && filtersActive(costFilters) ? ' · on' : ''}
+                </button>
+                {profileChecked && travelProfile?.originLatitude == null && (
+                  <Link href="/profile" className="text-sm text-accent hover:underline">
+                    Add your starting point to see costs from home
+                  </Link>
+                )}
+              </div>
 
               {showCostFilters && (
                 <div
@@ -1065,6 +1079,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     price={(() => {
                       const p = prices.get(item.id)
                       if (!p) return null
+                      if (profileChecked && p.roadMiles == null && p.basis !== 'saved' && travelProfile?.originLatitude == null) {
+                        return { label: 'Add your starting point', tone: 'neutral', href: '/profile' } as const
+                      }
                       const tone = p.verdict === 'fits' ? 'ok' : p.verdict === 'over' ? 'over' : 'neutral'
                       if (!p.estimate.complete && p.verdict === 'over') {
                         return { label: 'Already over budget', tone, note: undefined } as const

@@ -5,6 +5,7 @@ import CostCalculator from '@/components/CostCalculator'
 import { toRequestBody } from '@/lib/costing/form'
 import { seedForSavedItem, type SavedItemCostSource } from '@/lib/costing/saved-item'
 import type { CostEstimate, CostEstimateInput } from '@/lib/costing/types'
+import { fetchCanonicalBaselineForSavedItem } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/client'
 import type { TravelProfile } from '@/lib/travel-profile'
 
@@ -15,7 +16,8 @@ interface Loaded {
 
 /**
  * "Calculate cost" for a place you have saved.
- * Starts from your last saved estimate if there is one. Otherwise from your travel profile.
+ * Starts from your last saved estimate if there is one.
+ * Otherwise combines any linked canonical directory pricing with your own private travel profile.
  * Every number can be changed, and nothing unknown is counted as free.
  */
 export default function SavedItemCostPanel({
@@ -33,6 +35,7 @@ export default function SavedItemCostPanel({
     let cancelled = false
 
     async function load() {
+      const supabase = createClient()
       let profile: TravelProfile | null = null
       try {
         const response = await fetch('/api/travel-profile')
@@ -43,7 +46,7 @@ export default function SavedItemCostPanel({
 
       let saved: CostEstimateInput | null = null
       try {
-        const { data, error } = await createClient()
+        const { data, error } = await supabase
           .from('cost_scenarios')
           .select('inputs')
           .eq('saved_item_id', itemId)
@@ -58,10 +61,22 @@ export default function SavedItemCostPanel({
       if (cancelled) return
       if (saved) {
         setLoaded({ initial: saved, basis: 'Your last saved estimate for this place.' })
-      } else {
-        const seed = seedForSavedItem(source, profile)
-        setLoaded({ initial: seed.input, basis: seed.basis })
+        return
       }
+
+      const canonicalBaseline =
+        source.canonicalBaseline ??
+        (source.experience_id
+          ? await fetchCanonicalBaselineForSavedItem(
+              supabase,
+              source.experience_id,
+              source.experience_occurrence_id ?? null
+            )
+          : null)
+
+      if (cancelled) return
+      const seed = seedForSavedItem({ ...source, canonicalBaseline }, profile)
+      setLoaded({ initial: seed.input, basis: seed.basis })
     }
 
     load()
@@ -70,7 +85,14 @@ export default function SavedItemCostPanel({
     }
     // The source object is rebuilt on each render of the parent. Its values are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemId, source.latitude, source.longitude, source.experience_kind])
+  }, [
+    itemId,
+    source.latitude,
+    source.longitude,
+    source.experience_kind,
+    source.experience_id,
+    source.experience_occurrence_id,
+  ])
 
   async function save(input: CostEstimateInput, _estimate: CostEstimate): Promise<string> {
     const response = await fetch('/api/costs/estimate', {

@@ -1,6 +1,7 @@
 import { poundsToPence } from '@/lib/costing/currency'
 import { DEFAULT_VEHICLE, discover } from '@/lib/discover/afford'
 import { locateOrigin } from '@/lib/discover/locate'
+import { listPublishedCatalogueItems } from '@/lib/experiences/repository'
 import {
   isExperienceCategory,
   type DiscoverQuery,
@@ -96,7 +97,10 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
 }
 
 export async function runDiscover(params: Params): Promise<DiscoverResponse & { fromGiven: boolean }> {
-  const query = await parseDiscoverQuery(params)
+  const [query, catalogue] = await Promise.all([
+    parseDiscoverQuery(params),
+    listPublishedCatalogueItems(),
+  ])
   if (query.adults + query.childAges.length < 1) query.adults = 1
-  return { ...discover(query), fromGiven: query.originLabel !== '' }
+  return { ...discover(query, catalogue), fromGiven: query.originLabel !== '' }
 }

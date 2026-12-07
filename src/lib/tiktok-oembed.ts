@@ -3,6 +3,8 @@
  * and short links (vm./vt./t/) do not work with oEmbed until resolved to a video ID.
  */
 
+import { hostnameAllowedBySuffix, safeFetchWithRedirects } from '@/lib/ssrf'
+
 export type TikTokOEmbedResult = {
   title: string | null
   description: string | null
@@ -64,11 +66,7 @@ export function isTikTokShellTitle(title: string | null | undefined): boolean {
 export function isTikTokUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname.toLowerCase()
-    return (
-      host.includes('tiktok.com') ||
-      host === 'vm.tiktok.com' ||
-      host === 'vt.tiktok.com'
-    )
+    return hostnameAllowedBySuffix(host, ['tiktok.com'])
   } catch {
     return false
   }
@@ -183,21 +181,19 @@ async function readTikTokIdFromResponse(
   return extractTikTokIdFromText(text.slice(0, 500_000))
 }
 
-async function probeTikTokUrl(
-  url: string,
-  redirect: 'manual' | 'follow'
-): Promise<string | null> {
+async function probeTikTokUrl(url: string): Promise<string | null> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 8000)
   try {
-    const response = await fetch(url, {
+    const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
-      redirect,
       signal: controller.signal,
       cache: 'no-store',
       headers: TIKTOK_FETCH_HEADERS,
     })
-    return await readTikTokIdFromResponse(response, url)
+    const fromFinal = extractTikTokVideoId(finalUrl)
+    if (fromFinal) return fromFinal
+    return await readTikTokIdFromResponse(response, finalUrl)
   } catch {
     return null
   } finally {
@@ -208,6 +204,7 @@ async function probeTikTokUrl(
 /**
  * Follow short-link redirects to an oEmbed-friendly `/@/video/{id}` URL.
  * Reads the response body because some hosts hide the Location header.
+ * Redirect hops are SSRF-validated.
  */
 export async function resolveTikTokCanonicalUrl(url: string): Promise<string> {
   const existingId = extractTikTokVideoId(url)
@@ -215,11 +212,8 @@ export async function resolveTikTokCanonicalUrl(url: string): Promise<string> {
     return buildTikTokOEmbedSourceUrl(existingId)
   }
 
-  const manualId = await probeTikTokUrl(url, 'manual')
-  if (manualId) return buildTikTokOEmbedSourceUrl(manualId)
-
-  const followedId = await probeTikTokUrl(url, 'follow')
-  if (followedId) return buildTikTokOEmbedSourceUrl(followedId)
+  const resolvedId = await probeTikTokUrl(url)
+  if (resolvedId) return buildTikTokOEmbedSourceUrl(resolvedId)
 
   return url
 }
@@ -294,9 +288,8 @@ async function fetchTikTokPageMetadata(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
-    const response = await fetch(videoUrl, {
+    const { response } = await safeFetchWithRedirects(videoUrl, {
       method: 'GET',
-      redirect: 'follow',
       signal: controller.signal,
       cache: 'no-store',
       headers: {
