@@ -480,7 +480,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
                   disabled={busy || savedIds.has(openPlace.id)}
                   className={primaryBtn}
                 >
-                  {savedIds.has(openPlace.id) ? 'Saved' : busy ? 'Saving…' : 'Save to my places'}
+                  {savedIds.has(openPlace.id) ? 'Saved' : busy ? 'Saving…' : 'Save this experience'}
                 </button>
                 <a
                   href={openPlace.url}

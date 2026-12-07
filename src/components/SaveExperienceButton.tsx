@@ -19,7 +19,7 @@ export default function SaveExperienceButton({
   estimate,
   tone = 'night',
   className = '',
-  label = 'Save to my places',
+  label = 'Save this experience',
 }: {
   item: CatalogueItem
   estimate?: { input: CostEstimateInput; result: CostEstimate }

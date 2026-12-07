@@ -15,7 +15,7 @@ interface Loaded {
 }
 
 /**
- * "Calculate cost" for a place you have saved.
+ * "Estimate my visit" for an experience you have saved.
  * Starts from your last saved estimate if there is one.
  * Otherwise combines any linked canonical directory pricing with your own private travel profile.
  * Every number can be changed, and nothing unknown is counted as free.

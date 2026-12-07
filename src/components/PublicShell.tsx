@@ -86,7 +86,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           <p className="flex flex-wrap gap-x-5 gap-y-1">
             <Link href="/collections" className="text-sky-300 hover:text-sky-200">Collections</Link>
             <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">Guides</Link>
-            <Link href="/discover/submit" className="text-sky-300 hover:text-sky-200">Suggest a place</Link>
+            <Link href="/discover/submit" className="text-sky-300 hover:text-sky-200">Suggest an experience</Link>
             {!signedIn ? (
               <button
                 type="button"

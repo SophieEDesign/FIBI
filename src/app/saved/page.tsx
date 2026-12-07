@@ -107,7 +107,7 @@ export default function GuestSavedPage() {
             {grouped.needsPin.length > 0 && (
               <section>
                 <h2 className="text-sm font-medium text-secondary uppercase tracking-wide mb-3">
-                  Needs a location
+                  Complete experience details
                 </h2>
                 <ul className="space-y-2">
                   {grouped.needsPin.map((s) => (

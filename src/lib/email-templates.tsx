@@ -521,7 +521,7 @@ export const NUDGE_FIRST_PLACE_SUBJECT = 'Add your first place to FIBI'
 export function getNudgeFirstPlaceEmailHtml(): string {
   const body = `
 <h2>You're all set — add your first place</h2>
-<p>FIBI is ready for you. Save a place you've had on your list (from Instagram, TikTok, or anywhere) and see it in one place.</p>
+<p>FIBI is ready for you. Save an experience you've had on your list (from Instagram, TikTok, or anywhere) and see it in one calm place.</p>
 <p>
   <a href="https://fibi.world/app" style="display:inline-block;padding:12px 20px;background:#171717;color:#ffffff;text-decoration:none;border-radius:6px;">
     Open FIBI

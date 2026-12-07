@@ -46,7 +46,7 @@ export function priceLabel(estimate: CostEstimate): string {
   if (estimate.complete && estimate.totalLowPence != null && estimate.totalHighPence != null) {
     return formatPriceRange(estimate.totalLowPence, estimate.totalHighPence)
   }
-  return 'Add a price'
+  return 'Estimate my visit'
 }
 
 export function priceSavedItem(

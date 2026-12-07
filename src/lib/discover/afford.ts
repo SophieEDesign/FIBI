@@ -195,6 +195,8 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
   let hiddenByDate = 0
   const results: DiscoverResult[] = []
 
+  const needle = query.textQuery?.trim().toLowerCase() || null
+
   for (const item of catalogue) {
     if (query.categories.length > 0 && !query.categories.includes(item.category)) continue
     if (query.stay === 'day' && item.nights > 0) continue
@@ -202,6 +204,10 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
     if (!availableInMonth(item, query.month)) {
       hiddenByDate += 1
       continue
+    }
+    if (needle) {
+      const haystack = `${item.title} ${item.where} ${item.summary} ${item.description ?? ''}`.toLowerCase()
+      if (!haystack.includes(needle)) continue
     }
 
     const result = priceItem(item, query)
@@ -211,11 +217,16 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
   }
 
   results.sort((a, b) => {
-    const byVerdict = VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict]
-    if (byVerdict !== 0) return byVerdict
-    const aHigh = a.best.estimate.totalHighPence ?? a.best.estimate.knownHighPence
-    const bHigh = b.best.estimate.totalHighPence ?? b.best.estimate.knownHighPence
-    return aHigh - bHigh
+    if (query.budgetPence != null) {
+      const byVerdict = VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict]
+      if (byVerdict !== 0) return byVerdict
+      const aHigh = a.best.estimate.totalHighPence ?? a.best.estimate.knownHighPence
+      const bHigh = b.best.estimate.totalHighPence ?? b.best.estimate.knownHighPence
+      return aHigh - bHigh
+    }
+    const featured = Number(Boolean(b.item.featured)) - Number(Boolean(a.item.featured))
+    if (featured !== 0) return featured
+    return a.item.title.localeCompare(b.item.title)
   })
 
   return {

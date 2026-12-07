@@ -4,6 +4,7 @@
  */
 
 import { isTikTokUrl } from '@/lib/tiktok-url'
+import { cleanOGTitle, decodeHtmlEntities, isGenericOgTitle } from '@/lib/utils'
 
 export type TikTokOEmbedResult = {
   title: string | null
@@ -13,22 +14,6 @@ export type TikTokOEmbedResult = {
   html: string | null
   /** Canonical video URL used for oEmbed (useful to persist). */
   canonical_url?: string | null
-}
-
-function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&#x27;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#8217;/g, "'")
-    .replace(/&#8216;/g, "'")
-    .replace(/&#8220;/g, '"')
-    .replace(/&#8221;/g, '"')
-    .replace(/&apos;/g, "'")
 }
 
 function extractCaptionFromHtml(html: string): string | null {
@@ -45,21 +30,23 @@ function extractCaptionFromHtml(html: string): string | null {
 }
 
 function cleanTikTokTitle(title: string): string {
-  return decodeHtmlEntities(title)
-    .replace(/^TikTok\s*[-–—]\s*/i, '')
-    .replace(/^@[\w.-]+\s*[-–—]\s*/i, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const cleaned =
+    cleanOGTitle(title) ||
+    decodeHtmlEntities(title)
+      .replace(/^@[\w.-]+\s*[-–—]\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  return cleaned
 }
 
 export function isTikTokShellTitle(title: string | null | undefined): boolean {
   if (!title) return true
-  const t = title.trim().toLowerCase()
+  if (isGenericOgTitle(title) || isGenericOgTitle(cleanOGTitle(title))) return true
+  const t = decodeHtmlEntities(title).trim().toLowerCase().replace(/\s+/g, ' ')
   return (
     t === 'tiktok' ||
-    t === 'tiktok - make your day' ||
     t === 'make your day' ||
-    /^tiktok\s*[-–—]\s*make your day$/i.test(t)
+    /^tiktok\s*[-–—]\s*make your day$/.test(t)
   )
 }
 

@@ -317,7 +317,7 @@ export default function SignupClient() {
             alt="FIBI"
             className="h-12 w-auto mx-auto mb-4"
           />
-          <p className="text-gray-600">Save your travel places</p>
+          <p className="text-gray-600">Less scrolling. More living.</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm p-8 space-y-6">

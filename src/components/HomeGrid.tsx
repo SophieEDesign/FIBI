@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { SavedItem, CATEGORIES, Itinerary } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle, getHostname } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import EmbedPreview from '@/components/EmbedPreview'
@@ -130,7 +130,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   }, [user])
 
   // Travel profile and saved estimates, used for the price on each card and the budget filters.
-  // Both are optional. Without them cards say "Add a price" and nothing is guessed.
+  // Both are optional. Without them cards say "Estimate my visit" and nothing is guessed.
   const loadCostData = async () => {
     try {
       const response = await fetch('/api/travel-profile')
@@ -580,7 +580,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
     <div className="min-h-screen bg-[color:var(--bg-subtle)]">
       <main className="mx-auto max-w-[1120px] px-5 py-6 pb-40 md:px-8 md:py-8 md:pb-16">
         <div className="mb-5 flex flex-col gap-4 md:mb-6 md:flex-row md:items-end md:justify-between">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-charcoal md:text-3xl">Your places</h1>
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-charcoal md:text-3xl">Your experiences</h1>
           <div className="relative md:w-80">
             <svg
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-tertiary)]"
@@ -597,9 +597,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search places, cities, notes"
+              placeholder="Search experiences, cities, notes"
               className="w-full rounded-full border border-[color:var(--border-subtle)] bg-white py-2.5 pl-10 pr-4 text-sm text-charcoal placeholder:text-[color:var(--text-tertiary)] focus:border-[color:var(--border-brand)] focus:outline-none focus:shadow-[var(--focus-ring)]"
-              aria-label="Search places, cities, notes"
+              aria-label="Search experiences, cities, notes"
             />
           </div>
         </div>
@@ -664,8 +664,8 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
               <p className="text-sm font-medium text-charcoal">Tip: save straight from TikTok or Instagram</p>
               <p className="mt-0.5 text-sm text-secondary">
                 {isIos
-                  ? 'Copy the link in TikTok or Instagram, then tap Save a place and Paste. '
-                  : 'On your phone, tap Share on any post, then Fibi. On a computer, paste a link with Save a place. '}
+                  ? 'Copy the link in TikTok or Instagram, then tap Save an experience and Paste. '
+                  : 'On your phone, tap Share on any post, then Fibi. On a computer, paste a link with Save an experience. '}
                 <Link href="/app/how-to" className="font-medium text-sky-700 underline underline-offset-2">
                   Show me how
                 </Link>
@@ -716,7 +716,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 href="/app/calendar?new=1"
                 className="flex h-[156px] w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[color:var(--border-default,theme(colors.gray.300))] text-sm font-medium text-secondary hover:text-charcoal md:h-[120px] md:w-auto"
               >
-                New trip
+                Create a plan
               </Link>
             </div>
           </section>
@@ -802,7 +802,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                   }`}
                 >
                   <span aria-hidden className="text-base leading-none">£</span>
-                  {showCostFilters ? 'Hide budget and distance' : 'What can I afford?'}
+                  {showCostFilters ? 'Hide budget and distance' : 'Find my next adventure'}
                   {!showCostFilters && filtersActive(costFilters) ? ' · on' : ''}
                 </button>
                 {profileChecked && travelProfile?.originLatitude == null && (
@@ -899,7 +899,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                         ['all', 'All'],
                         ['fits', `Within budget · ${costOutcome.counts.fits}`],
                         ['close', `Close · ${costOutcome.counts.close}`],
-                        ['unpriced', `Add a price · ${costOutcome.counts.unpriced}`],
+                        ['unpriced', `Estimate my visit · ${costOutcome.counts.unpriced}`],
                         ['over', `Over · ${costOutcome.counts.over}`],
                       ] as [BudgetBucket, string][]).map(([value, label]) => (
                         <button
@@ -1105,11 +1105,11 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
             {placeGroups.needsLocation.length > 0 && (
               <section>
                 <h2 className="mb-3 text-xs font-medium uppercase tracking-[0.11em] text-[color:var(--text-tertiary)]">
-                  Needs a location
+                  Complete experience details
                 </h2>
                 <ul className="space-y-2">
                   {placeGroups.needsLocation.map((item) => {
-                    const displayTitle = item.title || getHostname(item.url)
+                    const displayTitle = displayExperienceTitle(item)
                     return (
                       <li
                         key={item.id}
@@ -1120,14 +1120,14 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                             {displayTitle}
                           </h3>
                           <p className="mt-0.5 text-xs text-secondary">
-                            Add a location so it shows on the map
+                            Add where it is so it can be planned and priced
                           </p>
                         </Link>
                         <Link
                           href={`/item/${item.id}`}
                           className="shrink-0 text-xs font-medium text-fibi-primary hover:underline"
                         >
-                          Add location
+                          Complete details
                         </Link>
                       </li>
                     )
@@ -1146,7 +1146,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
-          Save a place
+          Save an experience
         </span>
       </Link>
 
@@ -1350,7 +1350,7 @@ function AddToTripModal({
     }
   }
 
-  const displayTitle = item.title || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
   const parseField = (field: string | null): string[] => {
     if (!field) return []
     try {

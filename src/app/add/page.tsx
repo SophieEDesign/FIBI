@@ -5,7 +5,7 @@ import QuickSaveForm from '@/components/QuickSaveForm'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Save a place',
+  title: 'Save an experience',
   robots: { index: false, follow: false },
 }
 

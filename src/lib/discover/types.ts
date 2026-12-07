@@ -123,6 +123,8 @@ export interface DiscoverQuery {
   maxMinutes: number | null
   /** 1 to 12. Null means flexible. */
   month: number | null
+  /** Free-text inspiration search across title, place and summary. */
+  textQuery?: string | null
   vehicle?: VehicleInput
 }
 

@@ -213,7 +213,7 @@ export default function HowToUse() {
                 href="/add"
                 className="bg-accent text-white px-6 py-3 rounded-full font-medium hover:bg-accent-hover transition-colors duration-fast"
               >
-                Save a place
+                Save an experience
               </Link>
               <Link
                 href="/app"

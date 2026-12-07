@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
       ? 'https://api.openai.com/v1/chat/completions'
       : 'https://api.anthropic.com/v1/messages'
 
-    const prompt = `You are helping enhance a saved place entry in a travel/inspiration app called FIBI.
+    const prompt = `You are helping enhance a saved experience in FIBI — an app for discovering, saving and planning real-life experiences.
 
 Given the following information extracted from a shared link:
 - URL: ${context.url}
@@ -114,7 +114,7 @@ Given the following information extracted from a shared link:
 ${context.scrapedContent ? `- Page Content (scraped): ${context.scrapedContent.substring(0, 1500)}${context.scrapedContent.length > 1500 ? '...' : ''}` : ''}
 
 Please suggest improvements. IMPORTANT RULES:
-1. For title: Suggest a clean, short title (place name or a concise label). Prefer the place name when it is clear from context. Remove platform noise ("Instagram", "TikTok", etc.). Only return null if the title is already perfect.
+1. For title: Suggest a clean, short title for the experience (venue or concise activity label, under ~60 characters). Prefer the place or activity name when it is clear. NEVER keep platform shell titles such as "TikTok", "TikTok - Make Your Day", "Make Your Day", "Instagram", or "Instagram · Photo". Remove platform noise. If the current title is a full caption, compress it to the experience name. Only return null if the title is already a clean experience name.
 2. For location (suggestedPlaceName, suggestedCity, suggestedCountry): The Description and Page Content fields are usually the post caption — treat them as the primary source. Extract venue/place names (café, restaurant, hotel, beach, landmark), then city and country from hashtags, "@" tags, or phrases like "in Lisbon", "📍 Porto", "Paris, France". Prefer a specific venue name in suggestedPlaceName when one appears; always fill suggestedCity/suggestedCountry when mentioned. Even if confidence is low, still suggest values (mark confidence "low") so we can geocode a map pin. Examples: "Café XYZ" + "Lisbon" + "Portugal"; city-only "Bali"; "Santorini, Greece".
 3. For category: ALWAYS suggest a category based on the content. Use context clues: restaurant/food mentions = "Food", hotel/accommodation = "Stay", beach/ocean = "Beach", hiking/nature = "Nature", city/urban = "City", activity/experience = "Activity". If truly unclear, use "Other".
 4. Priority order for place: caption/description → scraped content → title → URL/domain. Do not invent places that are not implied by the text.

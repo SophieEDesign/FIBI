@@ -98,7 +98,7 @@ export function tripStatusMeta(status: TripBoardStatus): { label: string; classN
       }
     default:
       return {
-        label: 'To plan',
+        label: 'Saved for later',
         className: 'bg-orchid-200 text-orchid-600',
       }
   }

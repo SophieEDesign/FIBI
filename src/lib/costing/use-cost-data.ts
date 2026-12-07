@@ -7,7 +7,7 @@ import type { TravelProfile } from '@/lib/travel-profile'
 
 /**
  * The travel profile and saved estimates for the signed-in person.
- * Both are optional. Without them nothing is guessed: places simply say "Add a price".
+ * Both are optional. Without them nothing is guessed: experiences simply say "Estimate my visit".
  */
 export function useCostData(userId: string | null | undefined) {
   const [profile, setProfile] = useState<TravelProfile | null>(null)
