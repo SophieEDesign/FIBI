@@ -14,7 +14,7 @@ export default function HowToUse() {
             How to use Fibi
           </h1>
           <p className="text-lg text-gray-600">
-            See it. Save it. Go there.
+            Less scrolling. More living.
           </p>
         </div>
 
@@ -23,7 +23,7 @@ export default function HowToUse() {
           {/* Introduction */}
           <section>
             <p className="text-gray-700 leading-relaxed mb-6">
-              FIBI is a personal, algorithm-free library to organise travel inspiration found on social media and the web, providing a simple way to save links with context.
+              FIBI keeps the things you want to do in one calm place. Save a link, see what it might cost from home, and turn it into a plan.
             </p>
           </section>
 

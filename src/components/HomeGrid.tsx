@@ -610,9 +610,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
         )}
 
         {!loading && itineraries.length > 0 && libraryTab === 'places' && (
-          <section className="mb-6 md:mb-8" aria-label="Trips">
+          <section className="mb-6 md:mb-8" aria-label="Plans">
             <div className="flex items-baseline justify-between mb-3">
-              <h2 className="text-xs font-medium uppercase tracking-wider text-secondary">Trips</h2>
+              <h2 className="text-xs font-medium uppercase tracking-wider text-secondary">Plans</h2>
               <Link href="/app/calendar" className="text-sm text-secondary hover:text-charcoal">
                 See all
               </Link>
@@ -652,7 +652,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
           <div className="mb-6 space-y-3 md:mb-8">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-medium uppercase tracking-[0.11em] text-[color:var(--text-tertiary)]">
-                Places · {filteredItems.length}
+                Saved · {filteredItems.length}
               </p>
               <div className="flex shrink-0 gap-0.5 rounded-full bg-[color:var(--bg-inset)] p-0.5" role="group" aria-label="Status">
                 {([
@@ -1306,9 +1306,9 @@ function AddToTripModal({
             </button>
           </div>
           <p className="text-center text-xs text-gray-500">
-            Manage trips in the{' '}
+            Open them in{' '}
             <Link href="/app/calendar" className="font-medium text-gray-700 hover:text-gray-900">
-              Trips
+              Plans
             </Link>
             .
           </p>

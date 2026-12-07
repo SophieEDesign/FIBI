@@ -19,9 +19,9 @@ function getSiteUrl(): string {
 }
 
 const siteUrl = getSiteUrl()
-const defaultTitle = 'FIBI – See it. Save it. Go there.'
+const defaultTitle = 'FIBI — Less scrolling. More living.'
 const defaultDescription =
-  'See it. Save it. Go there. Save places from TikTok, Instagram and the web — organised by city, ready when you travel.'
+  'Save the things you want to do. Find out what they cost. Make it happen.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -67,7 +67,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#171717" },
     { media: "(prefers-color-scheme: dark)", color: "#0A0A1C" },

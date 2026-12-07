@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 
-/** Shared mobile header. Places, Map, Trips and Profile live in the tab bar. */
+/** Shared mobile header. Saved, Map, Plans and Profile live in the tab bar. */
 export default function AppMobileHeader() {
   return (
     <header className="md:hidden sticky top-0 z-20 border-b border-[color:var(--border-subtle)] bg-[color:var(--surface-glass)] backdrop-blur-[18px] backdrop-saturate-150">

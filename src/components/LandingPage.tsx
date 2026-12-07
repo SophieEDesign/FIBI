@@ -2,76 +2,10 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import SamplePhotoCredits from '@/components/SamplePhotoCredits'
+import { SAMPLE_PLACES } from '@/lib/sample-trip'
 
-type PhotoCredit = {
-  photographer: string
-  license: 'CC BY-SA 4.0' | 'CC BY-SA 2.0' | 'Public domain'
-  licenseUrl?: string
-  /** CC works that were cropped or otherwise altered for the card */
-  altered?: 'cropped' | 'edited'
-}
-
-type ExamplePlace = {
-  name: string
-  location: string
-  note: string
-  source: string
-  image: string | null
-  credit?: PhotoCredit
-}
-
-const EXAMPLES: ExamplePlace[] = [
-  {
-    name: 'Time Out Market',
-    location: 'Cais do Sodré, Lisbon',
-    note: 'Go early — the seafood counter gets busy.',
-    source: 'TikTok',
-    image: '/landing/time-out-market.jpg',
-    credit: {
-      photographer: 'Neitram',
-      license: 'CC BY-SA 4.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-      altered: 'cropped',
-    },
-  },
-  {
-    name: 'Praia da Ursa',
-    location: 'Sintra',
-    note: 'Steep path down. Worth it at sunset.',
-    source: 'Instagram',
-    image: '/landing/praia-da-ursa.jpg',
-    credit: {
-      photographer: 'Filipemigu',
-      license: 'CC BY-SA 4.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-      altered: 'cropped',
-    },
-  },
-  {
-    name: 'Park Bar',
-    location: 'Bairro Alto, Lisbon',
-    note: 'Rooftop on a car park. Go for sunset.',
-    source: 'Instagram',
-    image: '/landing/park-bar.jpg',
-    credit: {
-      photographer: 'Vitor Oliveira',
-      license: 'CC BY-SA 2.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by-sa/2.0/',
-      altered: 'cropped',
-    },
-  },
-  {
-    name: 'Miradouro da Senhora do Monte',
-    location: 'Graça, Lisbon',
-    note: 'Best view over the city, free.',
-    source: 'YouTube',
-    image: '/landing/senhora-do-monte.jpg',
-    credit: {
-      photographer: 'Reino Baptista',
-      license: 'Public domain',
-    },
-  },
-]
+const EXAMPLES = SAMPLE_PLACES
 
 const STEPS = [
   { n: '01', title: 'Save it', body: 'Share a link to Fibi directly from any app or website.' },
@@ -84,19 +18,6 @@ const PINS: { x: number; y: number; tone: 'sky' | 'sky-deep' }[] = [
   { x: 24, y: 58, tone: 'sky' }, { x: 62, y: 36, tone: 'sky' }, { x: 46, y: 50, tone: 'sky-deep' },
   { x: 12, y: 32, tone: 'sky' }, { x: 78, y: 62, tone: 'sky-deep' },
 ]
-
-function formatCredit(credit: PhotoCredit): string {
-  const alter =
-    credit.altered === 'cropped'
-      ? ' Cropped from original.'
-      : credit.altered === 'edited'
-        ? ' Edited from original.'
-        : ''
-  if (credit.license === 'Public domain') {
-    return `Photo by ${credit.photographer} / Wikimedia Commons / Public domain.${alter}`
-  }
-  return `Photo by ${credit.photographer} / Wikimedia Commons / ${credit.license}.${alter}`
-}
 
 function PinIcon({ className = 'w-7 h-7' }: { className?: string }) {
   return (
@@ -134,7 +55,6 @@ function Logo() {
 
 export default function LandingPage() {
   const [mapImageFailed, setMapImageFailed] = useState(false)
-  const creditedExamples = EXAMPLES.filter((p) => p.credit)
 
   return (
     <div className="min-h-screen bg-night-950 text-mist">
@@ -146,8 +66,8 @@ export default function LandingPage() {
               Sign in
             </Link>
             {/* Hero already has Get started; keep header CTA from sm up so the bar stays tidy on phones */}
-            <Link href="/signup" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
-              Get started
+            <Link href="/sample-trip" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
+              Explore a sample trip
             </Link>
           </nav>
         </div>
@@ -158,26 +78,37 @@ export default function LandingPage() {
         <section className="bg-aurora">
           <div className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 text-center">
             <h1 className="mx-auto max-w-[940px] text-[40px] sm:text-[56px] lg:text-[64px] leading-[1.06] font-semibold tracking-[-0.032em]">
-              That restaurant you saw on Instagram? That beach from TikTok?
+              Less scrolling. More living.
             </h1>
             <p className="mt-6 text-lg sm:text-xl text-mist-muted">
-              Save it before it disappears from your feed.
+              Save the things you want to do. Find out what they cost. Make it happen.
             </p>
-            <div className="mt-8 flex justify-center">
+            <p className="mt-3 text-base text-mist-muted">
+              That restaurant you saw. The beach you meant to visit.
+            </p>
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                href="/sample-trip"
+                className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium shadow-soft-lg hover:bg-sky-300 active:scale-[0.985] transition"
+              >
+                Explore a sample trip
+              </Link>
               <Link
                 href="/signup"
-                className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium shadow-soft-lg hover:bg-sky-300 active:scale-[0.985] transition"
+                className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-800 transition-colors"
               >
                 Get started
               </Link>
             </div>
+            <p className="mt-3 text-sm text-mist-faint">No account needed to look around.</p>
 
             {/* Example saved places */}
             <div className="mt-16 -mx-5 sm:mx-0 px-5 sm:px-0 flex gap-5 overflow-x-auto sm:overflow-visible sm:justify-center snap-x snap-mandatory scrollbar-thin pb-3">
               {EXAMPLES.map((p, i) => (
-                <article
-                  key={p.name}
-                  className={`snap-center shrink-0 w-[248px] text-left rounded-2xl overflow-hidden bg-night-800 border border-night-700 shadow-soft-lg ${i % 2 ? 'sm:translate-y-7' : ''}`}
+                <Link
+                  key={p.id}
+                  href={`/sample-trip?place=${p.id}`}
+                  className={`block snap-center shrink-0 w-[248px] text-left rounded-2xl overflow-hidden bg-night-800 border border-night-700 shadow-soft-lg hover:border-sky-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 transition-colors ${i % 2 ? 'sm:translate-y-7' : ''}`}
                 >
                   <div className="relative aspect-[4/3] bg-brand-night grid place-items-center text-sky-300">
                     {p.image ? (
@@ -199,7 +130,7 @@ export default function LandingPage() {
                     <p className="mt-0.5 text-[13px] text-mist-muted">{p.location}</p>
                     <p className="mt-2 text-[13px] text-mist-muted">{p.note}</p>
                   </div>
-                </article>
+                </Link>
               ))}
             </div>
           </div>
@@ -256,8 +187,11 @@ export default function LandingPage() {
           <p className="mt-4 text-[15px] text-mist-muted">
             On iPhone, copy the link and tap Paste. On Android, share straight to Fibi.
           </p>
-          <div className="mt-7 flex justify-center">
-            <Link href="/signup" className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 active:scale-[0.985] transition">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link href="/sample-trip" className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 active:scale-[0.985] transition">
+              Explore a sample trip
+            </Link>
+            <Link href="/signup" className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-800 transition-colors">
               Get started
             </Link>
           </div>
@@ -273,36 +207,7 @@ export default function LandingPage() {
               <Link href="/login" className="text-sky-300 hover:text-sky-200">Sign in</Link>
             </div>
           </div>
-          {creditedExamples.length > 0 && (
-            <ul className="space-y-1.5 text-left max-w-3xl" aria-label="Photo credits">
-              {creditedExamples.map((p) => (
-                <li key={p.name}>
-                  <span className="text-mist-muted">{p.name}: </span>
-                  {p.credit!.licenseUrl ? (
-                    <>
-                      Photo by {p.credit!.photographer} / Wikimedia Commons /{' '}
-                      <a
-                        href={p.credit!.licenseUrl}
-                        className="text-sky-300/80 hover:text-sky-200 underline-offset-2 hover:underline"
-                        rel="license noopener noreferrer"
-                        target="_blank"
-                      >
-                        {p.credit!.license}
-                      </a>
-                      .
-                      {p.credit!.altered === 'cropped'
-                        ? ' Cropped from original.'
-                        : p.credit!.altered === 'edited'
-                          ? ' Edited from original.'
-                          : null}
-                    </>
-                  ) : (
-                    formatCredit(p.credit!)
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <SamplePhotoCredits className="max-w-3xl [&_a]:text-sky-300/80 [&_a:hover]:text-sky-200" />
         </div>
       </footer>
     </div>

@@ -44,13 +44,13 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
 
           <div className="flex items-center space-x-1">
             <Link href="/app" className={navClass(isActive('/app') || isActive('/'))}>
-              Places
+              Saved
             </Link>
             <Link href="/app/map" className={navClass(isActive('/app/map'))}>
               Map
             </Link>
             <Link href="/app/calendar" className={navClass(isActive('/app/calendar'))}>
-              Trips
+              Plans
             </Link>
             <Link href="/profile" className={navClass(isActive('/profile'))}>
               Profile

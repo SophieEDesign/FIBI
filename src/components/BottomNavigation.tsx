@@ -23,13 +23,13 @@ export default function BottomNavigation() {
           <Link
             href="/app"
             className={itemClass(placesActive)}
-            aria-label="Places"
+            aria-label="Saved"
             aria-current={placesActive ? 'page' : undefined}
           >
             <svg className="w-6 h-6 mb-1" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
               <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
             </svg>
-            <span className="text-xs font-medium">Places</span>
+            <span className="text-xs font-medium">Saved</span>
           </Link>
 
           <Link
@@ -47,13 +47,13 @@ export default function BottomNavigation() {
           <Link
             href="/app/calendar"
             className={itemClass(tripsActive)}
-            aria-label="Trips"
+            aria-label="Plans"
             aria-current={tripsActive ? 'page' : undefined}
           >
             <svg className="w-6 h-6 mb-1" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
               <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <span className="text-xs font-medium">Trips</span>
+            <span className="text-xs font-medium">Plans</span>
           </Link>
 
           <Link
