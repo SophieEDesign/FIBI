@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
+import ThemeToggle from '@/components/ThemeToggle'
 
 interface DesktopNavigationProps {
   user: any
@@ -61,6 +62,7 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle variant="icon" />
             <Button href="/add" size="sm">
               Save an experience
             </Button>

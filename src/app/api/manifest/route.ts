@@ -35,8 +35,8 @@ export async function GET() {
         start_url: '/?source=pwa',
         scope: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#171717',
+        background_color: '#0A0A1C',
+        theme_color: '#0A0A1C',
         orientation: 'portrait',
         icons: [
           { src: '/FIBI Logo.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
