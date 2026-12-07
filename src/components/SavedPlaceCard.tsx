@@ -5,7 +5,7 @@ import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
 import { getHostname } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
-import { requestPersistThumbnail } from '@/lib/persist-thumbnail'
+import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import EmbedPreview from '@/components/EmbedPreview'
 
 interface SavedPlaceCardProps {

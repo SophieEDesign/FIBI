@@ -1,10 +1,10 @@
 /**
  * SSRF protection: block URLs that could target internal/private networks,
  * including hop-by-hop redirect validation and DNS re-checks.
+ *
+ * Keep this module free of static `node:` imports so client components that
+ * only need `isUrlSafeForFetch` (via persist-thumbnail helpers) can bundle it.
  */
-
-import { lookup } from 'node:dns/promises'
-import { isIP } from 'node:net'
 
 /** Hostnames that should never be fetched (case-insensitive) */
 const BLOCKED_HOSTNAMES = new Set([
@@ -39,6 +39,17 @@ function stripBrackets(hostname: string): string {
     return hostname.slice(1, -1)
   }
   return hostname
+}
+
+/** 4 = IPv4, 6 = IPv6, 0 = not an IP literal */
+function detectIpVersion(host: string): 0 | 4 | 6 {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    const parts = host.split('.').map((p) => Number(p))
+    if (parts.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) return 4
+  }
+  // Loose IPv6 detection (enough for URL hostnames)
+  if (host.includes(':') && /^[0-9a-f:.]+$/i.test(host)) return 6
+  return 0
 }
 
 /** True when an IPv4 address is private, loopback, link-local, or otherwise unsafe. */
@@ -130,7 +141,7 @@ export function parseWeirdIpv4(hostname: string): string | null {
 
 function isBlockedIpLiteral(hostname: string): boolean {
   const host = stripBrackets(hostname)
-  const ipVersion = isIP(host)
+  const ipVersion = detectIpVersion(host)
   if (ipVersion === 4) return isPrivateOrReservedIpv4(host)
   if (ipVersion === 6) return isPrivateOrReservedIpv6(host)
 
@@ -212,9 +223,12 @@ export async function assertUrlSafeToConnect(url: string): Promise<void> {
   }
 
   // Literal IPs already checked in isUrlSafeForFetch
-  if (isIP(hostname) || parseWeirdIpv4(hostname)) {
+  if (detectIpVersion(hostname) || parseWeirdIpv4(hostname)) {
     return
   }
+
+  // Dynamic import keeps node:dns out of the client webpack graph.
+  const { lookup } = await import('node:dns/promises')
 
   try {
     const results = await lookup(hostname, { all: true, verbatim: true })

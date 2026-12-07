@@ -10,7 +10,7 @@ import { deriveLocationStatus } from '@/lib/location-status'
 import {
   isHostedThumbnailUrl,
   requestPersistThumbnail,
-} from '@/lib/persist-thumbnail'
+} from '@/lib/persist-thumbnail-client'
 import { isTikTokUrl } from '@/lib/tiktok-oembed'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'

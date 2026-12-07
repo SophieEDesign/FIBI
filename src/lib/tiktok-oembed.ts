@@ -3,7 +3,7 @@
  * and short links (vm./vt./t/) do not work with oEmbed until resolved to a video ID.
  */
 
-import { hostnameAllowedBySuffix, safeFetchWithRedirects } from '@/lib/ssrf'
+import { hostnameAllowedBySuffix } from '@/lib/ssrf'
 
 export type TikTokOEmbedResult = {
   title: string | null
@@ -185,6 +185,8 @@ async function probeTikTokUrl(url: string): Promise<string | null> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 8000)
   try {
+    // Dynamic import keeps Node SSRF helpers out of the client webpack graph.
+    const { safeFetchWithRedirects } = await import('@/lib/ssrf')
     const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
       signal: controller.signal,
@@ -288,6 +290,7 @@ async function fetchTikTokPageMetadata(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
+    const { safeFetchWithRedirects } = await import('@/lib/ssrf')
     const { response } = await safeFetchWithRedirects(videoUrl, {
       method: 'GET',
       signal: controller.signal,
