@@ -36,7 +36,13 @@ function Logo() {
   )
 }
 
-export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
+export default function LandingPage({
+  guides = [],
+  signedIn = false,
+}: {
+  guides?: GuideCard[]
+  signedIn?: boolean
+}) {
   const [mapImageFailed, setMapImageFailed] = useState(false)
   const [updatesOpenSignal, setUpdatesOpenSignal] = useState(0)
   const teasers = TEASER_IDS.map((id) => getCatalogueItem(id)).filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -56,12 +62,23 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
                 {link.label}
               </Link>
             ))}
-            <Link href="/login" className="px-2.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
-              Sign in
-            </Link>
-            <Link href="/signup" className="px-3.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
-              Join free
-            </Link>
+            {signedIn ? (
+              <Link
+                href="/app"
+                className="px-3.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors"
+              >
+                Your experiences
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="px-2.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
+                  Sign in
+                </Link>
+                <Link href="/signup" className="px-3.5 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
+                  Join free
+                </Link>
+              </>
+            )}
           </nav>
         </div>
         <nav className="sm:hidden border-t border-night-800" aria-label="Sections">
@@ -319,21 +336,38 @@ export default function LandingPage({ guides = [] }: { guides?: GuideCard[] }) {
         </section>
 
         <section className="max-w-[1120px] mx-auto px-5 sm:px-8 py-16 sm:py-24 text-center">
-          <h2 className="text-[32px] sm:text-[40px] leading-[1.1] font-semibold tracking-[-0.018em]">Ready when you are.</h2>
-          <p className="mt-4 text-[15px] text-mist-muted">Free to join. Keep your inspiration, saves and plans in one calm place.</p>
+          <h2 className="text-[32px] sm:text-[40px] leading-[1.1] font-semibold tracking-[-0.018em]">
+            {signedIn ? 'Back to your experiences.' : 'Ready when you are.'}
+          </h2>
+          <p className="mt-4 text-[15px] text-mist-muted">
+            {signedIn
+              ? 'Your saves and plans are waiting whenever you are.'
+              : 'Free to join. Keep your inspiration, saves and plans in one calm place.'}
+          </p>
           <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 active:scale-[0.985] transition"
-            >
-              Join free
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-800 transition-colors"
-            >
-              Sign in
-            </Link>
+            {signedIn ? (
+              <Link
+                href="/app"
+                className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 active:scale-[0.985] transition"
+              >
+                Open your experiences
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center h-12 px-7 rounded-full bg-sky-400 text-night-950 text-base font-medium hover:bg-sky-300 active:scale-[0.985] transition"
+                >
+                  Join free
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center h-12 px-6 rounded-full text-base font-medium text-mist hover:bg-night-800 transition-colors"
+                >
+                  Sign in
+                </Link>
+              </>
+            )}
           </div>
         </section>
       </main>

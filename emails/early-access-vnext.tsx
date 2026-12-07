@@ -88,7 +88,7 @@ export function EarlyAccessVnextEmail() {
           color: '#374151',
         }}
       >
-        <strong>See what it would really cost.</strong> Add your postcode and
+        <strong>Turn inspiration into a plan.</strong> Add your postcode and
         who&apos;s coming. FIBI works out fuel, parking, tickets and food from
         your front door.
       </Text>

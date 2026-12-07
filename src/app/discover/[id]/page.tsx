@@ -43,8 +43,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!lookup) return { title: 'Not found' }
   const { item } = lookup
   return {
-    title: `${item.title}: what would it cost?`,
-    description: `${item.summary} Work out roughly what it would cost from where you live.`,
+    title: `${item.title} · discover and plan`,
+    description: `${item.summary} Save it, plan the visit, and see a personalised estimate when you are ready.`,
   }
 }
 
@@ -100,7 +100,7 @@ export default async function ExperiencePage({
     ? `Starting figures are estimates for ${query.adults} adult${query.adults === 1 ? '' : 's'}${
         query.childAges.length ? ` and ${query.childAges.length} child${query.childAges.length === 1 ? '' : 'ren'}` : ''
       } from ${query.originLabel}. ${item.priceNote}`
-    : `Add where you are starting from to fill in the journey. You can also type the miles yourself. ${item.priceNote}`
+    : `Add a starting point when you are ready to estimate the journey. You can also type the miles yourself. ${item.priceNote}`
 
   const verifiedDate = formatVerifiedDate(item.priceVerifiedAt)
   const suggestedBy = await getPublishedSuggestedByCredit(item.experienceId)
@@ -266,12 +266,14 @@ export default async function ExperiencePage({
 
             {!located ? (
               <div className="mt-8 rounded-2xl border border-night-700 bg-night-800 p-4 sm:p-5">
-                <h2 className="text-base font-semibold">Where are you starting from?</h2>
-                <p className="mt-1 mb-4 text-sm text-mist-muted">We will estimate the journey and the fuel.</p>
+                <h2 className="text-base font-semibold">Ready to plan this experience?</h2>
+                <p className="mt-1 mb-4 text-sm text-mist-muted">
+                  Add an optional starting point to estimate the journey. You can still browse without it.
+                </p>
                 <DiscoverSearch
                   action={`/discover/${item.slug || item.id}`}
                   defaults={{ ...EMPTY_DEFAULTS, adults: query.adults }}
-                  submitLabel="Work out my cost"
+                  submitLabel="Plan this experience"
                   compact
                   idPrefix="item"
                 />
