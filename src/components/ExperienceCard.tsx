@@ -12,9 +12,9 @@ export function describeSchedule(item: CatalogueItem): string {
 }
 
 const VERDICT_COPY: Record<Verdict, { text: string; classes: string } | null> = {
-  fits: { text: 'Within budget', classes: 'bg-emerald-400/20 text-emerald-200 border-emerald-400/30' },
-  borderline: { text: 'Close to budget', classes: 'bg-amber-300/15 text-amber-100 border-amber-300/30' },
-  over: { text: 'Over budget', classes: 'bg-night-900/70 text-mist-muted border-night-600' },
+  fits: { text: 'Fits your plan', classes: 'bg-emerald-400/20 text-emerald-200 border-emerald-400/30' },
+  borderline: { text: 'Close to plan', classes: 'bg-amber-300/15 text-amber-100 border-amber-300/30' },
+  over: { text: 'Above budget', classes: 'bg-night-900/70 text-mist-muted border-night-600' },
   might_fit: null,
   no_budget: null,
 }

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/useAuth'
 import { createClient } from '@/lib/supabase/client'
 import InstallOnPhone from '@/components/InstallOnPhone'
 import TravelProfileForm from '@/components/TravelProfileForm'
+import ThemeToggle from '@/components/ThemeToggle'
 
 interface UserStats {
   totalPlaces: number
@@ -222,6 +223,12 @@ export default function ProfilePage() {
             </button>
           </div>
         )}
+
+        <section className="bg-white rounded-xl p-4 md:p-6 mb-4 shadow-sm">
+          <h2 className="text-base md:text-lg font-semibold text-gray-900 mb-1">Appearance</h2>
+          <p className="text-sm text-gray-500 mb-3">Dark by default. Switch anytime.</p>
+          <ThemeToggle />
+        </section>
 
         {/* Identity Section */}
         <section className="bg-white rounded-xl p-4 md:p-6 mb-4 shadow-sm">

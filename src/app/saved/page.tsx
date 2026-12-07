@@ -81,7 +81,7 @@ export default function GuestSavedPage() {
 
         {saves.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center space-y-4">
-            <p className="text-secondary">No saved places yet. Start with something you love.</p>
+            <p className="text-secondary">No saved experiences yet. Start with something you love.</p>
             <Link
               href="/add"
               className="inline-block bg-accent text-[var(--accent-fg)] px-6 py-3 rounded-full font-medium"

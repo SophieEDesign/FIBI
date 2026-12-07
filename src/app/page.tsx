@@ -2,7 +2,6 @@ import LandingPage from '@/components/LandingPage'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 import { createClient } from '@/lib/supabase/server'
 import { listPublishedGuides } from '@/lib/travel-guides'
-import { redirect } from 'next/navigation'
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic'
@@ -19,10 +18,12 @@ async function loadGuides() {
 /**
  * Public Home Page (root "/" – not wrapped by protected layout)
  *
- * Shows LandingPage for signed-out and anonymous visitors.
- * Only full accounts redirect to /app — anonymous sessions must still reach the landing page.
+ * Always shows the marketing LandingPage so inspiration/discovery stays the front door.
+ * Signed-in people can open /app from the landing CTA — we no longer bounce them away.
  */
 export default async function HomePage() {
+  let signedIn = false
+
   try {
     const supabase = await createClient()
     const {
@@ -30,17 +31,15 @@ export default async function HomePage() {
       error: authError,
     } = await supabase.auth.getUser()
 
-    if (user && !authError && !isAnonymousUser(user)) {
-      redirect('/app')
-    }
-
-    return <LandingPage guides={await loadGuides()} />
+    signedIn = Boolean(user && !authError && !isAnonymousUser(user))
   } catch (error) {
-    // redirect() throws a control-flow error that must pass through untouched.
-    if (error && typeof error === 'object' && 'digest' in error && String((error as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')) {
-      throw error
-    }
+    console.error('Home page auth check error:', error)
+  }
+
+  try {
+    return <LandingPage guides={await loadGuides()} signedIn={signedIn} />
+  } catch (error) {
     console.error('Home page error:', error)
-    return <LandingPage />
+    return <LandingPage signedIn={signedIn} />
   }
 }

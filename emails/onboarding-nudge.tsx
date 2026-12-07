@@ -15,7 +15,7 @@ export function OnboardingNudgeEmail({ hasPlaces }: OnboardingNudgeEmailProps) {
   const ctaText = hasPlaces ? 'Build your first trip' : 'Add your first place'
   const bodyCopy = hasPlaces
     ? "You've added places to FIBI. Create a trip to group them, or keep saving — your list, your way."
-    : "FIBI is ready for you. Save a place you've had on your list (from Instagram, TikTok, or anywhere) and see it in one place."
+    : "FIBI is ready for you. Save an experience you've had on your list (from Instagram, TikTok, or anywhere) and see it in one calm place."
 
   return (
     <EmailLayout>

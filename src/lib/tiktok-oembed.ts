@@ -1,10 +1,20 @@
 /**
  * TikTok oEmbed helper — TikTok no longer serves og:* tags to scrapers,
  * and short links (vm./vt./t/) do not work with oEmbed until resolved to a video ID.
+ *
+ * As of late Nov 2026 TikTok also stripped title / author / thumbnail_url from
+ * video oEmbed responses (iframe only). Cover + caption must come from the
+ * hydrated video page (`__UNIVERSAL_DATA_FOR_REHYDRATION__`).
+ *
+ * Server-only: uses SSRF-safe fetch. Client code should use `@/lib/tiktok-url`.
  */
 
+import 'server-only'
+import { safeFetchWithRedirects } from '@/lib/ssrf'
 import { isTikTokUrl } from '@/lib/tiktok-url'
 import { cleanOGTitle, decodeHtmlEntities, isGenericOgTitle } from '@/lib/utils'
+
+export { isTikTokUrl } from '@/lib/tiktok-url'
 
 export type TikTokOEmbedResult = {
   title: string | null
@@ -163,8 +173,6 @@ async function probeTikTokUrl(url: string): Promise<string | null> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 8000)
   try {
-    // webpackIgnore: never pull Node SSRF into the client bundle.
-    const { safeFetchWithRedirects } = await import(/* webpackIgnore: true */ '@/lib/ssrf')
     const { response, finalUrl } = await safeFetchWithRedirects(url, {
       method: 'GET',
       signal: controller.signal,
@@ -234,8 +242,10 @@ export function extractTikTokMetadataFromHtml(
 
     const video = (item.video || {}) as Record<string, unknown>
     const author = (item.author || {}) as Record<string, unknown>
+    const zoomCover = video.zoomCover as Record<string, unknown> | undefined
     const image =
       (typeof video.originCover === 'string' && video.originCover) ||
+      (typeof zoomCover?.['720'] === 'string' && zoomCover['720']) ||
       (typeof video.cover === 'string' && video.cover) ||
       (typeof video.dynamicCover === 'string' && video.dynamicCover) ||
       null
@@ -248,13 +258,19 @@ export function extractTikTokMetadataFromHtml(
 
     if (!image && !description) return null
 
+    // Prefer a real username URL when the page gave us one (better for re-fetch).
+    const betterCanonical =
+      authorName && item.id
+        ? `https://www.tiktok.com/@${authorName}/video/${String(item.id)}`
+        : canonicalUrl || null
+
     return {
       title: description,
       description,
       image,
       author_name: authorName,
       html: null,
-      canonical_url: canonicalUrl || null,
+      canonical_url: betterCanonical,
     }
   } catch (error) {
     console.debug('TikTok page JSON parse failed:', error)
@@ -268,23 +284,25 @@ async function fetchTikTokPageMetadata(
   try {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 12000)
-    const { safeFetchWithRedirects } = await import(/* webpackIgnore: true */ '@/lib/ssrf')
-    const { response } = await safeFetchWithRedirects(videoUrl, {
-      method: 'GET',
-      signal: controller.signal,
-      cache: 'no-store',
-      headers: {
-        ...TIKTOK_FETCH_HEADERS,
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    })
-    clearTimeout(timeoutId)
-    if (!response.ok) {
-      console.debug(`TikTok page fetch failed: ${response.status}`)
-      return null
+    try {
+      const { response } = await safeFetchWithRedirects(videoUrl, {
+        method: 'GET',
+        signal: controller.signal,
+        cache: 'no-store',
+        headers: {
+          ...TIKTOK_FETCH_HEADERS,
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      })
+      if (!response.ok) {
+        console.debug(`TikTok page fetch failed: ${response.status}`)
+        return null
+      }
+      const html = await response.text()
+      return extractTikTokMetadataFromHtml(html, videoUrl)
+    } finally {
+      clearTimeout(timeoutId)
     }
-    const html = await response.text()
-    return extractTikTokMetadataFromHtml(html, videoUrl)
   } catch (error) {
     console.debug('TikTok page fetch error:', error)
     return null
@@ -292,7 +310,8 @@ async function fetchTikTokPageMetadata(
 }
 
 /**
- * Fetch TikTok oEmbed. Returns null on hard failure.
+ * Fetch TikTok oEmbed. Returns null on hard failure or when the payload has
+ * neither title nor thumbnail (current TikTok video oEmbed: iframe only).
  * Retries once on 429 — TikTok rate-limits aggressively from cloud IPs.
  */
 export async function fetchTikTokOEmbed(url: string): Promise<TikTokOEmbedResult | null> {
@@ -340,17 +359,23 @@ export async function fetchTikTokOEmbed(url: string): Promise<TikTokOEmbedResult
         typeof data.title === 'string' ? cleanTikTokTitle(data.title) : null
       const description = captionFromHtml || titleRaw || null
       const title = titleRaw || captionFromHtml || null
+      const image =
+        typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null
+      const author_name =
+        typeof data.author_name === 'string' ? data.author_name : null
+      const html = typeof data.html === 'string' ? data.html : null
 
-      if (isTikTokShellTitle(title) && !data.thumbnail_url) {
+      // New TikTok video oEmbed is iframe-only — treat as empty so page scrape runs.
+      if (!image && isTikTokShellTitle(title) && !description) {
         return null
       }
 
       return {
         title: isTikTokShellTitle(title) ? description : title,
         description,
-        image: typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null,
-        author_name: typeof data.author_name === 'string' ? data.author_name : null,
-        html: typeof data.html === 'string' ? data.html : null,
+        image,
+        author_name,
+        html,
         canonical_url: url,
       }
     } catch (error) {

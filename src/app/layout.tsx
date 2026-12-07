@@ -5,6 +5,7 @@ import "./globals.css";
 import "./dark.css";
 import CookieConsentBar from '@/components/CookieConsentBar';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
+import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme';
 
 function getSiteUrl(): string {
   if (typeof process !== 'undefined') {
@@ -59,7 +60,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
+    statusBarStyle: 'black-translucent',
     title: 'FIBI',
   },
 };
@@ -67,10 +68,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#171717" },
-    { media: "(prefers-color-scheme: dark)", color: "#0A0A1C" },
-  ],
+  themeColor: "#0A0A1C",
 };
 
 const structuredData = [
@@ -97,8 +95,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" data-theme="dark" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
         <link rel="manifest" href="/api/manifest" />
         <link rel="icon" href="/FIBI Logo.png" type="image/png" />
         <link rel="apple-touch-icon" href="/FIBI Logo.png" />

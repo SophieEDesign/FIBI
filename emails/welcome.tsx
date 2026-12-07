@@ -25,7 +25,7 @@ export function WelcomeEmail() {
           color: '#374151',
         }}
       >
-        FIBI helps you save and organise travel places you don't want to forget.
+        FIBI helps you discover, save and plan experiences you don't want to forget.
       </Text>
       <Text
         style={{

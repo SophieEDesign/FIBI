@@ -206,12 +206,12 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
         {grouped ? (
           <>
-            <Section title="Within your budget" subtitle="Even the top of the range fits." results={fits} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
-            <Section title="Close to your budget" subtitle="The low end fits. The high end does not." results={borderline} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Almost ready to price" subtitle="A figure is still missing." results={might} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Fits your plan" subtitle="Even the top of the estimate fits." results={fits} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
+            <Section title="Close to your plan" subtitle="The low end fits. The high end does not." results={borderline} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Almost ready to estimate" subtitle="A figure is still missing." results={might} hrefFor={hrefFor} hasOrigin={located} />
             {over.length > 0 ? (
               <details className="mt-12">
-                <summary className="cursor-pointer text-sm text-sky-300 select-none">Show {over.length} over your budget</summary>
+                <summary className="cursor-pointer text-sm text-sky-300 select-none">Show {over.length} above your budget</summary>
                 <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {over.map((r) => (
                     <ExperienceCard key={r.item.id} result={r} detailHref={hrefFor(r.item.id)} hasOrigin={located} />

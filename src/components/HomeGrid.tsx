@@ -707,7 +707,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                     <div className="absolute left-3 right-3 bottom-2.5">
                       <p className="text-sm font-semibold truncate">{trip.name}</p>
-                      <p className="text-xs text-white/85">{count} {count === 1 ? 'place' : 'places'}</p>
+                      <p className="text-xs text-white/85">{count} {count === 1 ? 'experience' : 'experiences'}</p>
                     </div>
                   </Link>
                 )
@@ -802,12 +802,12 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                   }`}
                 >
                   <span aria-hidden className="text-base leading-none">£</span>
-                  {showCostFilters ? 'Hide budget and distance' : 'Find my next adventure'}
+                  {showCostFilters ? 'Hide preferences' : 'Refine my adventures'}
                   {!showCostFilters && filtersActive(costFilters) ? ' · on' : ''}
                 </button>
                 {profileChecked && travelProfile?.originLatitude == null && (
                   <Link href="/profile" className="text-sm text-accent hover:underline">
-                    Add your starting point to see costs from home
+                    Add your starting point for personalised plans
                   </Link>
                 )}
               </div>
@@ -820,7 +820,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                   <div className="grid gap-3 sm:grid-cols-4">
                     <div>
                       <label htmlFor="saved-budget" className="mb-1 block text-xs font-medium text-secondary">
-                        Budget for everyone
+                        Optional budget
                       </label>
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm text-secondary" aria-hidden>£</span>
@@ -897,9 +897,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
                       {([
                         ['all', 'All'],
-                        ['fits', `Within budget · ${costOutcome.counts.fits}`],
+                        ['fits', `Fits plan · ${costOutcome.counts.fits}`],
                         ['close', `Close · ${costOutcome.counts.close}`],
-                        ['unpriced', `Estimate my visit · ${costOutcome.counts.unpriced}`],
+                        ['unpriced', `Needs estimate · ${costOutcome.counts.unpriced}`],
                         ['over', `Over · ${costOutcome.counts.over}`],
                       ] as [BudgetBucket, string][]).map(([value, label]) => (
                         <button
@@ -920,19 +920,19 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                   )}
 
                   <p className="text-xs text-secondary">
-                    Prices are estimates, shown as ranges. A place only counts as within budget once every part of the
-                    cost is filled in. Tap the price on a place to calculate the cost and add what is missing.
+                    Estimates help you plan. An experience only counts as within your optional budget once every part is
+                    filled in. Tap Estimate my visit to plan the cost and add anything missing.
                     {!travelProfile?.originLatitude && (
                       <>
                         {' '}
                         <Link href="/profile" className="text-accent hover:underline">
                           Add your home postcode
                         </Link>{' '}
-                        to work out distances.
+                        to personalise journeys.
                       </>
                     )}
                     {costOutcome.withoutDistance > 0 &&
-                      ` ${costOutcome.withoutDistance} ${costOutcome.withoutDistance === 1 ? 'place has' : 'places have'} no distance yet, so ${costOutcome.withoutDistance === 1 ? 'is' : 'are'} left out.`}
+                      ` ${costOutcome.withoutDistance} ${costOutcome.withoutDistance === 1 ? 'experience has' : 'experiences have'} no distance yet, so ${costOutcome.withoutDistance === 1 ? 'is' : 'are'} left out.`}
                   </p>
                 </div>
               )}
@@ -957,7 +957,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
               <div className="rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-6 py-12 text-center shadow-soft">
                 <h2 className="text-lg font-medium text-charcoal mb-2">No travel boards yet</h2>
                 <p className="text-sm text-secondary mb-4 max-w-sm mx-auto">
-                  Organise saved places into a board for a trip. Share by link when you&apos;re ready.
+                  Organise saved experiences into a board for a trip. Share by link when you&apos;re ready.
                 </p>
                 <Button href="/app/calendar" size="sm">
                   Start a board
@@ -1030,7 +1030,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
             {items.length > 0 ? (
               <div className="text-center py-14 md:py-20 relative">
                 <h2 className="text-xl md:text-2xl font-medium text-charcoal mb-2">
-                  No places match your filters
+                  No experiences match your filters
                 </h2>
                 <p className="text-base text-secondary mb-6 leading-relaxed">
                   Try adjusting your filters to see more results.
@@ -1080,11 +1080,11 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                       const p = prices.get(item.id)
                       if (!p) return null
                       if (profileChecked && p.roadMiles == null && p.basis !== 'saved' && travelProfile?.originLatitude == null) {
-                        return { label: 'Add your starting point', tone: 'neutral', href: '/profile' } as const
+                        return { label: 'Add starting point', tone: 'neutral', href: '/profile' } as const
                       }
                       const tone = p.verdict === 'fits' ? 'ok' : p.verdict === 'over' ? 'over' : 'neutral'
                       if (!p.estimate.complete && p.verdict === 'over') {
-                        return { label: 'Already over budget', tone, note: undefined } as const
+                        return { label: 'Above your budget', tone, note: undefined } as const
                       }
                       return { label: p.label, tone, note: p.estimate.complete ? 'estimate' : undefined } as const
                     })()}

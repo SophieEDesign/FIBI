@@ -39,12 +39,12 @@ export default function ExperienceCostPanel({
     switch (outcome.kind) {
       case 'saved':
         return outcome.scenarioNote
-          ? `Saved to your places. ${outcome.scenarioNote}`
-          : 'Saved to your places.'
+          ? `Saved to your experiences. ${outcome.scenarioNote}`
+          : 'Saved to your experiences.'
       case 'guest':
         return 'Saved on this device. Create a free account to keep it everywhere.'
       case 'already':
-        return 'Already in your places.'
+        return 'Already in your experiences.'
       default:
         return outcome.message
     }

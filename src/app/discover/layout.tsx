@@ -4,7 +4,7 @@ import PublicShell from '@/components/PublicShell'
 export const metadata: Metadata = {
   title: 'What would you love to do?',
   description:
-    'Find days out, weekends away, festivals and more. Enter where you are starting from, who is coming and your budget, and see roughly what it would cost.',
+    'Discover days out, weekends away, festivals and hidden gems. Browse freely, then plan when you are ready — with optional personalised estimates.',
 }
 
 export default function DiscoverLayout({ children }: { children: React.ReactNode }) {

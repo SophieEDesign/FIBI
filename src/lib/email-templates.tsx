@@ -221,7 +221,7 @@ export function getWelcomeEmailTemplate({
 }): string {
   return BaseEmailTemplate({
     title: 'Welcome to FIBI! 🎉',
-    preheader: 'Start saving your favorite places and planning your next adventure',
+    preheader: 'Start saving experiences and planning your next adventure',
     children: `
       ${EmailHeader()}
       <tr>
@@ -233,7 +233,7 @@ export function getWelcomeEmailTemplate({
             Hey ${recipientName},
           </p>
           <p style="margin: 0 0 20px 0; font-size: 16px; color: #374151; line-height: 1.6;">
-            We're so excited to have you on board! FIBI is your personal travel companion for saving and organizing all those amazing places you discover.
+            Welcome to FIBI. Discover experiences, save what inspires you, and turn ideas into real-life plans.
           </p>
           <p style="margin: 0 0 30px 0; font-size: 16px; color: #374151; line-height: 1.6;">
             Here's how to get started:
@@ -493,7 +493,7 @@ export const ADMIN_WELCOME_EMAIL_SUBJECT = "You're in. Let's start properly ✨"
 export function getAdminWelcomeEmailHtml(): string {
   const body = `
 <h2>Welcome to FIBI</h2>
-<p>FIBI helps you save and organise travel places you don't want to forget.</p>
+<p>FIBI helps you discover, save and plan experiences you don't want to forget.</p>
 <p>Here's how to start:</p>
 <ol>
   <li>Add one place you've saved recently</li>
