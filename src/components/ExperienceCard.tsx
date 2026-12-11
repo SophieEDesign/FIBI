@@ -102,6 +102,8 @@ export default function ExperienceCard({
           <p className="text-sm text-mist-muted">Free to enter</p>
         ) : item.adultTicketPence != null ? (
           <p className="text-sm text-mist-muted">Adult ticket around {formatGbp(item.adultTicketPence)}</p>
+        ) : item.priceNote ? (
+          <p className="text-sm text-mist-muted line-clamp-2">{item.priceNote}</p>
         ) : (
           <p className="text-sm text-mist-faint">Plan when you&apos;re ready</p>
         )}

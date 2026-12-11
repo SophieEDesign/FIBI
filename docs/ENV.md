@@ -66,14 +66,22 @@ Used by `GET /api/cron/email-automations` (daily) and `GET /api/cron/email-campa
 |----------|----------|--------|
 | `CRON_KEY` or `CRON_SECRET` | Yes | Bearer token for cron auth; min 16 characters. Set the same value in Vercel Cron’s “CRON_SECRET” if using Vercel Cron. |
 
-## Phase 1 costing
+## Phase 1 costing and soft-launch routes
 
-No new paid API is required. Driving cost uses a distance the user types. UK postcode centroids, when a postcode is saved, come from the free Postcodes.io service and need no key.
+Driving cost defaults to an estimated road distance or a figure the user types. UK postcode centroids come from free Postcodes.io (no key).
 
 | Variable | Required | Notes |
 |----------|----------|--------|
-| `GOOGLE_ROUTES_API_KEY` | No | Not called. Reserved for a later live route adapter. |
-| `ENABLE_GOOGLE_ROUTES` | No | Must be the string `true` before any live route adapter is allowed to run. It does not run today. |
+| `GOOGLE_ROUTES_API_KEY` | No | Server-only. Used by `GoogleRoutesProvider` and `POST /api/routes/estimate`. |
+| `ENABLE_GOOGLE_ROUTES` | No | Must be the exact string `true` before any live route call runs. When off or when the call fails, the app keeps estimated or typed miles. |
+
+### Google Maps / Routes referrers (Cloud Console)
+
+Add these HTTP referrers for `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and restrict the Routes key to the Routes API on the server):
+
+- `https://fibi.world/*`
+- `https://*.vercel.app/*` (preview hosts)
+- `http://localhost:3000/*`
 
 Do not put home postcodes, child ages or cost totals into analytics.
 

@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextResponse } from 'next/server'
 
-const mockRunResult = {
-  sent: 0,
-  skipped: 0,
-  failed: 0,
-  errors: [] as string[],
-  limitReached: false,
-}
+const { mockRunResult } = vi.hoisted(() => ({
+  mockRunResult: {
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    errors: [] as string[],
+    limitReached: false,
+  },
+}))
 
 vi.mock('@/lib/admin', () => ({
   requireAdmin: vi.fn(),
@@ -27,6 +29,10 @@ vi.mock('@/lib/admin', () => ({
 
 vi.mock('@/lib/run-email-automations', () => ({
   runEmailAutomations: vi.fn().mockResolvedValue(mockRunResult),
+}))
+
+vi.mock('@/lib/admin-audit', () => ({
+  writeAdminAuditLog: vi.fn().mockResolvedValue(undefined),
 }))
 
 import { requireAdmin } from '@/lib/admin'
@@ -51,7 +57,7 @@ describe('POST /api/admin/emails/run-automations', () => {
   })
 
   it('returns 200 and summary shape when admin', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(undefined)
+    vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
     const request = new Request('http://localhost/api/admin/emails/run-automations', {
       method: 'POST',
     })

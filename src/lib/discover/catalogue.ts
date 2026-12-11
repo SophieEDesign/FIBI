@@ -419,13 +419,16 @@ export const CATALOGUE: CatalogueItem[] = [
     nights: 3,
     transport: [...TRAIN_FIRST],
     roadEstimateReliable: true,
-    adultTicketPence: p(45),
-    childTicketPence: p(30),
+    // No single festival ticket. Shows are bought one by one (often free to about £18).
+    adultTicketPence: null,
+    childTicketPence: null,
     ageRules: { freeUnderAge: null, adultFromAge: 16 },
     parkingPence: p(30),
     foodPencePerPersonPerDay: p(38),
     stayPencePerNight: p(220),
-    priceNote: 'Ticket is a few shows over the stay. August accommodation is much dearer.',
+    extraSpendPence: p(120),
+    priceNote:
+      'There is no single Fringe ticket. Shows are priced separately, often about £8 to £18, with free shows too. The extras figure is a rough shows budget for a few days, not a venue entry fee. August stays are much dearer.',
     officialUrl: 'https://www.edfringe.com/',
   },
   {
