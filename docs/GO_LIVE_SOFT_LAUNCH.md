@@ -34,16 +34,16 @@ Production Git: latest production deployment is from `main`. Feature previews de
 
 ## Preview
 
-1. Approve Vercel team access when the agent provides the link.
-2. Preview deploy from `feature/experience-costing`.
-3. Walk guest journeys 1–4 and signed-in profile → cost → saved filter → trip total.
+1. [x] Vercel team access re-authorised (11 Dec 2026).
+2. [x] Guest QA on preview: home, Discover (23 experiences), Fringe detail (shows-budget note, no single ticket), guest Save started, login/signup reachable. Shareable preview used for SSO-protected hosts.
+3. [x] Soft-launch commit `cbea4da` pushed to `feature/experience-costing` (Google Routes + docs). New preview builds from that SHA.
+4. [ ] You: signed-in pass on the new preview (profile → Discover save → Calculate cost → Saved filter → trip total on `/app/calendar`).
 
 ## Production promote (needs your explicit yes)
 
-1. Confirm which Git branch Vercel production tracks (historically GitHub default was `add-share-url-fe182`).
-2. Align production to the branch that contains this soft-launch work.
-3. Promote only after you say so. No force-push to main/master.
-4. Post-deploy: advisors spot-check, one cron run, Resend deliverability, leaked-password protection.
+1. [x] Vercel production tracks `main` (latest production deploy from `main`). Soft-launch work is on `feature/experience-costing`; merge to `main` then promote.
+2. Do **not** promote until you explicitly approve. No force-push to main/master.
+3. After you approve: merge PR or promote the READY soft-launch deployment, then advisors, one cron hit, Resend, enable leaked-password protection (see `docs/SUPABASE_SECURITY_LINTS.md`).
 
 ## After go-live (not this stage)
 
