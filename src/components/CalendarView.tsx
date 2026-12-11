@@ -16,15 +16,16 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/core'
-import { getHostname, isMobileDevice } from '@/lib/utils'
+import { displayExperienceTitle, getHostname, isMobileDevice } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
+import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
+import EmbedPreview from '@/components/EmbedPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import CreateItineraryModal from '@/components/CalendarView/CreateItineraryModal'
 import PublicBoardDirectoryBar from '@/components/PublicBoardDirectoryBar'
 import VideoFeed from '@/components/VideoFeed'
-import VideoEmbedBlock from '@/components/VideoEmbedBlock'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import TripBoardCard from '@/components/TripBoardCard'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
@@ -2007,6 +2008,13 @@ export default function CalendarView({
                         draggedItem={draggedItem}
                         onSelect={(item) => setSelectedItem(item)}
                         onToggleIcon={handleToggleIcon}
+                        onThumbnailPersisted={(itemId, thumbnailUrl) => {
+                          setItems((prev) =>
+                            prev.map((it) =>
+                              it.id === itemId ? { ...it, thumbnail_url: thumbnailUrl } : it
+                            )
+                          )
+                        }}
                         isMobile={isMobile}
                       />
                     </div>
@@ -2307,28 +2315,35 @@ export default function CalendarView({
             {draggedItem ? (
               <div className="w-44 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xl opacity-95 cursor-grabbing flex flex-col">
                 <div className="aspect-[4/5] relative bg-gray-100">
-                  {draggedItem.screenshot_url || draggedItem.thumbnail_url ? (
+                  {draggedItem.screenshot_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={getProxiedImageUrl(draggedItem.screenshot_url || draggedItem.thumbnail_url) || ''}
+                      src={draggedItem.screenshot_url}
+                      alt=""
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  ) : draggedItem.thumbnail_url &&
+                    !getProxiedImageUrl(draggedItem.thumbnail_url)?.startsWith('/api/image-proxy') ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={getProxiedImageUrl(draggedItem.thumbnail_url) || draggedItem.thumbnail_url}
                       alt=""
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   ) : (
                     <div className="absolute inset-0">
-                      <LinkPreview
+                      <EmbedPreview
                         url={draggedItem.url}
-                        ogImage={draggedItem.thumbnail_url}
-                        screenshotUrl={draggedItem.screenshot_url}
-                        description={draggedItem.description}
+                        thumbnailUrl={null}
                         platform={draggedItem.platform}
-                        hideLabel
+                        displayTitle={displayExperienceTitle(draggedItem)}
                       />
                     </div>
                   )}
                 </div>
                 <div className="px-3 py-2 border-t border-gray-100 flex-shrink-0">
                   <p className="text-sm font-medium text-gray-900 truncate">
-                    {draggedItem.title || draggedItem.place_name || getHostname(draggedItem.url)}
+                    {displayExperienceTitle(draggedItem)}
                   </p>
                 </div>
               </div>
@@ -2761,6 +2776,7 @@ interface MoodboardGridProps {
   draggedItem: SavedItem | null
   onSelect: (item: SavedItem) => void
   onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
+  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
   isMobile: boolean
 }
 
@@ -2769,7 +2785,15 @@ const gridClasses = (isOver: boolean, isMobile: boolean) =>
     isMobile ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
   }`
 
-function MoodboardGrid({ boardDisplay, activeId, draggedItem, onSelect, onToggleIcon, isMobile }: MoodboardGridProps) {
+function MoodboardGrid({
+  boardDisplay,
+  activeId,
+  draggedItem,
+  onSelect,
+  onToggleIcon,
+  onThumbnailPersisted,
+  isMobile,
+}: MoodboardGridProps) {
   const { setNodeRef, isOver } = useDroppable({ id: 'moodboard' })
 
   if ('flat' in boardDisplay) {
@@ -2785,6 +2809,7 @@ function MoodboardGrid({ boardDisplay, activeId, draggedItem, onSelect, onToggle
               isDragging={activeId === item.id}
               onSelect={() => onSelect(item)}
               onToggleIcon={onToggleIcon}
+              onThumbnailPersisted={onThumbnailPersisted}
               isMobile={isMobile}
             />
           </MoodboardCardWrapper>
@@ -2809,6 +2834,7 @@ function MoodboardGrid({ boardDisplay, activeId, draggedItem, onSelect, onToggle
                   isDragging={activeId === item.id}
                   onSelect={() => onSelect(item)}
                   onToggleIcon={onToggleIcon}
+                  onThumbnailPersisted={onThumbnailPersisted}
                   isMobile={isMobile}
                 />
               </MoodboardCardWrapper>
@@ -2834,18 +2860,39 @@ interface MoodboardCardProps {
   isDragging: boolean
   onSelect: () => void
   onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
+  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
   isMobile: boolean
 }
 
-function MoodboardCard({ item, isDragging, onSelect, onToggleIcon, isMobile }: MoodboardCardProps) {
+function MoodboardCard({
+  item,
+  isDragging,
+  onSelect,
+  onToggleIcon,
+  onThumbnailPersisted,
+  isMobile,
+}: MoodboardCardProps) {
   const { attributes, listeners, setNodeRef, transform } = useDraggable({ id: item.id })
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined
-  const title = item.title || item.place_name || getHostname(item.url)
+  const title = displayExperienceTitle(item)
   const isLiked = item.liked ?? false
   const isPlanned = item.planned ?? false
   const both = isLiked && isPlanned
   const locationStr = item.formatted_address ||
     (item.location_city && item.location_country ? `${item.location_city}, ${item.location_country}` : item.location_city || item.location_country) || null
+  const [thumbFailed, setThumbFailed] = useState(false)
+
+  useEffect(() => {
+    setThumbFailed(false)
+  }, [item.id, item.thumbnail_url, item.screenshot_url])
+
+  // Signed social CDN links expire. Prefer hosted screenshots / thumbs, then pull a
+  // fresh preview and rehost it so the board keeps a durable image.
+  const thumbnailIsExpiredCdn = Boolean(
+    item.thumbnail_url && getProxiedImageUrl(item.thumbnail_url)?.startsWith('/api/image-proxy')
+  )
+  const showScreenshot = Boolean(item.screenshot_url)
+  const showThumbnail = Boolean(item.thumbnail_url && !thumbnailIsExpiredCdn && !thumbFailed)
 
   return (
     <div
@@ -2857,29 +2904,35 @@ function MoodboardCard({ item, isDragging, onSelect, onToggleIcon, isMobile }: M
       className={`aspect-[4/5] bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md hover:border-gray-200 transition-all cursor-pointer flex flex-col min-w-0 ${isDragging ? 'opacity-50' : ''}`}
     >
       <div className="flex-1 min-h-0 relative bg-gray-100 overflow-hidden">
-        {isVideoTypeItem(item) ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <VideoEmbedBlock
-              url={item.url}
-              platform={item.platform}
-              minHeight={260}
-            />
-          </div>
-        ) : item.screenshot_url || item.thumbnail_url ? (
+        {showScreenshot ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={getProxiedImageUrl(item.screenshot_url || item.thumbnail_url) || ''}
+            src={item.screenshot_url!}
             alt={title}
             className="absolute inset-0 w-full h-full object-cover"
+            loading="lazy"
+          />
+        ) : showThumbnail ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url!}
+            alt={title}
+            className="absolute inset-0 w-full h-full object-cover"
+            loading="lazy"
+            onError={() => setThumbFailed(true)}
           />
         ) : (
           <div className="absolute inset-0">
-            <LinkPreview
+            <EmbedPreview
               url={item.url}
-              ogImage={item.thumbnail_url}
-              screenshotUrl={item.screenshot_url}
-              description={item.description}
+              thumbnailUrl={null}
               platform={item.platform}
-              hideLabel
+              displayTitle={title}
+              onImageResolved={(imageUrl) => {
+                void requestPersistThumbnail(item.id, imageUrl).then((durable) => {
+                  if (durable) onThumbnailPersisted?.(item.id, durable)
+                })
+              }}
             />
           </div>
         )}

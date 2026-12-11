@@ -53,10 +53,20 @@ function linkActive(pathname: string, href: string, exact?: boolean) {
 export default function AdminSidebar({ adminEmail }: { adminEmail?: string | null }) {
   const pathname = usePathname() || '/app/admin'
 
+  const linkCls = (active: boolean) =>
+    `rounded-full px-3 py-2 text-sm transition-colors duration-[130ms] ${
+      active
+        ? 'bg-[color:var(--accent-soft)] font-medium text-[color:var(--text-brand)]'
+        : 'text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-inset)] hover:text-[color:var(--text-primary)]'
+    }`
+
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-[#E5E5E5] bg-white">
-      <div className="border-b border-[#E5E5E5] px-4 py-5">
-        <Link href="/app/admin" className="text-lg font-semibold tracking-tight text-[#17181A]">
+    <aside className="flex w-56 shrink-0 flex-col border-r border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]">
+      <div className="border-b border-[color:var(--border-subtle)] px-4 py-5">
+        <Link
+          href="/app/admin"
+          className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]"
+        >
           FIBI admin
         </Link>
       </div>
@@ -65,36 +75,20 @@ export default function AdminSidebar({ adminEmail }: { adminEmail?: string | nul
           if ('href' in entry) {
             const active = linkActive(pathname, entry.href, entry.exact)
             return (
-              <Link
-                key={entry.href}
-                href={entry.href}
-                className={`rounded-full px-3 py-2 text-sm transition-colors duration-[130ms] ${
-                  active
-                    ? 'bg-[#E4F4FE] font-medium text-[#14639B]'
-                    : 'text-[#5C574C] hover:bg-[#F5F2EC] hover:text-[#17181A]'
-                }`}
-              >
+              <Link key={entry.href} href={entry.href} className={linkCls(active)}>
                 {entry.label}
               </Link>
             )
           }
           return (
             <div key={entry.label} className="flex flex-col gap-1">
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A857A]">
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--text-tertiary)]">
                 {entry.label}
               </p>
               {entry.items.map((item) => {
                 const active = linkActive(pathname, item.href)
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`rounded-full px-3 py-2 text-sm transition-colors duration-[130ms] ${
-                      active
-                        ? 'bg-[#E4F4FE] font-medium text-[#14639B]'
-                        : 'text-[#5C574C] hover:bg-[#F5F2EC] hover:text-[#17181A]'
-                    }`}
-                  >
+                  <Link key={item.href} href={item.href} className={linkCls(active)}>
                     {item.label}
                   </Link>
                 )
@@ -103,19 +97,15 @@ export default function AdminSidebar({ adminEmail }: { adminEmail?: string | nul
           )
         })}
       </nav>
-      <div className="mt-auto border-t border-[#E5E5E5] px-3 py-4">
+      <div className="mt-auto border-t border-[color:var(--border-subtle)] px-3 py-4">
         <Link
           href="/app/admin/settings"
-          className={`mb-3 block rounded-full px-3 py-2 text-sm transition-colors duration-[130ms] ${
-            linkActive(pathname, '/app/admin/settings')
-              ? 'bg-[#E4F4FE] font-medium text-[#14639B]'
-              : 'text-[#5C574C] hover:bg-[#F5F2EC] hover:text-[#17181A]'
-          }`}
+          className={`mb-3 block ${linkCls(linkActive(pathname, '/app/admin/settings'))}`}
         >
           Settings
         </Link>
         {adminEmail ? (
-          <p className="truncate px-3 text-xs text-[#8A857A]" title={adminEmail}>
+          <p className="truncate px-3 text-xs text-[color:var(--text-tertiary)]" title={adminEmail}>
             {adminEmail}
           </p>
         ) : null}

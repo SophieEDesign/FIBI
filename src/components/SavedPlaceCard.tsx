@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
 import { displayExperienceTitle } from '@/lib/utils'
@@ -82,11 +82,20 @@ export default function SavedPlaceCard({
   const isLiked = item.liked ?? false
   const isPlanned = item.planned ?? false
   const [thumbFailed, setThumbFailed] = useState(false)
+  const [hostedThumb, setHostedThumb] = useState<string | null>(null)
+
+  useEffect(() => {
+    setThumbFailed(false)
+    setHostedThumb(null)
+  }, [item.id])
 
   // Signed social CDN links expire. A stored one that still needs the proxy
   // is usually already dead, so pull a fresh preview instead of showing a broken image.
+  const effectiveThumbnail = hostedThumb || item.thumbnail_url
   const thumbnailIsExpiredCdn = Boolean(
-    item.thumbnail_url && getProxiedImageUrl(item.thumbnail_url)?.startsWith('/api/image-proxy')
+    effectiveThumbnail &&
+      !hostedThumb &&
+      getProxiedImageUrl(effectiveThumbnail)?.startsWith('/api/image-proxy')
   )
 
   return (
@@ -101,10 +110,10 @@ export default function SavedPlaceCard({
             loading="lazy"
             onError={onScreenshotError}
           />
-        ) : item.thumbnail_url && !thumbnailIsExpiredCdn && !thumbFailed ? (
+        ) : effectiveThumbnail && !thumbnailIsExpiredCdn && !thumbFailed ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url}
+            src={getProxiedImageUrl(effectiveThumbnail) || effectiveThumbnail}
             alt=""
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
             loading="lazy"
@@ -118,7 +127,12 @@ export default function SavedPlaceCard({
               platform={item.platform}
               displayTitle={displayTitle}
               onImageResolved={(imageUrl) => {
-                void requestPersistThumbnail(item.id, imageUrl)
+                void requestPersistThumbnail(item.id, imageUrl).then((durable) => {
+                  if (durable) {
+                    setHostedThumb(durable)
+                    setThumbFailed(false)
+                  }
+                })
               }}
             />
           </div>
