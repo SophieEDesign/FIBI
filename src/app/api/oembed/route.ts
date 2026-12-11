@@ -262,21 +262,26 @@ async function processOEmbedRequest(url: string): Promise<OEmbedResponse> {
       oembedData = null
   }
 
-  // If platform-specific oEmbed succeeded, return it
-  // Title/caption alone is enough for TikTok when CDN thumb is missing
-  if (
+  // Platform oEmbed often returns embed HTML only (Instagram / TikTok), with no
+  // thumbnail. Keep going so we can scrape OG tags and merge a durable picture.
+  const hasPlatformPayload =
     oembedData &&
     !oembedData.error &&
     (oembedData.html ||
       oembedData.thumbnail_url ||
       oembedData.title ||
       oembedData.caption_text)
-  ) {
-    return oembedData
+  const needsOgImageFill =
+    Boolean(hasPlatformPayload) &&
+    !oembedData?.thumbnail_url &&
+    (platform === 'instagram' || platform === 'tiktok' || platform === 'facebook')
+
+  if (hasPlatformPayload && !needsOgImageFill) {
+    return oembedData!
   }
 
-  // If platform-specific oEmbed failed or returned no data, try generic metadata extraction
-  // This is especially important for Instagram/Facebook when API isn't approved yet
+  // If platform-specific oEmbed failed, returned no data, or needs an image fill,
+  // try generic metadata extraction (especially Instagram / Facebook / TikTok).
   {
       // For generic URLs (Facebook, Instagram, other sites), try to fetch metadata
       // This makes previews work automatically when platforms publish proper meta tags
@@ -375,21 +380,25 @@ async function processOEmbedRequest(url: string): Promise<OEmbedResponse> {
             : platform === 'instagram' ? 'Instagram'
             : platform === 'youtube' ? 'YouTube'
             : platform === 'facebook' ? 'Facebook'
-            : 'Generic'
+            : oembedData?.provider_name || 'Generic'
           return {
-            html: undefined,
-            thumbnail_url: thumbnailUrl || undefined,
-            author_name: undefined,
-            title: title || undefined,
+            html: oembedData?.html || undefined,
+            thumbnail_url: thumbnailUrl || oembedData?.thumbnail_url || undefined,
+            author_name: oembedData?.author_name || undefined,
+            title: title || oembedData?.title || undefined,
             provider_name: providerName,
-            caption_text: description || undefined,
+            caption_text: description || oembedData?.caption_text || undefined,
           }
         }
       } catch (error) {
         console.debug('Generic metadata fetch failed (non-blocking):', error)
       }
       
-      // If metadata fetch fails, return empty response (not an error)
+      // Prefer platform oEmbed (even html-only) over a blank response
+      if (hasPlatformPayload && oembedData) {
+        return oembedData
+      }
+
       return {
         html: undefined,
         thumbnail_url: undefined,
