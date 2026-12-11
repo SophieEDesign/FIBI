@@ -65,7 +65,7 @@ Soft-launch ready on the branch: Discover / Save / Price / Plan with estimated p
 
 - [x] Vercel production env audit (keys present for Supabase, site URL, maps, Resend, Turnstile, Meta, cron, VAPID). Routes keys intentionally absent until preview + billing.
 - [x] Maps referrers documented in `docs/ENV.md` (you apply them in Google Cloud Console).
-- [ ] Preview QA of the commit that includes Routes (push + shareable preview).
+- [x] Preview QA of the commit that includes Routes (push + shareable preview).
 - [ ] Production promote (**needs your approval**).
 - [ ] Enable `ENABLE_GOOGLE_ROUTES` in production only after preview OK and you create the Routes key.
 
