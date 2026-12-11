@@ -8,7 +8,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-[#8A857A]">
+      <div className="flex min-h-screen items-center justify-center text-[color:var(--text-tertiary)]">
         Loading…
       </div>
     )
@@ -19,7 +19,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F5F2EC]">
+    <div className="flex min-h-screen bg-[color:var(--bg-page)]">
       <AdminSidebar adminEmail={user?.email ?? null} />
       <main className="min-w-0 flex-1 overflow-x-auto">{children}</main>
     </div>

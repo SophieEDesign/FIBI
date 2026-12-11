@@ -87,6 +87,54 @@
   background-image: linear-gradient(135deg, #1A1A38 0%, #26264C 55%, #393964 100%);
 }
 
+/*
+ * Admin + brand hex stopgap.
+ * Admin screens hard-code warm light hexes (bg-[#F5F2EC], text-[#17181A]…).
+ * Remap the common ones here until those components move to theme tokens.
+ */
+/* Warm creams → indigo inset so they sit above remapped white cards (#101028) */
+[data-theme="dark"] .bg-\[\#F5F2EC\],
+[data-theme="dark"] .bg-\[\#FAF8F3\],
+[data-theme="dark"] .bg-\[\#FAF9F6\],
+[data-theme="dark"] .bg-\[\#FAFAF8\],
+[data-theme="dark"] .bg-\[\#F1EEE6\],
+[data-theme="dark"] .bg-\[\#F0EEE8\],
+[data-theme="dark"] .bg-\[\#EAE5DC\],
+[data-theme="dark"] .bg-\[\#DAD5C9\] { background-color: #1A1A38; }
+[data-theme="dark"] .hover\:bg-\[\#F5F2EC\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#FAF8F3\]:hover,
+[data-theme="dark"] .hover\:bg-\[\#F1EEE6\]:hover { background-color: #26264C; }
+
+[data-theme="dark"] .text-\[\#17181A\],
+[data-theme="dark"] .text-\[\#171717\] { color: #F2F3F8; }
+[data-theme="dark"] .hover\:text-\[\#17181A\]:hover { color: #F2F3F8; }
+[data-theme="dark"] .text-\[\#5C574C\] { color: #A9ADC4; }
+[data-theme="dark"] .text-\[\#8A857A\] { color: #6E7294; }
+
+[data-theme="dark"] .border-\[\#E5E5E5\],
+[data-theme="dark"] .border-\[\#DAD5C9\] { border-color: #26264C; }
+[data-theme="dark"] .divide-\[\#E5E5E5\] > :not([hidden]) ~ :not([hidden]) { border-color: #26264C; }
+
+/* Soft sky chips / active nav */
+[data-theme="dark"] .bg-\[\#E4F4FE\] { background-color: rgba(88, 184, 248, .16); }
+[data-theme="dark"] .text-\[\#14639B\],
+[data-theme="dark"] .text-\[\#2E9EE8\] { color: #8FD5FB; }
+[data-theme="dark"] .border-\[\#14639B\],
+[data-theme="dark"] .border-\[\#2E9EE8\],
+[data-theme="dark"] .focus\:border-\[\#2E9EE8\]:focus { border-color: #58B8F8; }
+[data-theme="dark"] .bg-\[\#14639B\],
+[data-theme="dark"] .bg-\[\#2E9EE8\] { background-color: #58B8F8; color: #0A0A1C; }
+
+/* Status chips used in admin tables */
+[data-theme="dark"] .bg-\[\#FBE7E5\] { background-color: rgba(214, 75, 61, .18); }
+[data-theme="dark"] .bg-\[\#DFF3E8\] { background-color: rgba(46, 158, 107, .18); }
+[data-theme="dark"] .bg-\[\#FDF3D2\],
+[data-theme="dark"] .bg-\[\#FEF6DF\] { background-color: rgba(224, 168, 0, .18); }
+[data-theme="dark"] .text-\[\#9C3226\] { color: #F0917F; }
+[data-theme="dark"] .text-\[\#1E6B48\] { color: #7BD6AA; }
+[data-theme="dark"] .text-\[\#8C6500\],
+[data-theme="dark"] .text-\[\#8A5A2B\] { color: #F6D477; }
+
 [data-theme="dark"] input,
 [data-theme="dark"] textarea,
 [data-theme="dark"] select { color-scheme: dark; }
