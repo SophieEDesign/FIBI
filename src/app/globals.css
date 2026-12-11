@@ -193,3 +193,52 @@ h2 {
     animation: none;
   }
 }
+
+/* Cost calculator range controls — calm sky accent, works on night + app surfaces */
+.cost-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sky-400) 22%, transparent);
+  outline: none;
+}
+
+.cost-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--sky-400);
+  border: 2px solid #101028;
+  box-shadow: 0 1px 3px rgba(16, 16, 40, 0.25);
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.cost-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.06);
+}
+
+.cost-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--sky-400);
+  border: 2px solid #101028;
+  box-shadow: 0 1px 3px rgba(16, 16, 40, 0.25);
+  cursor: pointer;
+}
+
+.cost-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sky-400) 22%, transparent);
+}
+
+.cost-slider:focus-visible {
+  outline: 2px solid var(--sky-400);
+  outline-offset: 4px;
+}

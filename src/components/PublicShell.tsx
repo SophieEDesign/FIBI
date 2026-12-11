@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/useAuth'
 
 const APP_LINKS = [
   { href: '/discover', label: 'Discover' },
+  { href: '/suggest', label: 'Suggest' },
   { href: '/app', label: 'Saved' },
   { href: '/app/map', label: 'Map' },
   { href: '/app/calendar', label: 'Plans' },
@@ -57,10 +58,25 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Main">
               <Link
                 href="/discover"
-                className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium bg-night-800 text-mist"
-                aria-current="page"
+                className={`hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium transition-colors ${
+                  pathname?.startsWith('/discover')
+                    ? 'bg-night-800 text-mist'
+                    : 'text-mist-muted hover:bg-night-800 hover:text-mist'
+                }`}
+                aria-current={pathname?.startsWith('/discover') ? 'page' : undefined}
               >
                 Discover
+              </Link>
+              <Link
+                href="/suggest"
+                className={`hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium transition-colors ${
+                  pathname?.startsWith('/suggest')
+                    ? 'bg-night-800 text-mist'
+                    : 'text-mist-muted hover:bg-night-800 hover:text-mist'
+                }`}
+                aria-current={pathname?.startsWith('/suggest') ? 'page' : undefined}
+              >
+                Suggest
               </Link>
               <Link href="/saved" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium text-mist-muted hover:bg-night-800 hover:text-mist transition-colors">
                 Saved
@@ -86,7 +102,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           <p className="flex flex-wrap gap-x-5 gap-y-1">
             <Link href="/collections" className="text-sky-300 hover:text-sky-200">Collections</Link>
             <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">Guides</Link>
-            <Link href="/discover/submit" className="text-sky-300 hover:text-sky-200">Suggest an experience</Link>
+            <Link href="/suggest" className="text-sky-300 hover:text-sky-200">Suggest an experience</Link>
             {!signedIn ? (
               <button
                 type="button"

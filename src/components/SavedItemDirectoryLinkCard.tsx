@@ -195,7 +195,7 @@ export default function SavedItemDirectoryLinkCard({
   }
 
   const suggestParams = buildPublicDirectoryPrefillParams(item).toString()
-  const suggestHref = suggestParams ? `/discover/submit?${suggestParams}` : '/discover/submit'
+  const suggestHref = suggestParams ? `/suggest?${suggestParams}` : '/suggest'
 
   if (!candidate) {
     if (!item.place_name && !item.title) return null

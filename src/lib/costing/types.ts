@@ -115,9 +115,18 @@ export interface CostEstimateInput {
   fieldStatus?: Partial<Record<LineKey, PriceStatus>>
 }
 
+export interface RouteLatLng {
+  lat: number
+  lng: number
+}
+
 export interface RouteQuery {
   originLabel?: string | null
   destinationLabel?: string | null
+  /** Preferred when calling a live router. */
+  origin?: RouteLatLng | null
+  destination?: RouteLatLng | null
+  /** Full return miles, for the manual provider only. */
   returnMiles?: number | null
   mode: 'car'
 }

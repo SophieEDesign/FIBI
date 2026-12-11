@@ -1,12 +1,7 @@
-PWA Icons Required
+PWA icons (in /public):
 
-For the PWA to work properly, you need to create two icon files:
+- icon-192.png (192×192) — Android / Chrome
+- icon-512.png (512×512) — splash / high-res
+- apple-touch-icon.png (180×180) — iOS home screen
 
-1. icon-192.png (192x192 pixels)
-2. icon-512.png (512x512 pixels)
-
-These should be placed in the /public directory.
-
-You can create these using any image editor or use an online PWA icon generator.
-Make sure the icons represent the Fibi app brand.
-
+Generated from the FIBI logo (dark indigo + sky→orchid→gold mark).

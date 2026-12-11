@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const mockRunResult = {
-  sent: 0,
-  skipped: 0,
-  failed: 0,
-  errors: [] as string[],
-  limitReached: false,
-}
+const { mockRunResult } = vi.hoisted(() => ({
+  mockRunResult: {
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    errors: [] as string[],
+    limitReached: false,
+  },
+}))
 
 vi.mock('@/lib/run-email-automations', () => ({
   isCronAuthorized: vi.fn(),

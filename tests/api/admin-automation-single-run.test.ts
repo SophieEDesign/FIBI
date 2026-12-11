@@ -1,20 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextResponse } from 'next/server'
 
-const mockRunResult = {
-  sent: 1,
-  skipped: 0,
-  failed: 0,
-  errors: [] as string[],
-  limitReached: false,
-}
+const { mockRunResult } = vi.hoisted(() => ({
+  mockRunResult: {
+    sent: 1,
+    skipped: 0,
+    failed: 0,
+    errors: [] as string[],
+    limitReached: false,
+  },
+}))
 
 vi.mock('@/lib/admin', () => ({
   requireAdmin: vi.fn(),
+  getAdminSupabase: vi.fn(() => ({})),
 }))
 
 vi.mock('@/lib/run-email-automations', () => ({
   runSingleAutomation: vi.fn().mockResolvedValue(mockRunResult),
+}))
+
+vi.mock('@/lib/admin-audit', () => ({
+  writeAdminAuditLog: vi.fn().mockResolvedValue(undefined),
 }))
 
 import { requireAdmin } from '@/lib/admin'
@@ -39,7 +46,7 @@ describe('POST /api/admin/emails/automations/[id]/run', () => {
   })
 
   it('returns 400 when id is missing', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(undefined)
+    vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
     const request = new Request('http://localhost/api/admin/emails/automations//run', {
       method: 'POST',
     })
@@ -50,7 +57,7 @@ describe('POST /api/admin/emails/automations/[id]/run', () => {
   })
 
   it('returns 200 and result shape when admin and id provided', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(undefined)
+    vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
     const request = new Request('http://localhost/api/admin/emails/automations/abc/run', {
       method: 'POST',
     })

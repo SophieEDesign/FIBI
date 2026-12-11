@@ -76,6 +76,48 @@ export default function SavedItemCostPanel({
 
       if (cancelled) return
       const seed = seedForSavedItem({ ...source, canonicalBaseline }, profile)
+
+      // Prefer a live road distance when Google Routes is enabled and we have both ends.
+      if (
+        profile?.originLatitude != null &&
+        profile.originLongitude != null &&
+        source.latitude != null &&
+        source.longitude != null
+      ) {
+        try {
+          const routeResponse = await fetch('/api/routes/estimate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              origin: { lat: profile.originLatitude, lng: profile.originLongitude },
+              destination: { lat: source.latitude, lng: source.longitude },
+              originLabel: profile.originPostcode || profile.originTown,
+            }),
+          })
+          if (routeResponse.ok) {
+            const routeBody = await routeResponse.json()
+            const oneWay = routeBody.route?.oneWayMiles
+            if (routeBody.route?.source === 'google_routes' && typeof oneWay === 'number') {
+              if (cancelled) return
+              setLoaded({
+                initial: {
+                  ...seed.input,
+                  distanceMiles: oneWay,
+                  distanceIsReturn: false,
+                  routeSource: 'google_routes',
+                  fieldStatus: { ...seed.input.fieldStatus, travel: 'calculated' },
+                },
+                basis: `${seed.basis} Live road distance from Google Routes.`,
+              })
+              return
+            }
+          }
+        } catch {
+          // Keep the estimated road distance.
+        }
+      }
+
+      if (cancelled) return
       setLoaded({ initial: seed.input, basis: seed.basis })
     }
 

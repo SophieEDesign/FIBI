@@ -7,6 +7,7 @@ import ExperienceCostPanel from '@/components/ExperienceCostPanel'
 import ExperienceMediaGallery from '@/components/ExperienceMediaGallery'
 import { describeSchedule } from '@/components/ExperienceCard'
 import { formatDuration } from '@/lib/costing/distance'
+import { estimateRoute, metresToMiles } from '@/lib/costing/providers/route'
 import { priceItem } from '@/lib/discover/afford'
 import {
   getPublishedExperienceDetail,
@@ -76,7 +77,35 @@ export default async function ExperiencePage({
   if (query.adults + query.childAges.length < 1) query.adults = 1
   const located = query.origin != null
   const result = priceItem(item, query)
-  const options = [result.best, ...result.alternatives].map((o) => ({ mode: o.mode, input: o.input }))
+  let options = [result.best, ...result.alternatives].map((o) => ({ mode: o.mode, input: o.input }))
+
+  // Soft launch: when Google Routes is on, replace the car estimate with a live one-way distance.
+  if (located && query.origin) {
+    const live = await estimateRoute({
+      origin: query.origin,
+      destination: { lat: item.lat, lng: item.lng },
+      originLabel: query.originLabel,
+      destinationLabel: item.title,
+      mode: 'car',
+    })
+    if (live?.source === 'google_routes') {
+      const oneWayMiles = Math.round(metresToMiles(live.distanceMetres) * 10) / 10
+      options = options.map((o) =>
+        o.mode === 'car'
+          ? {
+              ...o,
+              input: {
+                ...o.input,
+                distanceMiles: oneWayMiles,
+                distanceIsReturn: false,
+                routeSource: 'google_routes',
+                fieldStatus: { ...o.input.fieldStatus, travel: 'calculated' },
+              },
+            }
+          : o
+      )
+    }
+  }
 
   const back = new URLSearchParams()
   for (const key of ['from', 'when', 'adults', 'children', 'budget']) {

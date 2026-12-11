@@ -26,6 +26,22 @@ const APP: Record<PriceStatus, string> = {
   unknown: 'bg-transparent text-gray-500 border-dashed border-gray-300',
 }
 
+const DOT_NIGHT: Record<PriceStatus, string> = {
+  calculated: 'bg-sky-400',
+  estimated: 'bg-amber-300',
+  live: 'bg-emerald-400',
+  manual: 'bg-mist-muted',
+  unknown: 'bg-transparent border border-dashed border-night-600',
+}
+
+const DOT_APP: Record<PriceStatus, string> = {
+  calculated: 'bg-sky-500',
+  estimated: 'bg-amber-500',
+  live: 'bg-emerald-500',
+  manual: 'bg-gray-500',
+  unknown: 'bg-transparent border border-dashed border-gray-400',
+}
+
 export function statusLabel(status: PriceStatus): string {
   return LABELS[status]
 }
@@ -41,10 +57,22 @@ export function PriceStatusBadge({ status, tone = 'night' }: { status: PriceStat
   )
 }
 
+/** Compact status marker for dense lists — colour only, label for screen readers. */
+export function PriceStatusDot({ status, tone = 'night' }: { status: PriceStatus; tone?: Tone }) {
+  const classes = (tone === 'night' ? DOT_NIGHT : DOT_APP)[status]
+  return (
+    <span
+      className={`inline-block h-2 w-2 shrink-0 rounded-full ${classes}`}
+      aria-label={LABELS[status]}
+      title={LABELS[status]}
+    />
+  )
+}
+
 const CONFIDENCE_LABEL: Record<Confidence, string> = {
-  exact: 'Worked out from your figures',
-  estimated: 'Estimated range',
-  incomplete: 'Not a full price yet',
+  exact: 'Your figures',
+  estimated: 'Estimate',
+  incomplete: 'Incomplete',
 }
 
 export function confidenceLabel(confidence: Confidence): string {

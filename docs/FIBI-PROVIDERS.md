@@ -1,6 +1,6 @@
 # FIBI providers
 
-Checked 7 December 2026 from the repo. Live quotas, prices and partner approval were not verified. Do not register a paid account from the codebase.
+Checked 11 December 2026 from the repo. Live quotas, prices and partner approval were not verified. Do not register a paid account from the codebase.
 
 ## Already in the app
 
@@ -16,15 +16,15 @@ Checked 7 December 2026 from the repo. Live quotas, prices and partner approval 
 
 Places search already returns an empty result when `GOOGLE_PLACES_API_KEY` is unset. Keep that behaviour.
 
-## Phase 1, in use now
+## Phase 1 / soft launch, in use now
 
 | Provider | Status | Notes |
 | --- | --- | --- |
 | Manual distance | In use | `src/lib/costing/providers/route.ts`. The user types return miles. |
 | Postcodes.io | Optional lookup | `src/lib/postcodes.ts`. Free ONS postcode centroids. No key. Called only when a home postcode is saved. A failed lookup still saves the profile. |
-| Google Routes | Not called | `GoogleRoutesProvider` returns null. A later call needs `GOOGLE_ROUTES_API_KEY` and `ENABLE_GOOGLE_ROUTES=true`, plus owner approval. |
+| Google Routes | Implemented, flag-gated | `GoogleRoutesProvider` calls `computeRoutes` when `ENABLE_GOOGLE_ROUTES=true` and `GOOGLE_ROUTES_API_KEY` is set. Used from Discover detail and `POST /api/routes/estimate` (40/hour rate limit). On miss or failure, estimated road or typed miles stay. Tolls stay unknown unless a clear figure is returned. Do not enable in production until preview is checked and you approve billing. |
 
-Straight-line distance is not a fuel input. `calculateCost` refuses `routeSource: 'straight_line'`. The discovery pages use `estimated_road` instead: straight line × 1.3, shown as a labelled range. A typed distance replaces it.
+Straight-line distance is not a fuel input. `calculateCost` refuses `routeSource: 'straight_line'`. The discovery pages use `estimated_road` instead: straight line × 1.3, shown as a labelled range. A typed distance replaces it. A successful live route becomes `calculated` fuel.
 
 ## Provider scaffolding
 

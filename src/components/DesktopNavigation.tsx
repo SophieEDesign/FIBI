@@ -18,6 +18,9 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
     if (path === '/app' || path === '/') {
       return pathname === '/app' || pathname === '/'
     }
+    if (path === '/discover') {
+      return pathname === '/discover' || (pathname?.startsWith('/discover/') ?? false)
+    }
     return pathname?.startsWith(path)
   }
 
@@ -46,6 +49,9 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
           <div className="flex items-center space-x-1">
             <Link href="/discover" className={navClass(isActive('/discover'))}>
               Discover
+            </Link>
+            <Link href="/suggest" className={navClass(isActive('/suggest'))}>
+              Suggest
             </Link>
             <Link href="/app" className={navClass(isActive('/app') || isActive('/'))}>
               Saved

@@ -1,5 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#171717"/>
-  <text x="256" y="300" font-family="Arial, sans-serif" font-size="200" font-weight="bold" fill="#ffffff" text-anchor="middle">F</text>
+  <defs>
+    <linearGradient id="fibi" x1="80" y1="60" x2="420" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EC8F0"/>
+      <stop offset="45%" stop-color="#B07AE8"/>
+      <stop offset="100%" stop-color="#E8A050"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#101028"/>
+  <!-- Stylised F mark -->
+  <path
+    fill="url(#fibi)"
+    d="M148 118h216c18 0 28 14 24 30l-14 56c-3 12-14 20-26 20H214v48h96c14 0 24 10 22 24l-8 40c-2 12-12 20-24 20h-86v78c0 14-10 24-24 24h-42c-14 0-24-10-24-24V142c0-14 10-24 24-24z"
+  />
+  <!-- Location pin accent -->
+  <g transform="translate(340 96)">
+    <path fill="#E8A050" d="M36 0c20 0 36 16 36 36 0 26-36 60-36 60S0 62 0 36C0 16 16 0 36 0z"/>
+    <circle cx="36" cy="34" r="12" fill="#101028"/>
+    <circle cx="36" cy="108" r="8" fill="#E8A050"/>
+  </g>
 </svg>
-

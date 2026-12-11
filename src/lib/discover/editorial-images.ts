@@ -25,25 +25,50 @@ const CATEGORY_FALLBACK: Record<ExperienceCategory, EditorialImage> = {
 }
 
 const BY_ID: Record<string, EditorialImage> = {
-  'durdle-door': { src: '/editorial/coast.jpg', alt: 'A dramatic coastal arch and sea', credit: 'Unsplash' },
+  // Homepage teasers + hero: place-accurate Wikimedia photos (not generic Unsplash stand-ins).
+  'durdle-door': {
+    src: '/editorial/places/durdle-door.jpg',
+    alt: 'Durdle Door limestone arch on the Dorset coast',
+    credit: 'Lies Thru a Lens / Wikimedia Commons (CC BY 2.0)',
+  },
+  longleat: {
+    src: '/editorial/places/longleat.jpg',
+    alt: 'Longleat House and gardens in Wiltshire',
+    credit: 'Peekaboopink / Wikimedia Commons (public domain)',
+  },
+  'bath-weekend': {
+    src: '/editorial/places/bath.jpg',
+    alt: 'The Great Bath at the Roman Baths, with Bath Abbey beyond',
+    credit: 'Diliff / Wikimedia Commons (CC BY 2.5)',
+  },
+  'borough-market': {
+    src: '/editorial/places/borough-market.jpg',
+    alt: 'Food stalls at Borough Market in London',
+    credit: 'Rob Qld / Wikimedia Commons (CC BY 2.0)',
+  },
+  'edinburgh-fringe': {
+    src: '/editorial/places/edinburgh-fringe.jpg',
+    alt: 'Crowds on the Royal Mile during the Edinburgh Festival Fringe',
+    credit: 'Brad Fergie / Wikimedia Commons (CC BY-SA 3.0)',
+  },
+  'newquay-surf-lesson': {
+    src: '/editorial/places/newquay.jpg',
+    alt: 'Surfers on Fistral Beach in Newquay',
+    credit: 'Brian Deegan / Wikimedia Commons (CC BY-SA 2.0)',
+  },
   'new-forest': { src: '/editorial/forest.jpg', alt: 'Sunlight through ancient woodland', credit: 'Unsplash' },
   'brighton-seafront': { src: '/editorial/pier.jpg', alt: 'A bright pier by the sea', credit: 'Unsplash' },
   'cotswolds-village': { src: '/editorial/village.jpg', alt: 'Honey-stone village streets', credit: 'Unsplash' },
-  longleat: { src: '/editorial/safari.jpg', alt: 'Safari animals in open parkland', credit: 'Unsplash' },
   stonehenge: { src: '/editorial/stones.jpg', alt: 'Standing stones in open countryside', credit: 'Unsplash' },
   'warner-studio-tour': { src: '/editorial/city.jpg', alt: 'A day out with a cinematic feel', credit: 'Unsplash' },
   'whitby-fish-and-chips': { src: '/editorial/pier.jpg', alt: 'A harbour town by the sea', credit: 'Unsplash' },
-  'borough-market': { src: '/editorial/market.jpg', alt: 'A busy food market stall', credit: 'Unsplash' },
-  'newquay-surf-lesson': { src: '/editorial/surf.jpg', alt: 'Learning to surf on a Cornish beach', credit: 'Unsplash' },
-  'bath-weekend': { src: '/editorial/village.jpg', alt: 'Elegant Georgian streets for a weekend', credit: 'Unsplash' },
-  'edinburgh-weekend': { src: '/editorial/city.jpg', alt: 'A historic city skyline', credit: 'Unsplash' },
+  'edinburgh-weekend': { src: '/editorial/places/edinburgh-fringe.jpg', alt: 'Edinburgh’s Old Town during festival season', credit: 'Brad Fergie / Wikimedia Commons (CC BY-SA 3.0)' },
   'lake-district-weekend': { src: '/editorial/lakes.jpg', alt: 'A still lake among mountains', credit: 'Unsplash' },
   'pembrokeshire-camping': { src: '/editorial/camping.jpg', alt: 'Camping under open skies', credit: 'Unsplash' },
   'snowdonia-walk': { src: '/editorial/adventure.jpg', alt: 'A mountain path above the clouds', credit: 'Unsplash' },
   'eden-project': { src: '/editorial/forest.jpg', alt: 'Lush planted biomes and gardens', credit: 'Unsplash' },
   'cornwall-week': { src: '/editorial/summer.jpg', alt: 'A Cornish week by the sea', credit: 'Unsplash' },
   'winter-wonderland': { src: '/editorial/winter.jpg', alt: 'Festive lights on a winter evening', credit: 'Unsplash' },
-  'edinburgh-fringe': { src: '/editorial/festival.jpg', alt: 'Street performances during festival season', credit: 'Unsplash' },
   'notting-hill-carnival': { src: '/editorial/celebrate.jpg', alt: 'Colourful carnival celebrations', credit: 'Unsplash' },
   'fratton-park-match': { src: '/editorial/celebrate.jpg', alt: 'Match-day atmosphere', credit: 'Unsplash' },
   'o2-concert': { src: '/editorial/concert.jpg', alt: 'A big arena concert', credit: 'Unsplash' },
