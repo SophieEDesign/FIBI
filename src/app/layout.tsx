@@ -52,8 +52,11 @@ export const metadata: Metadata = {
     images: ['/hero-image.png'],
   },
   icons: {
-    icon: '/FIBI Logo.png',
-    apple: '/FIBI Logo.png',
+    icon: [
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   alternates: {
     canonical: '/',
@@ -99,8 +102,9 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
         <link rel="manifest" href="/api/manifest" />
-        <link rel="icon" href="/FIBI Logo.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/FIBI Logo.png" />
+        <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+        <link rel="icon" href="/icon-512.png" type="image/png" sizes="512x512" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta

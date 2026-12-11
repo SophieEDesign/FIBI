@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import CostCalculator from '@/components/CostCalculator'
+import CostCalculator, { TransportModeIcon } from '@/components/CostCalculator'
 import { createClient } from '@/lib/supabase/client'
 import { saveCatalogueItem } from '@/lib/discover/save'
 import type { CostEstimate, CostEstimateInput, TransportMode } from '@/lib/costing/types'
@@ -61,10 +61,11 @@ export default function ExperienceCostPanel({
               type="button"
               aria-selected={o.mode === mode}
               onClick={() => setMode(o.mode)}
-              className={`h-9 px-4 rounded-full text-sm font-medium transition-colors ${
+              className={`inline-flex h-9 items-center gap-1.5 px-3.5 rounded-full text-sm font-medium transition-colors ${
                 o.mode === mode ? 'bg-sky-400 text-night-950' : 'text-mist-muted hover:text-mist'
               }`}
             >
+              <TransportModeIcon mode={o.mode} className="h-3.5 w-3.5" />
               {MODE_LABEL[o.mode]}
             </button>
           ))}

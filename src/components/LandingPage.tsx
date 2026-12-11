@@ -395,8 +395,9 @@ export default function LandingPage({
             </div>
           </div>
           <p>
-            Editorial photography includes licensed Unsplash imagery used as temporary placeholders until FIBI-owned or
-            rights-cleared images are uploaded in admin. Prices are estimates, not live quotes.
+            Featured place photos are from Wikimedia Commons (credited per image). Other editorial shots may still use
+            licensed Unsplash placeholders until FIBI-owned images are uploaded in admin. Prices are estimates, not live
+            quotes.
           </p>
         </div>
       </footer>

@@ -17,8 +17,9 @@ async function getAppVersion() {
 }
 
 const urlsToCache = [
-  '/FIBI Logo.png',
-  '/icon.svg'
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
 ]
 
 // Install event - cache resources
@@ -110,8 +111,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/FIBI Logo.png',
-      badge: '/icon.svg',
+      icon: '/icon-512.png',
+      badge: '/icon-192.png',
       tag: data.tag,
       data: { url: data.url },
     })

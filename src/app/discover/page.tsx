@@ -295,7 +295,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               Browse collections
             </Link>
             <Link
-              href="/discover/submit"
+              href="/suggest"
               className="inline-flex items-center h-9 px-4 rounded-full border border-night-600 text-xs font-medium text-mist hover:bg-night-800 transition-colors"
             >
               Suggest an experience

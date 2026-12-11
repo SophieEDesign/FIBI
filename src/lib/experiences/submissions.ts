@@ -215,7 +215,7 @@ export function sanitizePublicSubmissionInput(
 }
 
 /**
- * Build a safe prefill query string for `/discover/submit` from a private SavedItem.
+ * Build a safe prefill query string for `/suggest` from a private SavedItem.
  * Deliberately excludes private notes, screenshot_url, social post URLs, planned_date, and cost scenarios.
  */
 export function buildPublicDirectoryPrefillParams(item: {
