@@ -68,7 +68,9 @@ export default function MailingListAdminClient() {
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#17181A]">Mailing list</h1>
+          <h2 className="text-xl font-semibold tracking-tight text-[#17181A]">
+            Website subscribers
+          </h2>
           <p className="mt-1 text-sm text-[#5C574C]">
             Visitors who signed up for occasional product updates (no account needed).
           </p>

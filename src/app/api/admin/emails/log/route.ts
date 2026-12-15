@@ -33,16 +33,27 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = request.nextUrl
     const templateSlug = searchParams.get('template_slug')?.trim() || undefined
+    const campaignId = searchParams.get('campaign_id')?.trim() || undefined
+    const automationId = searchParams.get('automation_id')?.trim() || undefined
+    const userId = searchParams.get('user_id')?.trim() || undefined
+    const outcome = searchParams.get('outcome')?.trim() || undefined
     const limit = Math.min(500, Math.max(1, parseInt(searchParams.get('limit') ?? '100', 10) || 100))
     const offset = Math.max(0, parseInt(searchParams.get('offset') ?? '0', 10) || 0)
     const statusFilter = searchParams.get('status')?.trim()
 
     const admin = getAdminSupabase()
 
-    const applyFilters = <T extends { eq: (col: string, val: string) => T }>(query: T): T => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const applyFilters = (query: any) => {
       let next = query
       if (templateSlug) next = next.eq('template_slug', templateSlug)
+      if (campaignId) next = next.eq('campaign_id', campaignId)
+      if (automationId) next = next.eq('automation_id', automationId)
+      if (userId) next = next.eq('user_id', userId)
       if (statusFilter === 'sent' || statusFilter === 'failed') next = next.eq('status', statusFilter)
+      if (outcome === 'opened') next = next.not('opened_at', 'is', null)
+      if (outcome === 'bounced') next = next.not('bounced_at', 'is', null)
+      if (outcome === 'unsubscribed') next = next.not('unsubscribed_at', 'is', null)
       return next
     }
 

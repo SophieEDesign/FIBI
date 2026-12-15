@@ -15,11 +15,11 @@ const NAV = [
   {
     label: 'Email',
     items: [
-      { href: '/app/admin/emails/automations', label: 'Automations' },
+      { href: '/app/admin/emails/campaigns', label: 'Campaigns' },
       { href: '/app/admin/emails/templates', label: 'Templates' },
-      { href: '/app/admin/emails/campaigns', label: 'Campaigns & segments' },
-      { href: '/app/admin/emails/mailing-list', label: 'Mailing list' },
-      { href: '/app/admin/emails/log', label: 'Log' },
+      { href: '/app/admin/emails/automations', label: 'Automations' },
+      { href: '/app/admin/emails/audiences', label: 'Audiences' },
+      { href: '/app/admin/emails/activity', label: 'Activity' },
     ],
   },
   {

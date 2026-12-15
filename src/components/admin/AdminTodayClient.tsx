@@ -134,7 +134,7 @@ export default function AdminTodayClient() {
             <ul className="space-y-2 text-sm">
               {data.failedSends > 0 && (
                 <li>
-                  <Link href="/app/admin/emails/log" className="text-[#9C3226] hover:underline">
+                  <Link href="/app/admin/emails/activity" className="text-[#9C3226] hover:underline">
                     {data.failedSends} failed send{data.failedSends === 1 ? '' : 's'} in the last 24
                     hours
                   </Link>
@@ -260,7 +260,7 @@ export default function AdminTodayClient() {
           <section className="rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-base font-semibold text-[#17181A]">Email, last 30 days</h2>
-              <Link href="/app/admin/emails/log" className="text-sm text-[#14639B] hover:underline">
+              <Link href="/app/admin/emails/activity" className="text-sm text-[#14639B] hover:underline">
                 Log
               </Link>
             </div>

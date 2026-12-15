@@ -35,6 +35,8 @@ interface Campaign {
   preview_text: string | null
   from_name: string | null
   from_email: string | null
+  reply_to?: string | null
+  html_content?: string | null
   created_at?: string
 }
 
@@ -98,24 +100,32 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
 
   // Editable form
   const [name, setName] = useState('')
-  const [fromName, setFromName] = useState('FIBI')
+  const [fromName, setFromName] = useState('Sophie at FIBI')
   const [fromEmail, setFromEmail] = useState('hello@fibi.world')
+  const [replyTo, setReplyTo] = useState('')
   const [subject, setSubject] = useState('')
   const [previewText, setPreviewText] = useState('')
   const [templateSlug, setTemplateSlug] = useState('')
   const [htmlContent, setHtmlContent] = useState('')
   const [savingEmail, setSavingEmail] = useState(false)
+  const [testTo, setTestTo] = useState('')
+  const [sendingTest, setSendingTest] = useState(false)
   const [segmentId, setSegmentId] = useState('')
   const [conditions, setConditions] = useState<ConditionsForm>({})
   const [scheduleMode, setScheduleMode] = useState<'draft' | 'later'>('draft')
   const [scheduledAt, setScheduledAt] = useState('')
+  const [topLinks, setTopLinks] = useState<{ url: string; clicks: number }[]>([])
+  const [recentRecipients, setRecentRecipients] = useState<
+    { email: string; userId: string | null; status: string }[]
+  >([])
 
   const getAuthHeaders = useCallback(async () => getAdminAuthHeaders(), [])
 
   const applyCampaignToForm = (c: Campaign) => {
     setName(c.name || '')
-    setFromName(c.from_name || 'FIBI')
+    setFromName(c.from_name || 'Sophie at FIBI')
     setFromEmail(c.from_email || 'hello@fibi.world')
+    setReplyTo(c.reply_to || '')
     setSubject(c.subject || '')
     setPreviewText(c.preview_text || '')
     setTemplateSlug(c.template_slug || '')
@@ -133,30 +143,27 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
   const loadPreview = async (
     headers: Record<string, string>,
     slug: string,
-    preview: string | null
+    preview: string | null,
+    campaignHtml?: string | null
   ) => {
-    if (!slug) {
-      setHtmlPreview('')
-      setHtmlContent('')
-      return
+    let body =
+      typeof campaignHtml === 'string' && campaignHtml.trim() ? campaignHtml : ''
+    if (!body && slug) {
+      const tRes = await fetch(`/api/admin/emails/templates/${encodeURIComponent(slug)}`, {
+        credentials: 'include',
+        headers,
+      })
+      if (tRes.ok) {
+        const t = await tRes.json()
+        body = typeof t.html_content === 'string' ? t.html_content : ''
+      }
     }
-    const tRes = await fetch(`/api/admin/emails/templates/${encodeURIComponent(slug)}`, {
-      credentials: 'include',
-      headers,
-    })
-    if (!tRes.ok) {
-      setHtmlPreview('')
-      setHtmlContent('')
-      return
-    }
-    const t = await tRes.json()
-    const body = typeof t.html_content === 'string' ? t.html_content : ''
     setHtmlContent(body)
     const withPre =
       preview?.trim()
         ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
         : body
-    setHtmlPreview(wrapEmailWithLayout(withPre))
+    setHtmlPreview(body ? wrapEmailWithLayout(withPre) : '')
   }
 
   const refreshWrappedPreview = (body: string, preview: string | null) => {
@@ -206,7 +213,25 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
         )
       }
 
-      await loadPreview(headers, c.template_slug, c.preview_text)
+      await loadPreview(headers, c.template_slug, c.preview_text, c.html_content)
+
+      const rRes = await fetch(`/api/admin/emails/campaigns/${campaignId}/report`, {
+        credentials: 'include',
+        headers,
+      })
+      if (rRes.ok) {
+        const rData = await rRes.json()
+        setTopLinks(rData.topLinks ?? [])
+        setRecentRecipients(
+          (rData.recentRecipients ?? []).map(
+            (r: { email: string; userId: string | null; status: string }) => ({
+              email: r.email,
+              userId: r.userId,
+              status: r.status,
+            })
+          )
+        )
+      }
     } catch {
       setError('Could not load campaign')
     } finally {
@@ -256,6 +281,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
         preview_text: previewText.trim() || null,
         from_name: fromName.trim(),
         from_email: fromEmail.trim(),
+        reply_to: replyTo.trim() || null,
         template_slug: templateSlug,
         segment_id: segmentId || null,
         filters: segmentId ? null : formToConditions(conditions),
@@ -371,39 +397,77 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
     setActionMessage(null)
     try {
       const headers = await getAuthHeaders()
-      const tRes = await fetch(`/api/admin/emails/templates/${encodeURIComponent(templateSlug)}`, {
+      // Save to campaign snapshot only — never mutate the shared template library
+      const cRes = await fetch(`/api/admin/emails/campaigns/${campaign.id}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html_content: htmlContent }),
+        body: JSON.stringify({
+          template_slug: templateSlug,
+          html_content: htmlContent,
+          subject: subject.trim() || null,
+        }),
       })
-      if (!tRes.ok) {
-        const data = await tRes.json().catch(() => ({}))
+      if (!cRes.ok) {
+        const data = await cRes.json().catch(() => ({}))
         setSaveError(data.error || 'Could not save email')
         return
       }
 
-      if (campaign.template_slug !== templateSlug) {
-        const cRes = await fetch(`/api/admin/emails/campaigns/${campaign.id}`, {
+      refreshWrappedPreview(htmlContent, previewText)
+      setActionMessage('Email saved to this campaign.')
+      await load()
+    } catch {
+      setSaveError("That didn't work. Try again.")
+    } finally {
+      setSavingEmail(false)
+    }
+  }
+
+  const sendTest = async () => {
+    if (!campaign) return
+    const to = testTo.trim()
+    if (!to.includes('@')) {
+      setSaveError('Enter a valid test email address')
+      return
+    }
+    setSendingTest(true)
+    setSaveError(null)
+    setActionMessage(null)
+    try {
+      const headers = await getAuthHeaders()
+      if (canEdit && htmlContent) {
+        await fetch(`/api/admin/emails/campaigns/${campaign.id}`, {
           method: 'PATCH',
           credentials: 'include',
           headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template_slug: templateSlug }),
+          body: JSON.stringify({
+            template_slug: templateSlug,
+            html_content: htmlContent,
+            subject: subject.trim() || null,
+            reply_to: replyTo.trim() || null,
+            from_name: fromName.trim(),
+            from_email: fromEmail.trim(),
+            preview_text: previewText.trim() || null,
+          }),
         })
-        if (!cRes.ok) {
-          const data = await cRes.json().catch(() => ({}))
-          setSaveError(data.error || 'Email saved, but campaign link failed')
-          return
-        }
       }
-
-      refreshWrappedPreview(htmlContent, previewText)
-      setActionMessage('Email saved.')
-      await load()
+      const res = await fetch(`/api/admin/emails/campaigns/${campaign.id}/send-test`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setSaveError(data.error || 'Could not send test')
+        return
+      }
+      setActionMessage(data.message || `Test sent to ${to}`)
     } catch {
-      setSaveError('That didn\'t work. Try again.')
+      setSaveError("That didn't work. Try again.")
     } finally {
-      setSavingEmail(false)
+      setSendingTest(false)
     }
   }
 
@@ -607,6 +671,18 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
             </div>
 
             <label className="block">
+              <span className="text-gray-700 font-medium">Reply-to (optional)</span>
+              <input
+                type="email"
+                value={replyTo}
+                disabled={!canEdit}
+                onChange={(e) => setReplyTo(e.target.value)}
+                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
+                placeholder="Optional reply address"
+              />
+            </label>
+
+            <label className="block">
               <span className="text-gray-700 font-medium">Subject line</span>
               <input
                 type="text"
@@ -706,13 +782,13 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
       )}
 
       {tab === 'email' && (
-        <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-gray-900">Email</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  Optionally start from a template, then edit the body here.
+                  Edits save to this campaign only — the shared template stays unchanged.
                 </p>
               </div>
               {canEdit && (
@@ -738,7 +814,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
                   const t = templates.find((x) => x.slug === slug)
                   if (t?.subject && !subject.trim()) setSubject(t.subject)
                   const headers = await getAuthHeaders()
-                  await loadPreview(headers, slug, previewText)
+                  await loadPreview(headers, slug, previewText, null)
                 }}
                 className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
               >
@@ -751,7 +827,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
               </select>
             </label>
 
-            {!templateSlug ? (
+            {!templateSlug && !htmlContent ? (
               <p className="text-sm text-gray-500">
                 Choose a template to load content into the editor.
               </p>
@@ -759,7 +835,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
               <div>
                 <p className="text-sm font-medium text-gray-700 mb-2">Body</p>
                 <EmailBlockEditor
-                  key={templateSlug}
+                  key={`${templateSlug}-${campaign.id}`}
                   value={htmlContent}
                   onChange={(html) => {
                     setHtmlContent(html)
@@ -769,16 +845,37 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
                 />
               </div>
             )}
+
+            <div className="border-t border-gray-100 pt-4 space-y-2">
+              <p className="text-sm font-medium text-gray-700">Send a test</p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="email"
+                  value={testTo}
+                  onChange={(e) => setTestTo(e.target.value)}
+                  placeholder="you@example.com"
+                  className="rounded border border-gray-300 px-3 py-2 text-sm min-w-[200px]"
+                />
+                <button
+                  type="button"
+                  onClick={sendTest}
+                  disabled={sendingTest || !htmlContent}
+                  className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {sendingTest ? 'Sending…' : 'Send test'}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+          <div className="rounded-lg border border-gray-200 bg-white overflow-hidden lg:sticky lg:top-4 self-start">
             <div className="border-b border-gray-100 px-4 py-3 bg-gray-50 text-sm text-gray-600">
               Preview · Subject:{' '}
               <span className="text-gray-900 font-medium">{subject || campaign.subject || '—'}</span>
             </div>
             {htmlPreview ? (
               <div
-                className="p-4 max-h-[70vh] overflow-y-auto bg-[#f3f4f6]"
+                className="p-4 max-h-[70vh] overflow-y-auto bg-[#FAFAFA]"
                 dangerouslySetInnerHTML={{ __html: sanitized }}
               />
             ) : (
@@ -790,7 +887,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
 
       {tab === 'report' && (
         <div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <p className="text-xs text-gray-500">Sent</p>
               <p className="text-xl font-semibold text-gray-900">
@@ -805,35 +902,86 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
               <p className="text-xl font-semibold text-gray-900">
                 {pct(campaign.opened_count, campaign.sent_count)}
               </p>
+              <p className="text-xs text-gray-400 mt-1">{campaign.opened_count} unique</p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <p className="text-xs text-gray-500">Click rate</p>
               <p className="text-xl font-semibold text-gray-900">
                 {pct(campaign.clicked_count, campaign.sent_count)}
               </p>
+              <p className="text-xs text-gray-400 mt-1">{campaign.clicked_count} unique</p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Bounce / unsub</p>
+              <p className="text-xs text-gray-500">Bounce rate</p>
               <p className="text-xl font-semibold text-gray-900">
                 {pct(campaign.bounced_count, campaign.sent_count)}
-                <span className="text-sm font-normal text-gray-400">
-                  {' '}
-                  / {pct(campaign.unsubscribed_count, campaign.sent_count)}
-                </span>
+              </p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <p className="text-xs text-gray-500">Unsubscribe</p>
+              <p className="text-xl font-semibold text-gray-900">
+                {pct(campaign.unsubscribed_count, campaign.sent_count)}
               </p>
             </div>
           </div>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-gray-600 mb-6">
             Failed sends: <strong>{campaign.failed_count}</strong>
             {campaign.completed_at && (
               <> · Completed {new Date(campaign.completed_at).toLocaleString()}</>
             )}
           </p>
+
+          {topLinks.length > 0 && (
+            <div className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Top clicked links</h3>
+              <ul className="space-y-2 text-sm">
+                {topLinks.map((l) => (
+                  <li key={l.url} className="flex justify-between gap-4">
+                    <a
+                      href={l.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[#1B80C7] underline truncate"
+                    >
+                      {l.url}
+                    </a>
+                    <span className="text-gray-500 shrink-0">{l.clicks}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {recentRecipients.length > 0 && (
+            <div className="mb-6 rounded-lg border border-gray-200 bg-white overflow-hidden">
+              <div className="px-4 py-3 border-b border-gray-100 text-sm font-semibold text-gray-900">
+                Recent recipients
+              </div>
+              <ul className="divide-y divide-gray-100 max-h-64 overflow-y-auto text-sm">
+                {recentRecipients.map((r, i) => (
+                  <li key={`${r.email}-${i}`} className="px-4 py-2 flex justify-between gap-3">
+                    {r.userId ? (
+                      <Link
+                        href={`/app/admin/people/${r.userId}`}
+                        className="underline text-gray-800 truncate"
+                      >
+                        {r.email}
+                      </Link>
+                    ) : (
+                      <span className="truncate text-gray-800">{r.email}</span>
+                    )}
+                    <span className="text-gray-500 capitalize shrink-0">{r.status}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <Link
-            href={`/app/admin/emails/log?template_slug=${encodeURIComponent(campaign.template_slug)}`}
-            className="inline-block mt-4 text-sm underline text-gray-700"
+            href={`/app/admin/emails/activity?campaign_id=${encodeURIComponent(campaign.id)}`}
+            className="inline-block text-sm underline text-gray-700"
           >
-            Open email log for this template
+            Open activity for this campaign
           </Link>
         </div>
       )}

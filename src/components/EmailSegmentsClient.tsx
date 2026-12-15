@@ -174,7 +174,7 @@ export default function EmailSegmentsClient() {
     <div>
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Segments</h1>
+          <h2 className="text-xl font-semibold text-gray-900">Account segments</h2>
           <p className="mt-1 text-sm text-gray-600">
             Named audiences for campaigns. Filters always respect marketing opt-in.
           </p>

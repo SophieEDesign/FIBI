@@ -3,6 +3,12 @@
 import { useEffect, useState, useCallback } from 'react'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog'
+import AudienceConditionsForm from '@/components/admin/AudienceConditionsForm'
+import {
+  type ConditionsForm,
+  conditionsToForm,
+  formToConditions,
+} from '@/lib/email-conditions'
 
 const TRIGGER_OPTIONS = [
   { value: 'user_confirmed', label: 'User confirmed' },
@@ -28,42 +34,18 @@ interface Template {
   slug: string
 }
 
-type ConditionsForm = {
-  confirmed?: boolean | null
-  places_count_gt?: number | null
-  places_count_lt?: number | null
-  last_login_days_gt?: number | null
-  created_days_gt?: number | null
-  created_days_lt?: number | null
-  itineraries_count_gt?: number | null
-  founding_followup_sent?: boolean | null
+function triggerLabel(value: string): string {
+  return TRIGGER_OPTIONS.find((o) => o.value === value)?.label ?? value
 }
 
-function conditionsToForm(c: Record<string, unknown> | null | undefined): ConditionsForm {
-  if (!c || typeof c !== 'object') return {}
-  return {
-    confirmed: c.confirmed === true ? true : c.confirmed === false ? false : null,
-    places_count_gt: typeof c.places_count_gt === 'number' ? c.places_count_gt : null,
-    places_count_lt: typeof c.places_count_lt === 'number' ? c.places_count_lt : null,
-    last_login_days_gt: typeof c.last_login_days_gt === 'number' ? c.last_login_days_gt : null,
-    created_days_gt: typeof c.created_days_gt === 'number' ? c.created_days_gt : null,
-    created_days_lt: typeof c.created_days_lt === 'number' ? c.created_days_lt : null,
-    itineraries_count_gt: typeof c.itineraries_count_gt === 'number' ? c.itineraries_count_gt : null,
-    founding_followup_sent: c.founding_followup_sent === true ? true : c.founding_followup_sent === false ? false : null,
+function delayLabel(hours: number): string {
+  if (!hours || hours <= 0) return 'Immediately'
+  if (hours === 1) return 'Wait 1 hour'
+  if (hours % 24 === 0) {
+    const days = hours / 24
+    return days === 1 ? 'Wait 1 day' : `Wait ${days} days`
   }
-}
-
-function formToConditions(f: ConditionsForm): Record<string, unknown> {
-  const c: Record<string, unknown> = {}
-  if (typeof f.confirmed === 'boolean') c.confirmed = f.confirmed
-  if (typeof f.places_count_gt === 'number') c.places_count_gt = f.places_count_gt
-  if (typeof f.places_count_lt === 'number') c.places_count_lt = f.places_count_lt
-  if (typeof f.last_login_days_gt === 'number') c.last_login_days_gt = f.last_login_days_gt
-  if (typeof f.created_days_gt === 'number') c.created_days_gt = f.created_days_gt
-  if (typeof f.created_days_lt === 'number') c.created_days_lt = f.created_days_lt
-  if (typeof f.itineraries_count_gt === 'number') c.itineraries_count_gt = f.itineraries_count_gt
-  if (typeof f.founding_followup_sent === 'boolean') c.founding_followup_sent = f.founding_followup_sent
-  return c
+  return `Wait ${hours} hours`
 }
 
 export default function EmailAutomationsClient() {
@@ -83,15 +65,24 @@ export default function EmailAutomationsClient() {
   })
   const [saving, setSaving] = useState(false)
   const [runningId, setRunningId] = useState<string | null>(null)
-  const [runResult, setRunResult] = useState<{ sent: number; skipped: number; failed: number; errors?: string[] } | null>(null)
+  const [runResult, setRunResult] = useState<{
+    sent: number
+    skipped: number
+    failed: number
+    errors?: string[]
+  } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmRunId, setConfirmRunId] = useState<string | null>(null)
-
+  const [eligibleCount, setEligibleCount] = useState<number | null>(null)
+  const [loadingEligible, setLoadingEligible] = useState(false)
 
   const fetchAutomations = useCallback(async () => {
     try {
       const headers = await getAdminAuthHeaders()
-      const res = await fetch('/api/admin/emails/automations', { credentials: 'include', headers })
+      const res = await fetch('/api/admin/emails/automations', {
+        credentials: 'include',
+        headers,
+      })
       if (!res.ok) {
         setError(res.status === 403 ? 'Access denied' : 'Failed to load automations')
         return
@@ -106,12 +97,15 @@ export default function EmailAutomationsClient() {
   const fetchTemplates = useCallback(async () => {
     try {
       const headers = await getAdminAuthHeaders()
-      const res = await fetch('/api/admin/emails/templates', { credentials: 'include', headers })
+      const res = await fetch('/api/admin/emails/templates', {
+        credentials: 'include',
+        headers,
+      })
       if (!res.ok) return
       const data = await res.json()
       setTemplates(data.templates ?? [])
     } catch {
-      // ignore
+      /* ignore */
     }
   }, [])
 
@@ -122,7 +116,9 @@ export default function EmailAutomationsClient() {
       if (!cancelled) setLoading(false)
     }
     run()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [fetchAutomations, fetchTemplates])
 
   const handleCreate = () => {
@@ -138,6 +134,7 @@ export default function EmailAutomationsClient() {
     })
     setFormError(null)
     setRunResult(null)
+    setEligibleCount(null)
   }
 
   const handleEdit = (a: Automation) => {
@@ -147,18 +144,60 @@ export default function EmailAutomationsClient() {
       name: a.name,
       template_slug: a.template_slug,
       trigger_type: a.trigger_type,
-      conditions: conditionsToForm(a.conditions as Record<string, unknown>),
+      conditions: conditionsToForm(a.conditions),
       delay_hours: a.delay_hours,
       is_active: a.is_active,
     })
     setFormError(null)
     setRunResult(null)
+    setEligibleCount(null)
   }
 
   const handleCancel = () => {
     setCreating(false)
     setEditing(null)
     setRunResult(null)
+    setEligibleCount(null)
+  }
+
+  const previewEligible = async () => {
+    setLoadingEligible(true)
+    setEligibleCount(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const c = formToConditions(form.conditions)
+      const params = new URLSearchParams()
+      if (c.confirmed === true) params.set('confirmed', '1')
+      if (typeof c.places_count_gt === 'number')
+        params.set('places_count_gt', String(c.places_count_gt))
+      if (typeof c.places_count_lt === 'number')
+        params.set('places_count_lt', String(c.places_count_lt))
+      if (typeof c.itineraries_count_gt === 'number')
+        params.set('itineraries_count_gt', String(c.itineraries_count_gt))
+      if (typeof c.last_login_days_gt === 'number')
+        params.set('last_login_days_gt', String(c.last_login_days_gt))
+      if (typeof c.created_days_gt === 'number')
+        params.set('created_days_gt', String(c.created_days_gt))
+      if (typeof c.created_days_lt === 'number')
+        params.set('created_days_lt', String(c.created_days_lt))
+      if (c.founding_followup_sent === true) params.set('founding_followup_sent', '1')
+      if (c.founding_followup_sent === false) params.set('founding_followup_sent', '0')
+      const qs = params.toString()
+      const res = await fetch(`/api/admin/emails/recipients${qs ? `?${qs}` : ''}`, {
+        credentials: 'include',
+        headers,
+      })
+      if (!res.ok) {
+        setFormError('Could not preview eligible people')
+        return
+      }
+      const data = await res.json()
+      setEligibleCount(data.count ?? 0)
+    } catch {
+      setFormError('Could not preview eligible people')
+    } finally {
+      setLoadingEligible(false)
+    }
   }
 
   const handleSave = async () => {
@@ -215,7 +254,12 @@ export default function EmailAutomationsClient() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setRunResult({ sent: 0, skipped: 0, failed: 0, errors: [data.error ?? 'Failed to run'] })
+        setRunResult({
+          sent: 0,
+          skipped: 0,
+          failed: 0,
+          errors: [data.error ?? 'Failed to run'],
+        })
         return
       }
       setRunResult({
@@ -231,12 +275,8 @@ export default function EmailAutomationsClient() {
     }
   }
 
-  const updateCondition = (key: keyof ConditionsForm, value: number | boolean | null) => {
-    setForm((f) => ({
-      ...f,
-      conditions: { ...f.conditions, [key]: value ?? undefined },
-    }))
-  }
+  const templateName = (slug: string) =>
+    templates.find((t) => t.slug === slug)?.name ?? slug
 
   if (loading) {
     return <div className="text-gray-500">Loading automations…</div>
@@ -248,81 +288,98 @@ export default function EmailAutomationsClient() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold text-gray-900 mb-6">Email Automations</h1>
-
-      {/* List */}
-      <div className="bg-white rounded-lg shadow overflow-hidden mb-8">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">Automations</h2>
-          <button
-            type="button"
-            onClick={handleCreate}
-            disabled={creating || !!editing}
-            className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
-          >
-            Create new
-          </button>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Automations</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            One-step flows: when something happens, wait, then send a template.
+          </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Template</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Trigger</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Delay (h)</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Active</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {automations.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
-                    No automations yet. Create one to get started.
-                  </td>
-                </tr>
-              ) : (
-                automations.map((a) => (
-                  <tr key={a.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">{a.name}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 font-mono">{a.template_slug}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{a.trigger_type}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{a.delay_hours}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{a.is_active ? 'Yes' : 'No'}</td>
-                    <td className="px-6 py-4 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(a)}
-                        className="text-sm text-gray-600 hover:text-gray-900"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmRunId(a.id)}
-                        disabled={runningId !== null || !a.is_active}
-                        className="text-sm text-gray-600 hover:text-gray-900 disabled:opacity-50"
-                      >
-                        {runningId === a.id ? 'Running…' : 'Run now'}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <button
+          type="button"
+          onClick={handleCreate}
+          disabled={creating || !!editing}
+          className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
+        >
+          Create automation
+        </button>
       </div>
 
-      {/* Create / Edit form */}
+      <div className="grid gap-4 mb-8">
+        {automations.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+            No automations yet. Create one to get started.
+          </div>
+        ) : (
+          automations.map((a) => (
+            <div
+              key={a.id}
+              className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold text-gray-900">{a.name}</h2>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        a.is_active
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {a.is_active ? 'Active' : 'Paused'}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+                    <span className="rounded-md bg-sky-50 px-2.5 py-1 text-sky-900">
+                      When: {triggerLabel(a.trigger_type)}
+                    </span>
+                    <span className="text-gray-300">→</span>
+                    <span className="rounded-md bg-amber-50 px-2.5 py-1 text-amber-900">
+                      {delayLabel(a.delay_hours)}
+                    </span>
+                    <span className="text-gray-300">→</span>
+                    <span className="rounded-md bg-gray-100 px-2.5 py-1 text-gray-800">
+                      Send: {templateName(a.template_slug)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleEdit(a)}
+                    className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRunId(a.id)}
+                    disabled={runningId !== null || !a.is_active}
+                    className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    {runningId === a.id ? 'Running…' : 'Run now'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
       {(creating || editing) && (
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+        <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 mb-8">
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">
             {editing ? `Edit: ${editing.name}` : 'Create automation'}
           </h2>
+          <p className="text-sm text-gray-600 mb-4">
+            When: {triggerLabel(form.trigger_type)} → {delayLabel(form.delay_hours)} → Send:{' '}
+            {form.template_slug ? templateName(form.template_slug) : '…'}
+          </p>
           {formError && (
-            <p className="mb-4 text-sm text-red-600" role="alert">{formError}</p>
+            <p className="mb-4 text-sm text-red-600" role="alert">
+              {formError}
+            </p>
           )}
           {runResult && (
             <div className="mb-4 p-4 rounded border bg-gray-50 text-sm text-gray-800">
@@ -362,131 +419,64 @@ export default function EmailAutomationsClient() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Trigger</label>
-              <select
-                value={form.trigger_type}
-                onChange={(e) => setForm((f) => ({ ...f, trigger_type: e.target.value }))}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              >
-                {TRIGGER_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Delay (hours)</label>
-              <input
-                type="number"
-                min={0}
-                value={form.delay_hours}
-                onChange={(e) => setForm((f) => ({ ...f, delay_hours: parseInt(e.target.value, 10) || 0 }))}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">When</label>
+                <select
+                  value={form.trigger_type}
+                  onChange={(e) => setForm((f) => ({ ...f, trigger_type: e.target.value }))}
+                  className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                >
+                  {TRIGGER_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Wait (hours)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={form.delay_hours}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      delay_hours: parseInt(e.target.value, 10) || 0,
+                    }))
+                  }
+                  className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                />
+              </div>
             </div>
 
-            {/* Condition builder */}
             <div className="border-t pt-4">
               <h3 className="text-sm font-medium text-gray-700 mb-2">Conditions (optional)</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">Confirmed</label>
-                  <select
-                    value={form.conditions.confirmed === true ? 'true' : form.conditions.confirmed === false ? 'false' : ''}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      updateCondition('confirmed', v === 'true' ? true : v === 'false' ? false : null)
-                    }}
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Any</option>
-                    <option value="true">Yes</option>
-                    <option value="false">No</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">places_count &gt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.places_count_gt ?? ''}
-                    onChange={(e) => updateCondition('places_count_gt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">places_count &lt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.places_count_lt ?? ''}
-                    onChange={(e) => updateCondition('places_count_lt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">last_login_days &gt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.last_login_days_gt ?? ''}
-                    onChange={(e) => updateCondition('last_login_days_gt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">created_days &gt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.created_days_gt ?? ''}
-                    onChange={(e) => updateCondition('created_days_gt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">created_days &lt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.created_days_lt ?? ''}
-                    onChange={(e) => updateCondition('created_days_lt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">itineraries_count &gt;</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={form.conditions.itineraries_count_gt ?? ''}
-                    onChange={(e) => updateCondition('itineraries_count_gt', e.target.value === '' ? null : parseInt(e.target.value, 10))}
-                    placeholder="—"
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">Founding follow-up sent</label>
-                  <select
-                    value={form.conditions.founding_followup_sent === true ? 'true' : form.conditions.founding_followup_sent === false ? 'false' : ''}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      updateCondition('founding_followup_sent', v === 'true' ? true : v === 'false' ? false : null)
-                    }}
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Any</option>
-                    <option value="true">Yes</option>
-                    <option value="false">No (eligible for founding follow-up)</option>
-                  </select>
-                </div>
+              <AudienceConditionsForm
+                value={form.conditions}
+                onChange={(conditions) => {
+                  setForm((f) => ({ ...f, conditions }))
+                  setEligibleCount(null)
+                }}
+              />
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={previewEligible}
+                  disabled={loadingEligible}
+                  className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {loadingEligible ? 'Checking…' : 'Preview eligible people'}
+                </button>
+                {eligibleCount != null && (
+                  <span className="text-sm text-gray-700">
+                    About {eligibleCount} people match these conditions (marketing opt-in
+                    required).
+                  </span>
+                )}
               </div>
             </div>
 
@@ -498,11 +488,13 @@ export default function EmailAutomationsClient() {
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
                 className="rounded border-gray-300"
               />
-              <label htmlFor="is_active" className="text-sm text-gray-700">Active</label>
+              <label htmlFor="is_active" className="text-sm text-gray-700">
+                Active
+              </label>
             </div>
           </div>
 
-          <div className="mt-6 flex gap-3">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={handleSave}
