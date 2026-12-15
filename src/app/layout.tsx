@@ -10,10 +10,10 @@ import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme';
 function getSiteUrl(): string {
   if (typeof process !== 'undefined') {
     if (process.env.NEXT_PUBLIC_SITE_URL) {
-      return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
+      return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '')
     }
     if (process.env.VERCEL_URL) {
-      return `https://${process.env.VERCEL_URL}`
+      return `https://${process.env.VERCEL_URL}`.replace(/\/+$/, '')
     }
   }
   return 'https://fibi.world'
@@ -22,7 +22,7 @@ function getSiteUrl(): string {
 const siteUrl = getSiteUrl()
 const defaultTitle = 'FIBI — Less scrolling. More living.'
 const defaultDescription =
-  'Save the things you want to do. Find out what they cost. Make it happen.'
+  'Find days out, weekends and trips worth doing in the UK. Save what inspires you, plan the visit, and see what it may cost. Free to start.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -31,10 +31,22 @@ export const metadata: Metadata = {
     template: '%s | FIBI',
   },
   description: defaultDescription,
+  applicationName: 'FIBI',
+  keywords: [
+    'FIBI',
+    'Feebee',
+    'UK days out',
+    'weekend breaks',
+    'travel planning',
+    'save Instagram travel',
+    'free travel app',
+  ],
   openGraph: {
     title: defaultTitle,
     description: defaultDescription,
     type: 'website',
+    locale: 'en_GB',
+    siteName: 'FIBI',
     url: '/',
     images: [
       {
@@ -79,15 +91,36 @@ const structuredData = [
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'FIBI',
-    url: 'https://fibi.world',
-    logo: 'https://fibi.world/logo.png',
+    alternateName: 'Feebee',
+    url: siteUrl,
+    logo: `${siteUrl}/fibi-mark.png`,
+    description: defaultDescription,
+    areaServed: {
+      '@type': 'Country',
+      name: 'United Kingdom',
+    },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'FIBI',
+    alternateName: 'Feebee',
     applicationCategory: 'https://schema.org/TravelApplication',
     operatingSystem: 'Web',
+    description: defaultDescription,
+    url: siteUrl,
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'GBP',
+      description: 'Free to start',
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'FIBI',
+    url: siteUrl,
     description: defaultDescription,
   },
 ]

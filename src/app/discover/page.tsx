@@ -376,7 +376,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
         <div className="mt-10 rounded-[22px] border border-night-700 overflow-hidden relative min-h-[220px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/editorial/adventure.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src="/editorial/adventure.jpg" alt="A hillside path above the clouds" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-night-950/60" />
           <div className="relative p-6 sm:p-10 text-center">
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">Found something you love?</h2>

@@ -300,7 +300,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
         {canMap ? (
           <div ref={mapRef} className="absolute inset-0" />
         ) : heroPlace?.image ? (
-          <img src={heroPlace.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <img src={heroPlace.image} alt={heroPlace.name} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <div className="absolute inset-0 bg-brand-soft" />
         )}
@@ -310,7 +310,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
             href="/"
             className="inline-flex items-center gap-2 h-9 pl-2 pr-3.5 rounded-full bg-white/80 backdrop-blur-xl backdrop-saturate-150 shadow-soft text-sm font-medium text-gray-900"
           >
-            <img src="/fibi-mark.png" alt="" className="h-[22px] w-auto" />
+            <img src="/fibi-mark.png" alt="FIBI" className="h-[22px] w-auto" />
             Fibi
           </Link>
           {!signedIn && (
@@ -400,7 +400,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
                 >
                   <span className="relative block aspect-[16/9] bg-brand-soft">
                     {place.image && (
-                      <img src={place.image} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+                      <img src={place.image} alt={place.name} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                     )}
                     <span className="absolute left-2.5 top-2.5 w-6 h-6 rounded-full bg-sky-500 text-white text-xs font-semibold leading-6 text-center">
                       {numberById.get(place.id)}
@@ -442,7 +442,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
           >
             <div className="relative aspect-[4/3] bg-brand-soft">
               {openPlace.image && (
-                <img src={openPlace.image} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                <img src={openPlace.image} alt={openPlace.name} className="absolute inset-0 w-full h-full object-cover" />
               )}
               <button
                 type="button"

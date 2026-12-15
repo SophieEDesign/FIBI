@@ -32,7 +32,7 @@ export default function GuideCardLink({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={guide.cover_image_url}
-            alt=""
+            alt={guide.title}
             className="h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.05]"
           />
         ) : (

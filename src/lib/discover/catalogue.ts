@@ -43,7 +43,7 @@ export const CATALOGUE: CatalogueItem[] = [
     foodPencePerPersonPerDay: p(12),
     stayPencePerNight: null,
     priceNote: 'The beach is free. The car park is the main cost and rises in summer.',
-    officialUrl: 'https://www.lulworth.com/durdle-door/',
+    officialUrl: 'https://lulworth.com/visit/places-to-visit/durdle-door/',
   },
   {
     id: 'new-forest',
@@ -193,7 +193,7 @@ export const CATALOGUE: CatalogueItem[] = [
     stayPencePerNight: null,
     extraSpendPence: p(5),
     priceNote: 'A meal out is the main cost. Food is counted per person.',
-    officialUrl: 'https://www.discoveryorkshirecoast.com/whitby',
+    officialUrl: 'https://visitnorthyorkshire.com/whitby',
   },
   {
     id: 'borough-market',
@@ -299,7 +299,7 @@ export const CATALOGUE: CatalogueItem[] = [
     foodPencePerPersonPerDay: p(32),
     stayPencePerNight: p(125),
     priceNote: 'Ticket is a lake cruise. Two nights in a family room.',
-    officialUrl: 'https://www.lakedistrict.gov.uk/visiting',
+    officialUrl: 'https://lakedistrict.gov.uk/explore/',
   },
   {
     id: 'pembrokeshire-camping',
@@ -341,7 +341,7 @@ export const CATALOGUE: CatalogueItem[] = [
     foodPencePerPersonPerDay: p(20),
     stayPencePerNight: p(95),
     priceNote: 'Walking is free. Parking is the main cost. One night nearby.',
-    officialUrl: 'https://snowdonia.gov.wales/',
+    officialUrl: 'https://eryri.gov.wales/',
   },
   {
     id: 'eden-project',

@@ -67,7 +67,7 @@ export default async function CollectionsPage() {
                   <div className="aspect-[16/9] w-full overflow-hidden bg-night-900">
                     <img
                       src={board.cover_image_url}
-                      alt=""
+                      alt={board.name}
                       className="h-full w-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                     />
                   </div>

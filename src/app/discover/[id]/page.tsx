@@ -40,10 +40,41 @@ function formatVerifiedDate(iso: string | null | undefined): string | null {
 
 function getSiteUrl(): string {
   if (typeof process !== 'undefined') {
-    if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
-    if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+    if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '')
+    if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`.replace(/\/+$/, '')
   }
   return 'https://fibi.world'
+}
+
+const CATEGORY_TITLE_PHRASE: Record<string, string> = {
+  day_out: 'a day out worth planning',
+  attraction: 'an attraction worth planning',
+  restaurant: 'a food spot worth saving',
+  activity: 'an activity worth planning',
+  event: 'an event worth planning',
+  festival: 'a festival worth planning',
+  concert: 'a concert worth planning',
+  sport: 'a match day worth planning',
+  weekend_break: 'a weekend worth planning',
+  holiday: 'a trip worth planning',
+  experience: 'an experience worth planning',
+}
+
+function schemaTypeForCategory(category: string): string {
+  switch (category) {
+    case 'restaurant':
+      return 'FoodEstablishment'
+    case 'event':
+    case 'festival':
+    case 'concert':
+    case 'sport':
+      return 'Event'
+    case 'weekend_break':
+    case 'holiday':
+      return 'TouristTrip'
+    default:
+      return 'TouristAttraction'
+  }
 }
 
 export async function generateMetadata({
@@ -59,12 +90,13 @@ export async function generateMetadata({
   if (!lookup) return { title: 'Not found' }
   const { item } = lookup
   const slug = lookup.canonicalSlug || item.slug || item.id
+  const phrase = CATEGORY_TITLE_PHRASE[item.category] || 'worth planning'
   const personalised = Boolean(
     one(sp.from) || one(sp.budget) || one(sp.mpg) || one(sp.fuel) || one(sp.adults) || one(sp.children)
   )
   return {
-    title: `${item.title} · discover and plan`,
-    description: `${item.summary} Save it, plan the visit, and see a personalised estimate when you are ready.`,
+    title: `${item.title}, ${item.where}: ${phrase}`,
+    description: `${item.summary} Save it on FIBI, plan the visit, and see a personalised estimate when you are ready.`,
     alternates: { canonical: `${getSiteUrl()}/discover/${slug}` },
     robots: personalised ? { index: false, follow: true } : { index: true, follow: true },
   }
@@ -159,9 +191,42 @@ export default async function ExperiencePage({
   const verifiedDate = formatVerifiedDate(item.priceVerifiedAt)
   const suggestedBy = await getPublishedSuggestedByCredit(item.experienceId)
   const activeOccurrences = (item.occurrences ?? []).filter((o) => o.status !== 'cancelled')
+  const siteUrl = getSiteUrl()
+  const pageUrl = `${siteUrl}/discover/${item.slug || item.id}`
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': schemaTypeForCategory(item.category),
+    name: item.title,
+    description: item.summary,
+    url: pageUrl,
+    ...(item.officialUrl ? { sameAs: item.officialUrl } : {}),
+    ...(item.lat != null && item.lng != null
+      ? {
+          geo: {
+            '@type': 'GeoCoordinates',
+            latitude: item.lat,
+            longitude: item.lng,
+          },
+        }
+      : {}),
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: item.where,
+      addressCountry: 'GB',
+    },
+    isPartOf: {
+      '@type': 'WebSite',
+      name: 'FIBI',
+      url: siteUrl,
+    },
+  }
 
   return (
     <div className="bg-aurora">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <div className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-8 pb-8">
         <Link href={backHref} className="text-sm text-sky-300 hover:text-sky-200">
           ← Back to Discover

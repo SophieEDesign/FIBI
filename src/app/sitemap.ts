@@ -2,15 +2,16 @@ import type { MetadataRoute } from 'next'
 import { listPublishedExperienceSlugs } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/server'
 import { destinationSlug, guideDestinationKey } from '@/lib/travel-guides'
+import { normalizeSiteUrl } from '@/lib/utils'
 import type { TravelGuide } from '@/types/database'
 
 function getBaseUrl(): string {
   if (typeof process !== 'undefined') {
     if (process.env.NEXT_PUBLIC_SITE_URL) {
-      return process.env.NEXT_PUBLIC_SITE_URL
+      return normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
     }
     if (process.env.VERCEL_URL) {
-      return `https://${process.env.VERCEL_URL}`
+      return normalizeSiteUrl(`https://${process.env.VERCEL_URL}`)
     }
   }
   return 'https://fibi.world'

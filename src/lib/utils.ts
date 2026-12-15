@@ -3,28 +3,36 @@ export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 /**
+ * Strip a trailing slash so `${siteUrl}/path` never becomes `//path`.
+ * NEXT_PUBLIC_SITE_URL is often set with a trailing slash in hosting dashboards.
+ */
+export function normalizeSiteUrl(url: string): string {
+  return url.replace(/\/+$/, '')
+}
+
+/**
  * Get the site URL for redirects (production or development)
  * Checks for NEXT_PUBLIC_SITE_URL, VERCEL_URL, or falls back to window.location.origin
  */
 export function getSiteUrl(): string {
   // Client-side: use window.location.origin (most reliable for browser context)
   if (typeof window !== 'undefined') {
-    return window.location.origin
+    return normalizeSiteUrl(window.location.origin)
   }
-  
+
   // Server-side: check environment variables
   if (typeof process !== 'undefined') {
     // Check for explicit site URL environment variable (highest priority)
     if (process.env.NEXT_PUBLIC_SITE_URL) {
-      return process.env.NEXT_PUBLIC_SITE_URL
+      return normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL)
     }
-    
+
     // Check for Vercel URL (automatically set by Vercel)
     if (process.env.VERCEL_URL) {
-      return `https://${process.env.VERCEL_URL}`
+      return normalizeSiteUrl(`https://${process.env.VERCEL_URL}`)
     }
   }
-  
+
   // Fallback (shouldn't happen in normal operation)
   return 'http://localhost:3000'
 }

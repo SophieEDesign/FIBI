@@ -27,7 +27,7 @@ const NAV_LINKS = [
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="FIBI home">
-      <img src="/fibi-mark.png" alt="" className="h-7 w-auto" />
+      <img src="/fibi-mark.png" alt="FIBI" className="h-7 w-auto" />
       <span className="text-[16px] font-semibold tracking-[0.11em] text-mist">FIBI</span>
     </Link>
   )
@@ -229,7 +229,7 @@ export default function LandingPage({
               />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src="/editorial/city.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+              <img src="/editorial/city.jpg" alt="A city skyline at dusk" className="absolute inset-0 w-full h-full object-cover" />
             )}
             <div className="absolute inset-0 bg-night-950/45" />
             <div className="absolute left-4 bottom-4 sm:left-8 sm:bottom-8 right-4 sm:right-auto max-w-md px-5 py-4 rounded-2xl bg-night-950/70 backdrop-blur-xl border border-white/10">
@@ -300,13 +300,13 @@ export default function LandingPage({
                   {g.cover_image_url ? (
                     <img
                       src={g.cover_image_url}
-                      alt=""
+                      alt={g.title}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-slow group-hover:scale-[1.03]"
                       loading="lazy"
                     />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/editorial/village.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+                    <img src="/editorial/village.jpg" alt={g.title} className="absolute inset-0 h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/40 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-5">
@@ -323,7 +323,7 @@ export default function LandingPage({
               className="block overflow-hidden rounded-[22px] border border-night-700 min-h-[220px] relative"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/editorial/village.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+              <img src="/editorial/village.jpg" alt="A quiet village street for travel inspiration" className="absolute inset-0 h-full w-full object-cover" />
               <div className="absolute inset-0 bg-night-950/55" />
               <div className="absolute inset-x-0 bottom-0 p-6">
                 <h3 className="text-lg font-semibold">Browse the FIBI guides</h3>

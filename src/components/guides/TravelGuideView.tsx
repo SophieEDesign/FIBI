@@ -273,7 +273,7 @@ export default function TravelGuideView({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={guide.cover_image_url}
-                alt=""
+                alt={guide.title}
                 className="h-full w-full object-cover scale-[1.02]"
               />
             ) : (
@@ -414,7 +414,7 @@ export default function TravelGuideView({
                     style={{ transform: `rotate(${i % 2 === 0 ? -2 : 2}deg)` }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <img src={url} alt={`${guide.title} place photo`} className="h-full w-full object-cover" />
                   </div>
                 ))}
               </div>

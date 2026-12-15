@@ -32,7 +32,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 bg-night-950/80 backdrop-blur-xl backdrop-saturate-150 border-b border-night-800">
         <div className="max-w-[1120px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link href={signedIn ? '/app' : '/'} className="flex items-center gap-2.5" aria-label="FIBI home">
-            <img src="/fibi-mark.png" alt="" className="h-7 w-auto" />
+            <img src="/fibi-mark.png" alt="FIBI" className="h-7 w-auto" />
             <span className="text-[16px] font-semibold tracking-[0.11em] text-mist">FIBI</span>
           </Link>
 

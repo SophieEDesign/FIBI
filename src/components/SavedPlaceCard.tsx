@@ -106,7 +106,7 @@ export default function SavedPlaceCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={item.screenshot_url}
-            alt=""
+            alt={displayTitle}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
             loading="lazy"
             onError={onScreenshotError}
@@ -115,7 +115,7 @@ export default function SavedPlaceCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={getProxiedImageUrl(effectiveThumbnail) || effectiveThumbnail}
-            alt=""
+            alt={displayTitle}
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
             loading="lazy"
             onError={() => setThumbFailed(true)}
