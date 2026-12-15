@@ -79,6 +79,8 @@ export interface Itinerary {
   directory_featured?: boolean | null
   /** Starter example seeded on signup; excluded from activation metrics */
   is_example?: boolean
+  /** When true, active share links may show trip cost totals (place figures only). */
+  share_costs_visible?: boolean
   created_at: string
 }
 

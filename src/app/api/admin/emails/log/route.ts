@@ -43,61 +43,52 @@ export async function GET(request: NextRequest) {
 
     const admin = getAdminSupabase()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const applyFilters = (query: any) => {
-      let next = query
-      if (templateSlug) next = next.eq('template_slug', templateSlug)
-      if (campaignId) next = next.eq('campaign_id', campaignId)
-      if (automationId) next = next.eq('automation_id', automationId)
-      if (userId) next = next.eq('user_id', userId)
-      if (statusFilter === 'sent' || statusFilter === 'failed') next = next.eq('status', statusFilter)
-      if (outcome === 'opened') next = next.not('opened_at', 'is', null)
-      if (outcome === 'bounced') next = next.not('bounced_at', 'is', null)
-      if (outcome === 'unsubscribed') next = next.not('unsubscribed_at', 'is', null)
-      return next
+    type LogQueryResult = {
+      data: EmailLogRow[] | null
+      error: { message?: string } | null
+      count: number | null
+    }
+
+    const buildLogQuery = (columns: string) => {
+      let query = admin.from('email_logs').select(columns, { count: 'exact' })
+      if (templateSlug) query = query.eq('template_slug', templateSlug)
+      if (campaignId) query = query.eq('campaign_id', campaignId)
+      if (automationId) query = query.eq('automation_id', automationId)
+      if (userId) query = query.eq('user_id', userId)
+      if (statusFilter === 'sent' || statusFilter === 'failed') query = query.eq('status', statusFilter)
+      if (outcome === 'opened') query = query.not('opened_at', 'is', null)
+      if (outcome === 'bounced') query = query.not('bounced_at', 'is', null)
+      if (outcome === 'unsubscribed') query = query.not('unsubscribed_at', 'is', null)
+      return query.order('sent_at', { ascending: false }).range(offset, offset + limit - 1)
     }
 
     // Prefer error_detail (migration 054); fall back if the column is not on this DB yet
     let logs: EmailLogRow[] | null = null
     let total: number | null = null
 
-    const withDetail = await applyFilters(
-      admin
-        .from('email_logs')
-        .select(
-          'id, user_id, recipient_email, template_slug, automation_id, campaign_id, sent_at, status, resend_email_id, opened_at, bounced_at, complained_at, delivered_at, unsubscribed_at, error_detail',
-          { count: 'exact' }
-        )
-        .order('sent_at', { ascending: false })
-        .range(offset, offset + limit - 1)
-    )
+    const withDetail = (await buildLogQuery(
+      'id, user_id, recipient_email, template_slug, automation_id, campaign_id, sent_at, status, resend_email_id, opened_at, bounced_at, complained_at, delivered_at, unsubscribed_at, error_detail'
+    )) as LogQueryResult
 
     if (
       withDetail.error &&
       typeof withDetail.error.message === 'string' &&
       withDetail.error.message.includes('error_detail')
     ) {
-      const withoutDetail = await applyFilters(
-        admin
-          .from('email_logs')
-          .select(
-            'id, user_id, recipient_email, template_slug, automation_id, campaign_id, sent_at, status, resend_email_id, opened_at, bounced_at, complained_at, delivered_at, unsubscribed_at',
-            { count: 'exact' }
-          )
-          .order('sent_at', { ascending: false })
-          .range(offset, offset + limit - 1)
-      )
+      const withoutDetail = (await buildLogQuery(
+        'id, user_id, recipient_email, template_slug, automation_id, campaign_id, sent_at, status, resend_email_id, opened_at, bounced_at, complained_at, delivered_at, unsubscribed_at'
+      )) as LogQueryResult
       if (withoutDetail.error) {
         console.error('Error fetching email log:', withoutDetail.error)
         return NextResponse.json({ error: 'Failed to fetch log' }, { status: 500 })
       }
-      logs = (withoutDetail.data ?? []) as EmailLogRow[]
+      logs = withoutDetail.data ?? []
       total = withoutDetail.count
     } else if (withDetail.error) {
       console.error('Error fetching email log:', withDetail.error)
       return NextResponse.json({ error: 'Failed to fetch log' }, { status: 500 })
     } else {
-      logs = (withDetail.data ?? []) as EmailLogRow[]
+      logs = withDetail.data ?? []
       total = withDetail.count
     }
 

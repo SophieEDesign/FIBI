@@ -19,12 +19,21 @@ This doc tracks Supabase Performance/Security Advisor findings and how they’re
 
 ### Leaked Password Protection Disabled
 
+- **Status (15 Dec 2026):** Still WARN in Security Advisor — must be enabled in the dashboard (no API toggle from this repo).
 - **What it is:** Supabase Auth can check passwords against HaveIBeenPwned.org to block known-compromised passwords. The Security Advisor warns when this is off.
 - **What to do:** Enable it in the dashboard (cannot be fixed in repo):
-  1. [Supabase Dashboard](https://supabase.com/dashboard) → your project.
+  1. [Supabase Dashboard](https://supabase.com/dashboard) → project `FIBI` (`yjvztlidisxkxkarjfce`).
   2. **Authentication** → **Providers** → **Email** (or **Auth** → **Settings** depending on UI).
   3. Turn on **“Leaked password protection”** / **“Check passwords against HaveIBeenPwned”**.
 - **Ref:** [Password strength and leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+
+### Maps HTTP referrers (Google Cloud — not Supabase)
+
+Add referrers for `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` in Google Cloud Console (see `docs/ENV.md`):
+
+- `https://fibi.world/*`
+- `https://*.vercel.app/*`
+- `http://localhost:3000/*`
 
 ---
 

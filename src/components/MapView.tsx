@@ -574,9 +574,7 @@ export default function MapView() {
     }, 120)
   }
 
-  // Update markers when items change
-  // TODO: Add marker clustering for dense areas (when filtering by itinerary/stage)
-  // Future: Use @googlemaps/markerclusterer for better performance with many markers
+  // Update markers when items change. Dense maps use a light grid cluster.
   useEffect(() => {
     if (!isGoogleLoaded || !mapInstanceRef.current) {
       console.log('MapView: Waiting for Google Maps to load or map instance', { isGoogleLoaded, hasMapInstance: !!mapInstanceRef.current })
@@ -586,7 +584,6 @@ export default function MapView() {
     const map = mapInstanceRef.current
     
     // Filter items with valid coordinates (should already be filtered, but double-check)
-    // Future: Also filter by stage (e.g., show only "Planned" places)
     const itemsWithLocations = filteredItems.filter(item => {
       const lat = item.latitude
       const lng = item.longitude
@@ -605,56 +602,59 @@ export default function MapView() {
       return
     }
 
+    const zoom = map.getZoom?.() ?? 10
+    const useClusters = itemsWithLocations.length > 40 && zoom < 11
+    const cellSize = zoom < 8 ? 1 : zoom < 10 ? 0.35 : 0.12
+
+    type PlotPoint = { item: typeof itemsWithLocations[0]; lat: number; lng: number; count: number }
+    const plotPoints: PlotPoint[] = []
+
+    if (useClusters) {
+      const cells = new Map<string, PlotPoint>()
+      for (const item of itemsWithLocations) {
+        const lat = typeof item.latitude === 'string' ? parseFloat(item.latitude) : Number(item.latitude)
+        const lng = typeof item.longitude === 'string' ? parseFloat(item.longitude) : Number(item.longitude)
+        if (!isFinite(lat) || !isFinite(lng)) continue
+        const key = `${Math.round(lat / cellSize)}_${Math.round(lng / cellSize)}`
+        const existing = cells.get(key)
+        if (existing) {
+          existing.count += 1
+          existing.lat = (existing.lat * (existing.count - 1) + lat) / existing.count
+          existing.lng = (existing.lng * (existing.count - 1) + lng) / existing.count
+        } else {
+          cells.set(key, { item, lat, lng, count: 1 })
+        }
+      }
+      plotPoints.push(...cells.values())
+    } else {
+      for (const item of itemsWithLocations) {
+        const lat = typeof item.latitude === 'string' ? parseFloat(item.latitude) : Number(item.latitude)
+        const lng = typeof item.longitude === 'string' ? parseFloat(item.longitude) : Number(item.longitude)
+        if (!isFinite(lat) || !isFinite(lng)) continue
+        plotPoints.push({ item, lat, lng, count: 1 })
+      }
+    }
+
     // Create markers for each item (only those with valid coordinates)
     const bounds = new window.google.maps.LatLngBounds()
 
-    itemsWithLocations.forEach((item) => {
-      // Handle PostgreSQL numeric type (can be string or number)
-      // Convert to number, handling both string and number types
-      const latValue = item.latitude
-      const lngValue = item.longitude
-      
-      // Convert to number (handles both string and number types)
-      const lat = typeof latValue === 'string' ? parseFloat(latValue) : Number(latValue)
-      const lng = typeof lngValue === 'string' ? parseFloat(lngValue) : Number(lngValue)
-      
-      // Validate that conversion was successful
-      if (isNaN(lat) || isNaN(lng)) {
-        console.warn('MapView: Invalid coordinates for item:', item.id, { 
-          latitude: latValue, 
-          longitude: lngValue, 
-          lat, 
-          lng,
-          latType: typeof latValue,
-          lngType: typeof lngValue
-        })
-        return
-      }
-      
-      // Additional check: ensure values are finite numbers
-      if (!isFinite(lat) || !isFinite(lng)) {
-        console.warn('MapView: Non-finite coordinates for item:', item.id, { lat, lng })
-        return
-      }
+    plotPoints.forEach(({ item, lat, lng, count }) => {
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return
 
-      // Validate coordinate ranges
-      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        console.warn('MapView: Coordinates out of range for item:', item.id, { lat, lng })
-        return
-      }
-
-      console.log('MapView: Creating marker for item:', item.id, { lat, lng, title: item.title })
       const position = new window.google.maps.LatLng(lat, lng)
+      const isCluster = count > 1
 
       // Sky default; gold = liked/saved; orchid = planned
-      const fillColor = item.liked
-        ? '#E0A800'
-        : item.planned
-          ? '#C888D8'
-          : '#2E9EE8'
+      const fillColor = isCluster
+        ? '#1B80C7'
+        : item.liked
+          ? '#E0A800'
+          : item.planned
+            ? '#C888D8'
+            : '#2E9EE8'
       const pinIcon = {
-        path: window.google.maps.SymbolPath?.CIRCLE || 0, // CIRCLE = 0
-        scale: 8,
+        path: window.google.maps.SymbolPath?.CIRCLE || 0,
+        scale: isCluster ? 14 : 8,
         fillColor,
         fillOpacity: 0.92,
         strokeColor: '#FFFFFF',
@@ -666,12 +666,19 @@ export default function MapView() {
         position,
         map,
         icon: pinIcon,
-        title: item.title || 'Saved place',
-        animation: window.google.maps.Animation?.DROP || undefined, // Animation is optional
+        title: isCluster ? `${count} places here` : item.title || 'Saved place',
+        label: isCluster
+          ? { text: String(count), color: '#FFFFFF', fontSize: '11px', fontWeight: '600' }
+          : undefined,
+        animation: isCluster ? undefined : window.google.maps.Animation?.DROP || undefined,
       })
 
-      // Pin tap: select the place and slide its card into view
       marker.addListener('click', () => {
+        if (isCluster) {
+          map.setCenter(position)
+          map.setZoom(Math.min(16, (map.getZoom?.() ?? 10) + 2))
+          return
+        }
         setSelectedItem(item)
         scrollCarouselTo(item.id)
       })

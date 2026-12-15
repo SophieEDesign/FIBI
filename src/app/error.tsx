@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
+import { reportClientError } from '@/lib/client-error-report'
 
 export default function Error({
   error,
@@ -12,16 +13,17 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error('App error:', error)
+    reportClientError(error, error.digest ? `digest:${error.digest}` : 'app-error')
   }, [error])
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gray-50" role="alert" aria-live="assertive">
       <div className="max-w-md w-full text-center">
         <h1 className="text-2xl font-semibold text-gray-900 mb-2">
-          Something went wrong
+          That didn’t work
         </h1>
         <p className="text-gray-600 mb-6" id="error-message">
-          An unexpected error occurred. Please try again.
+          Something unexpected happened. Try again in a moment.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <button

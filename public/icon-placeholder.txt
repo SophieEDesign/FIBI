@@ -1,7 +1,0 @@
-PWA icons (in /public):
-
-- icon-192.png (192×192) — Android / Chrome
-- icon-512.png (512×512) — splash / high-res
-- apple-touch-icon.png (180×180) — iOS home screen
-
-Generated from the FIBI logo (dark indigo + sky→orchid→gold mark).
