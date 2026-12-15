@@ -1790,6 +1790,7 @@ export default function CalendarView({
                   profileChecked={costData.profileChecked}
                   scenarios={costData.scenarios}
                   onScenarioSaved={costData.upsertScenario}
+                  itineraryId={selectedItineraryId}
                 />
               )}
 

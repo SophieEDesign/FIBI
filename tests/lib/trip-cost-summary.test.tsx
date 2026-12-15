@@ -129,4 +129,10 @@ describe('TripCostSummary', () => {
   it('shows nothing for an empty trip', () => {
     expect(render({ places: [] })).toBe('')
   })
+
+  it('offers to add a trip cost when an itinerary is selected', () => {
+    const html = render({ itineraryId: 't1' })
+    expect(html).toMatch(/Add a cost/)
+    expect(html).toMatch(/Travel between places/)
+  })
 })

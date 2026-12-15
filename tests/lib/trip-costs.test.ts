@@ -188,4 +188,52 @@ describe('trip total', () => {
     const total = tripTotal([place('a', null)])
     expect(tripTotalLabel(total)).toBe('Not priced yet')
   })
+
+  it('adds manual trip lines such as flights on top of place costs', () => {
+    const a = priced(durdleDoor)
+    const without = tripTotal([place('a', a, { day: '2026-08-01' })])
+    const withFlight = tripTotal([place('a', a, { day: '2026-08-01' })], {
+      expenses: [
+        {
+          id: 'e1',
+          itineraryId: 't1',
+          kind: 'manual',
+          category: 'flight',
+          label: 'Flights',
+          amountLowPence: 40000,
+          amountHighPence: 40000,
+        },
+      ],
+    })
+    expect(withFlight.totalLowPence).toBe((without.totalLowPence as number) + 40000)
+    expect(withFlight.assumptions.join(' ')).toMatch(/flights/i)
+  })
+
+  it('adds travel between places without blocking a complete place total', () => {
+    const a = priced(durdleDoor)
+    const b = priced(lulworth)
+    const total = tripTotal(
+      [place('a', a, { day: '2026-08-01' }), place('b', b, { day: '2026-08-01' })],
+      {
+        travelLegKeys: ['a:b'],
+        expenses: [
+          {
+            id: 'leg1',
+            itineraryId: 't1',
+            kind: 'travel_leg',
+            category: 'car',
+            label: 'Travel between',
+            amountLowPence: 800,
+            amountHighPence: 1200,
+            fromSavedItemId: 'a',
+            toSavedItemId: 'b',
+          },
+        ],
+      }
+    )
+    expect(total.complete).toBe(true)
+    expect(total.unpricedTravelLegKeys).toEqual([])
+    expect(total.knownLowPence).toBeGreaterThan(800)
+    expect(total.assumptions.join(' ')).toMatch(/travel between places/i)
+  })
 })
