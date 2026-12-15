@@ -71,7 +71,8 @@ export function tripStatus(itinerary: Itinerary): TripBoardStatus {
   }
   if (itinerary.start_date || itinerary.end_date) return 'planned'
   if (itinerary.published_at) return 'shared'
-  return 'to_plan'
+  // No dates yet — inspiration board / someday trip
+  return 'someday'
 }
 
 export function tripStatusMeta(status: TripBoardStatus): { label: string; className: string } {

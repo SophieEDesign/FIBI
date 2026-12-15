@@ -13,27 +13,24 @@ import {
   closestCenter,
   DragEndEvent,
   DragStartEvent,
-  useDraggable,
-  useDroppable,
 } from '@dnd-kit/core'
-import { displayExperienceTitle, getHostname, isMobileDevice } from '@/lib/utils'
-import { getProxiedImageUrl } from '@/lib/image-proxy'
-import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
+import { getHostname, isMobileDevice } from '@/lib/utils'
 import Link from 'next/link'
-import LinkPreview from '@/components/LinkPreview'
-import EmbedPreview from '@/components/EmbedPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import CreateItineraryModal from '@/components/CalendarView/CreateItineraryModal'
+import MoodboardGrid, { MoodboardDragPreview } from '@/components/CalendarView/MoodboardGrid'
+import TripPlanView from '@/components/CalendarView/TripPlanView'
 import PublicBoardDirectoryBar from '@/components/PublicBoardDirectoryBar'
 import VideoFeed from '@/components/VideoFeed'
-import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import TripBoardCard from '@/components/TripBoardCard'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
 import TripCostSummary from '@/components/TripCostSummary'
 import { useCostData } from '@/lib/costing/use-cost-data'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
-import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { matchesTripFilter, pickFeaturedTrip, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { validateTripDates } from '@/lib/trip-days'
+import { reorderTripPlaces as persistReorderTripPlaces } from '@/lib/trip-place-writes'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 
@@ -41,13 +38,6 @@ interface CalendarViewProps {
   user: User
   initialItineraries?: Itinerary[]
   initialItems?: SavedItem[]
-}
-
-interface CalendarDay {
-  date: Date
-  items: SavedItem[]
-  isCurrentMonth: boolean
-  isToday: boolean
 }
 
 export default function CalendarView({
@@ -58,14 +48,16 @@ export default function CalendarView({
   const [items, setItems] = useState<SavedItem[]>(initialItems ?? [])
   const [itineraries, setItineraries] = useState<Itinerary[]>(initialItineraries ?? [])
   const [loading, setLoading] = useState(!(initialItems && initialItineraries))
-  const [currentMonth, setCurrentMonth] = useState(new Date())
   const [activeId, setActiveId] = useState<string | null>(null)
   const [draggedItem, setDraggedItem] = useState<SavedItem | null>(null)
   const [selectedItem, setSelectedItem] = useState<SavedItem | null>(null)
   const [isMobile, setIsMobile] = useState(false)
   const [showCreateItineraryModal, setShowCreateItineraryModal] = useState(false)
   const [newItineraryName, setNewItineraryName] = useState('')
+  const [newTripStart, setNewTripStart] = useState('')
+  const [newTripEnd, setNewTripEnd] = useState('')
   const [creatingItinerary, setCreatingItinerary] = useState(false)
+  const [tripDateError, setTripDateError] = useState<string | null>(null)
   const [showShareModal, setShowShareModal] = useState(false)
   const [shareStep, setShareStep] = useState<'choose' | 'link'>('choose')
   const [shareType, setShareType] = useState<'copy' | 'collaborate'>('copy')
@@ -97,21 +89,11 @@ export default function CalendarView({
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [newCommentBody, setNewCommentBody] = useState('')
   const [postingComment, setPostingComment] = useState(false)
-  const [unplannedLocationFilters, setUnplannedLocationFilters] = useState<string[]>([])
-  const [unplannedCategoryFilters, setUnplannedCategoryFilters] = useState<string[]>([])
-  const [unplannedViewMode, setUnplannedViewMode] = useState<'grid' | 'list'>('grid')
-  const [tripContentView, setTripContentView] = useState<'board' | 'videos'>('board')
+  const [tripContentView, setTripContentView] = useState<'board' | 'plan' | 'videos'>('board')
   const [boardSort, setBoardSort] = useState<'position' | 'title' | 'date-added' | 'category'>('position')
   const [boardGroupBy, setBoardGroupBy] = useState<'none' | 'category' | 'location' | 'liked' | 'planned'>('none')
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false)
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false)
-  const [isUnplannedExpanded, setIsUnplannedExpanded] = useState(false) // Mobile dropdown state
   const [tripPickerOpen, setTripPickerOpen] = useState(false) // Mobile trip switcher overlay
   const [tripBoardFilter, setTripBoardFilter] = useState<TripBoardFilter>('all')
-  const [locationSearch, setLocationSearch] = useState('')
-  const [categorySearch, setCategorySearch] = useState('')
-  const locationDropdownRef = useRef<HTMLDivElement>(null)
-  const categoryDropdownRef = useRef<HTMLDivElement>(null)
   const supabase = createClient()
   const searchParams = useSearchParams()
   const costData = useCostData(user?.id)
@@ -356,7 +338,10 @@ export default function CalendarView({
     }
   }
 
-  const createItinerary = async (name: string) => {
+  const createItinerary = async (
+    name: string,
+    dates?: { start_date: string | null; end_date: string | null }
+  ) => {
     if (!user || !name.trim()) return null
 
     try {
@@ -365,6 +350,8 @@ export default function CalendarView({
         .insert({
           user_id: user.id,
           name: name.trim(),
+          start_date: dates?.start_date || null,
+          end_date: dates?.end_date || null,
         })
         .select()
         .single()
@@ -384,15 +371,27 @@ export default function CalendarView({
 
   const handleCreateItinerary = async () => {
     if (!newItineraryName.trim()) return
+    const err = validateTripDates(newTripStart || null, newTripEnd || null)
+    if (err) {
+      setTripDateError(err)
+      return
+    }
 
     setCreatingItinerary(true)
-    const newItinerary = await createItinerary(newItineraryName)
+    const newItinerary = await createItinerary(newItineraryName, {
+      start_date: newTripStart || null,
+      end_date: newTripEnd || null,
+    })
     setCreatingItinerary(false)
 
     if (newItinerary) {
       setSelectedItineraryId(newItinerary.id)
       setShowCreateItineraryModal(false)
       setNewItineraryName('')
+      setNewTripStart('')
+      setNewTripEnd('')
+      setTripDateError(null)
+      if (newTripStart && newTripEnd) setTripContentView('plan')
     }
   }
 
@@ -582,6 +581,12 @@ export default function CalendarView({
 
   const saveTripDates = async () => {
     if (!user || !selectedItineraryId) return
+    const err = validateTripDates(editTripStart || null, editTripEnd || null)
+    if (err) {
+      setTripDateError(err)
+      return
+    }
+    setTripDateError(null)
     setSavingTripDates(true)
     try {
       const { error } = await supabase
@@ -863,119 +868,7 @@ export default function CalendarView({
     return { flat: sorted }
   }, [selectedItineraryId, tripPlacesOrdered, boardSort, boardGroupBy])
 
-  // Generate calendar days for current month (kept for reference but not rendered in new UI)
-  const calendarDays = useMemo(() => {
-    const year = currentMonth.getFullYear()
-    const month = currentMonth.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    const startDate = new Date(firstDay)
-    startDate.setDate(startDate.getDate() - startDate.getDay()) // Start from Sunday
-
-    const days: CalendarDay[] = []
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    for (let i = 0; i < 42; i++) {
-      const date = new Date(startDate)
-      date.setDate(startDate.getDate() + i)
-      const dateStr = date.toISOString().split('T')[0]
-      const dateObj = new Date(date)
-      dateObj.setHours(0, 0, 0, 0)
-
-      const dayItems = filteredItems.filter((item) => {
-        if (!item.planned_date) return false
-        const plannedDate = new Date(item.planned_date)
-        plannedDate.setHours(0, 0, 0, 0)
-        return plannedDate.getTime() === dateObj.getTime()
-      })
-
-      days.push({
-        date: dateObj,
-        items: dayItems,
-        isCurrentMonth: date.getMonth() === month,
-        isToday: dateObj.getTime() === today.getTime(),
-      })
-    }
-
-    return days
-  }, [currentMonth, filteredItems])
-
-  // Get unplanned items (items without planned_date) with filtering
-  // Show ALL unplanned items regardless of itinerary, but respect the filter dropdowns
-  // Apply all active filters with AND logic (items must match all active filter types)
-  const unplannedItems = useMemo(() => {
-    // Use all items, not filteredItems, so we show all unplanned items regardless of itinerary
-    let unplanned = items.filter((item) => !item.planned_date)
-    
-    // Apply location filter (if any locations selected)
-    if (unplannedLocationFilters.length > 0) {
-      unplanned = unplanned.filter((item) => {
-        const itemLocations = [
-          item.location_city?.toLowerCase(),
-          item.location_country?.toLowerCase(),
-          item.place_name?.toLowerCase(),
-          item.formatted_address?.toLowerCase(),
-        ].filter(Boolean)
-        
-        return unplannedLocationFilters.some((filterValue) => {
-          const filterLower = filterValue.toLowerCase()
-          return itemLocations.some((loc) => loc && (loc === filterLower || loc.includes(filterLower)))
-        })
-      })
-    }
-    
-    // Apply category filter (if any categories selected)
-    if (unplannedCategoryFilters.length > 0) {
-      unplanned = unplanned.filter((item) => {
-        if (!item.category) return false
-        const category = item.category // Store in local variable for type narrowing
-        try {
-          const categories = JSON.parse(category)
-          const categoryArray = Array.isArray(categories) ? categories : [categories]
-          const itemCategories = categoryArray.map((cat: string) => cat.toLowerCase())
-          return unplannedCategoryFilters.some((filterValue) =>
-            itemCategories.includes(filterValue.toLowerCase())
-          )
-        } catch {
-          return unplannedCategoryFilters.some((filterValue) =>
-            category.toLowerCase() === filterValue.toLowerCase()
-          )
-        }
-      })
-    }
-    
-    return unplanned
-  }, [items, unplannedLocationFilters, unplannedCategoryFilters])
-
-  // Extract unique filter values from ALL unplanned items (not just current itinerary)
-  const filterOptions = useMemo(() => {
-    const locations = new Set<string>()
-    const categories = new Set<string>()
-    
-    items
-      .filter((item) => !item.planned_date)
-      .forEach((item) => {
-        if (item.location_city) locations.add(item.location_city)
-        if (item.location_country) locations.add(item.location_country)
-        if (item.place_name) locations.add(item.place_name)
-        
-        if (item.category) {
-          try {
-            const cats = JSON.parse(item.category)
-            const catArray = Array.isArray(cats) ? cats : [cats]
-            catArray.forEach((cat: string) => categories.add(cat))
-          } catch {
-            categories.add(item.category)
-          }
-        }
-      })
-    
-    return {
-      locations: Array.from(locations).sort(),
-      categories: Array.from(categories).sort(),
-    }
-  }, [items])
+  const boardDragEnabled = boardSort === 'position' && boardGroupBy === 'none'
 
   const handleDragStart = (event: DragStartEvent) => {
     const { active } = event
@@ -984,119 +877,16 @@ export default function CalendarView({
     setDraggedItem(item || null)
   }
 
-  // Assign date to item (used for both drag-and-drop and tap-based selection)
-  // If an itinerary is selected, also assign the item to that itinerary
-  // When assigning a date: set status to "Planned"
-  // When removing date: set status to "To plan"
-  const assignDateToItem = async (itemId: string, dateStr: string | null) => {
-    try {
-      // Parse current status from item
-      const item = items.find(i => i.id === itemId)
-      let currentStatuses: string[] = []
-      if (item?.status) {
-        try {
-          const parsed = JSON.parse(item.status)
-          currentStatuses = Array.isArray(parsed) ? parsed : [parsed]
-        } catch {
-          currentStatuses = [item.status]
-        }
-      }
-
-      // Update status based on date assignment
-      let newStatuses: string[] = []
-      if (dateStr) {
-        // Assigning date: set status to "Planned"
-        // Remove "To plan" if present, add "Planned" if not present
-        newStatuses = currentStatuses.filter(s => s !== 'To plan')
-        if (!newStatuses.includes('Planned')) {
-          newStatuses.push('Planned')
-        }
-      } else {
-        // Removing date: revert to "To plan"
-        // Remove "Planned" if present, add "To plan" if not present
-        newStatuses = currentStatuses.filter(s => s !== 'Planned')
-        if (!newStatuses.includes('To plan')) {
-          newStatuses.push('To plan')
-        }
-      }
-
-      const updateData: { 
-        planned_date: string | null
-        itinerary_id?: string | null
-        trip_position?: number | null
-        status?: string | null
-      } = {
-        planned_date: dateStr,
-        status: newStatuses.length > 0 ? JSON.stringify(newStatuses) : null,
-      }
-
-      if (selectedItineraryId && dateStr) {
-        updateData.itinerary_id = selectedItineraryId
-        const inTrip = filteredItems.filter((i) => i.itinerary_id === selectedItineraryId && i.id !== itemId)
-        updateData.trip_position = inTrip.length
-      } else if (!dateStr) {
-        updateData.itinerary_id = null
-        updateData.trip_position = null
-      }
-
-      const { error } = await supabase
-        .from('saved_items')
-        .update(updateData)
-        .eq('id', itemId)
-
-      if (error) throw error
-
-      // Optimistic update
-      setItems((prev) =>
-        prev.map((it) =>
-          it.id === itemId
-            ? {
-                ...it,
-                planned_date: dateStr,
-                status: updateData.status || null,
-                itinerary_id: updateData.itinerary_id ?? it.itinerary_id,
-                trip_position: updateData.trip_position ?? it.trip_position,
-              }
-            : it
-        )
-      )
-    } catch (error) {
-      console.error('Error updating planned date:', error)
-      loadItems() // Reload on error
-    }
-  }
-
-  // Reorder trip places: update trip_position for affected items
   const reorderTripPlaces = async (itemId: string, newIndex: number) => {
-    if (!selectedItineraryId || newIndex < 0) return
-    const ordered = tripPlacesOrdered
-    const oldIndex = ordered.findIndex((i) => i.id === itemId)
-    if (oldIndex === -1 || oldIndex === newIndex) return
-
-    const reordered = [...ordered]
-    const [removed] = reordered.splice(oldIndex, 1)
-    reordered.splice(newIndex, 0, removed)
-
-    // Optimistic update
-    setItems((prev) =>
-      prev.map((it) => {
-        const pos = reordered.findIndex((r) => r.id === it.id)
-        if (pos === -1) return it
-        return { ...it, trip_position: pos }
-      })
-    )
-
-    try {
-      for (let i = 0; i < reordered.length; i++) {
-        await supabase
-          .from('saved_items')
-          .update({ trip_position: i })
-          .eq('id', reordered[i].id)
-      }
-    } catch (err) {
-      console.error('Error reordering trip places:', err)
-      loadItems()
-    }
+    if (!selectedItineraryId) return
+    await persistReorderTripPlaces({
+      supabase,
+      tripPlacesOrdered,
+      setItems,
+      itemId,
+      newIndex,
+      onError: loadItems,
+    })
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -1104,105 +894,32 @@ export default function CalendarView({
     setActiveId(null)
     setDraggedItem(null)
 
-    if (!over) return
+    if (!over || !selectedItineraryId || !boardDragEnabled) return
 
     const itemId = active.id as string
     const overId = over.id as string
 
-    // Trip moodboard: reorder by dropping on another place or on the moodboard drop zone
-    if (selectedItineraryId) {
-      if (overId === 'moodboard') {
-        // Dropped on the board (end of list)
-        await reorderTripPlaces(itemId, tripPlacesOrdered.length - 1)
-        return
-      }
-      const newIndex = tripPlacesOrdered.findIndex((i) => i.id === overId)
-      if (newIndex !== -1) {
-        await reorderTripPlaces(itemId, newIndex)
-      }
+    if (overId === 'moodboard') {
+      await reorderTripPlaces(itemId, tripPlacesOrdered.length - 1)
       return
     }
-
-    // Legacy: date assignment (kept for any remaining flows; can be removed if unused)
-    if (overId === 'unplanned') {
-      await assignDateToItem(itemId, null)
-      return
-    }
-    if (typeof overId === 'string' && overId.startsWith('date-')) {
-      const dateStr = overId.replace('date-', '')
-      await assignDateToItem(itemId, dateStr)
+    const newIndex = tripPlacesOrdered.findIndex((i) => i.id === overId)
+    if (newIndex !== -1) {
+      await reorderTripPlaces(itemId, newIndex)
     }
   }
 
-  const monthNames = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ]
-
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-  const navigateMonth = (direction: 'prev' | 'next') => {
-    setCurrentMonth((prev) => {
-      const newDate = new Date(prev)
-      if (direction === 'prev') {
-        newDate.setMonth(prev.getMonth() - 1)
-      } else {
-        newDate.setMonth(prev.getMonth() + 1)
-      }
-      return newDate
-    })
-  }
-
-  const goToToday = () => {
-    setCurrentMonth(new Date())
-  }
-
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (locationDropdownRef.current && !locationDropdownRef.current.contains(event.target as Node)) {
-        setShowLocationDropdown(false)
-      }
-      if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(event.target as Node)) {
-        setShowCategoryDropdown(false)
-      }
-    }
-
-    if (showLocationDropdown || showCategoryDropdown) {
-      document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [showLocationDropdown, showCategoryDropdown])
-
-  const hasPlacesNoTrips = !loading && items.length > 0 && itineraries.length === 0
+    const hasPlacesNoTrips = !loading && items.length > 0 && itineraries.length === 0
 
   const filteredItineraries = useMemo(
     () => itineraries.filter((t) => matchesTripFilter(t, tripBoardFilter, user?.id)),
     [itineraries, tripBoardFilter, user?.id]
   )
 
-  const featuredItinerary = useMemo(() => {
-    // Prefer an upcoming dated trip; otherwise keep list order (created_at) so the
-    // featured card does not jump when place counts change.
-    const today = new Date()
-    today.setHours(12, 0, 0, 0)
-    const upcoming = filteredItineraries.find((t) => {
-      if (!t.start_date) return false
-      const [y, m, d] = t.start_date.split('-').map(Number)
-      return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0) >= today
-    })
-    return upcoming || filteredItineraries[0] || null
-  }, [filteredItineraries])
+  const featuredItinerary = useMemo(
+    () => pickFeaturedTrip(filteredItineraries, items),
+    [filteredItineraries, items]
+  )
 
   const gridItineraries = useMemo(
     () => filteredItineraries.filter((t) => t.id !== featuredItinerary?.id),
@@ -1226,7 +943,7 @@ export default function CalendarView({
               onClick={() => setShowCreateItineraryModal(true)}
               className="inline-block bg-accent text-white px-8 py-3 rounded-full font-medium hover:bg-accent-hover shadow-soft transition-colors duration-fast"
             >
-              Create your first trip
+              Start a new trip
             </button>
           </div>
         )}
@@ -1237,10 +954,10 @@ export default function CalendarView({
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="min-w-0">
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-charcoal">
-                  Trips & boards
+                  Trips
                 </h1>
                 <p className="mt-1.5 text-sm sm:text-base text-secondary max-w-md leading-relaxed">
-                  Organise places into boards for trips, weekends away and someday ideas.
+                  Organise places into trips, weekends away and someday ideas.
                 </p>
               </div>
               <button
@@ -1521,8 +1238,8 @@ export default function CalendarView({
                 <div className="rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-6 py-12 text-center shadow-soft">
                   <p className="text-secondary">
                     {tripBoardFilter === 'all'
-                      ? 'No trips yet. Create one to get started.'
-                      : 'Nothing in this filter yet.'}
+                      ? 'No trips yet. Start with somewhere you want to go.'
+                      : 'Nothing here yet.'}
                   </p>
                   {tripBoardFilter !== 'all' && (
                     <button
@@ -1588,14 +1305,6 @@ export default function CalendarView({
 
         {!hasPlacesNoTrips && selectedItineraryId && (
         <>
-        {/* Drag and drop — only while a trip board is open */}
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-        >
-            <>
               {/* Trip cover hero: reduced height, image only (title moved below) */}
               {(() => {
                 const trip = itineraries.find((t) => t.id === selectedItineraryId)
@@ -1705,14 +1414,20 @@ export default function CalendarView({
                         <input
                           type="date"
                           value={editTripStart}
-                          onChange={(e) => setEditTripStart(e.target.value)}
+                          onChange={(e) => {
+                            setEditTripStart(e.target.value)
+                            setTripDateError(validateTripDates(e.target.value || null, editTripEnd || null))
+                          }}
                           className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
                         />
                         <span className="text-gray-400">–</span>
                         <input
                           type="date"
                           value={editTripEnd}
-                          onChange={(e) => setEditTripEnd(e.target.value)}
+                          onChange={(e) => {
+                            setEditTripEnd(e.target.value)
+                            setTripDateError(validateTripDates(editTripStart || null, e.target.value || null))
+                          }}
                           className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
                         />
                         <button
@@ -1721,12 +1436,13 @@ export default function CalendarView({
                           disabled={savingTripDates}
                           className="text-sm font-medium text-gray-700 hover:text-gray-900"
                         >
-                          {savingTripDates ? 'Saving…' : 'Save'}
+                          {savingTripDates ? 'Saving…' : 'Save dates'}
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             setEditingTripDates(false)
+                            setTripDateError(null)
                             setEditTripStart(trip.start_date || '')
                             setEditTripEnd(trip.end_date || '')
                           }}
@@ -1735,6 +1451,9 @@ export default function CalendarView({
                           Cancel
                         </button>
                       </div>
+                      {tripDateError && (
+                        <p className="mt-2 text-sm text-red-600">{tripDateError}</p>
+                      )}
                     </div>
                   )
                 }
@@ -1919,11 +1638,12 @@ export default function CalendarView({
                 )
               })()}
 
-              {/* Board / Videos tabs - when a trip is selected */}
-              <div className="mb-4 flex items-center gap-2">
+              {/* Board / Plan / Videos */}
+              <div className="mb-4 flex items-center gap-2 flex-wrap">
                 <button
+                  type="button"
                   onClick={() => setTripContentView('board')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     tripContentView === 'board'
                       ? 'bg-accent text-white'
                       : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
@@ -1932,8 +1652,20 @@ export default function CalendarView({
                   Board
                 </button>
                 <button
+                  type="button"
+                  onClick={() => setTripContentView('plan')}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+                    tripContentView === 'plan'
+                      ? 'bg-accent text-white'
+                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  Plan
+                </button>
+                <button
+                  type="button"
                   onClick={() => setTripContentView('videos')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     tripContentView === 'videos'
                       ? 'bg-accent text-white'
                       : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
@@ -1950,20 +1682,39 @@ export default function CalendarView({
                   videoOnly={isMobile}
                   autoOpenFullScreen={isMobile}
                 />
+              ) : tripContentView === 'plan' && selectedItinerary ? (
+                <TripPlanView
+                  trip={selectedItinerary}
+                  places={tripPlacesOrdered}
+                  setItems={setItems}
+                  onSelectItem={setSelectedItem}
+                  onReload={loadItems}
+                  onRequestEditDates={() => {
+                    setEditingTripDates(true)
+                    setEditTripStart(selectedItinerary.start_date || '')
+                    setEditTripEnd(selectedItinerary.end_date || '')
+                    setTripDateError(null)
+                  }}
+                  canEdit
+                />
               ) : (
-                <>
-                  {/* Moodboard - primary visual focus with clean spacing */}
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                >
                   {tripPlacesOrdered.length === 0 && (
                     <div className="max-w-xl mx-auto text-center py-14 md:py-20">
-                      <h2 className="text-2xl md:text-3xl font-medium text-[#1f2937] mb-3 leading-tight">
+                      <h2 className="text-2xl md:text-3xl font-medium text-charcoal mb-3 leading-tight">
                         Start shaping this trip.
                       </h2>
-                      <p className="text-base text-[#6b7280] mb-8 leading-relaxed">
+                      <p className="text-base text-secondary mb-8 leading-relaxed">
                         Add places to build your board.
                       </p>
                       <Link
                         href={selectedItineraryId ? `/app/add?itinerary_id=${selectedItineraryId}` : '/app/add'}
-                        className="inline-block bg-[#1f2937] text-white px-8 py-3 rounded-xl font-medium hover:opacity-90 shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-opacity"
+                        className="inline-block bg-accent text-white px-8 py-3 rounded-full font-medium hover:bg-accent-hover transition-colors"
                       >
                         Add a place
                       </Link>
@@ -1971,11 +1722,10 @@ export default function CalendarView({
                   )}
 
                   {tripPlacesOrdered.length > 0 && (
-                    <div className="mt-8">
-                      {/* Sort and Group toolbar */}
+                    <div className="mt-4">
                       <div className="flex flex-wrap items-center gap-3 mb-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-600">Sort:</span>
+                          <span className="text-sm font-medium text-gray-600">Sort</span>
                           <select
                             value={boardSort}
                             onChange={(e) => setBoardSort(e.target.value as 'position' | 'title' | 'date-added' | 'category')}
@@ -1988,7 +1738,7 @@ export default function CalendarView({
                           </select>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-600">Group:</span>
+                          <span className="text-sm font-medium text-gray-600">Group</span>
                           <select
                             value={boardGroupBy}
                             onChange={(e) => setBoardGroupBy(e.target.value as 'none' | 'category' | 'location' | 'liked' | 'planned')}
@@ -1998,14 +1748,18 @@ export default function CalendarView({
                             <option value="category">Category</option>
                             <option value="location">Location</option>
                             <option value="liked">Liked</option>
-                            <option value="planned">Planned</option>
+                            <option value="planned">Ready</option>
                           </select>
                         </div>
+                        {!boardDragEnabled && (
+                          <p className="text-xs text-secondary w-full sm:w-auto">
+                            Drag to reorder when sorted by order on board.
+                          </p>
+                        )}
                       </div>
                       <MoodboardGrid
                         boardDisplay={boardDisplay}
                         activeId={activeId}
-                        draggedItem={draggedItem}
                         onSelect={(item) => setSelectedItem(item)}
                         onToggleIcon={handleToggleIcon}
                         onThumbnailPersisted={(itemId, thumbnailUrl) => {
@@ -2016,340 +1770,15 @@ export default function CalendarView({
                           )
                         }}
                         isMobile={isMobile}
+                        dragEnabled={boardDragEnabled}
                       />
                     </div>
                   )}
-                </>
+                  <DragOverlay>
+                    {draggedItem ? <MoodboardDragPreview item={draggedItem} /> : null}
+                  </DragOverlay>
+                </DndContext>
               )}
-            </>
-
-          {/* REMOVED: Unplanned section and calendar grid - replaced by trip moodboard / all grid above */}
-          {false && (
-            <>
-            <div className="mb-4 flex items-center gap-3 flex-wrap">
-              {/* Location Filter Dropdown */}
-              {filterOptions.locations.length > 0 && (
-                <div className="relative" ref={locationDropdownRef}>
-                  <button
-                    onClick={() => {
-                      setShowLocationDropdown(!showLocationDropdown)
-                      setShowCategoryDropdown(false)
-                    }}
-                    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    <span>Location</span>
-                    {unplannedLocationFilters.length > 0 && (
-                      <span className="px-1.5 py-0.5 text-xs font-medium bg-accent text-white rounded-full">
-                        {unplannedLocationFilters.length}
-                      </span>
-                    )}
-                    <svg 
-                      className={`w-4 h-4 transition-transform ${showLocationDropdown ? 'rotate-180' : ''}`}
-                      fill="none" 
-                      stroke="currentColor" 
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  
-                  {showLocationDropdown && (
-                    <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-300 rounded-lg shadow-lg z-40">
-                      <div className="p-2 border-b border-gray-200">
-                        <input
-                          type="text"
-                          value={locationSearch}
-                          onChange={(e) => setLocationSearch(e.target.value)}
-                          placeholder="Search locations..."
-                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-sky-400 focus:border-transparent"
-                          autoFocus
-                        />
-                      </div>
-                      <div className="max-h-64 overflow-y-auto p-2">
-                        <button
-                          onClick={() => {
-                            setUnplannedLocationFilters([])
-                            setLocationSearch('')
-                          }}
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                            unplannedLocationFilters.length === 0
-                              ? 'bg-accent text-white'
-                              : 'hover:bg-gray-100 text-gray-700'
-                          }`}
-                        >
-                          All Locations
-                        </button>
-                        {filterOptions.locations
-                          .filter((loc) => 
-                            loc.toLowerCase().includes(locationSearch.toLowerCase())
-                          )
-                          .map((option) => {
-                            const isSelected = unplannedLocationFilters.includes(option)
-                            return (
-                              <button
-                                key={option}
-                                onClick={() => {
-                                  if (isSelected) {
-                                    setUnplannedLocationFilters(unplannedLocationFilters.filter(v => v !== option))
-                                  } else {
-                                    setUnplannedLocationFilters([...unplannedLocationFilters, option])
-                                  }
-                                }}
-                                className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors flex items-center gap-2 ${
-                                  isSelected
-                                    ? 'bg-accent text-white'
-                                    : 'hover:bg-gray-100 text-gray-700'
-                                }`}
-                              >
-                                <svg
-                                  className={`w-4 h-4 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M5 13l4 4L19 7"
-                                  />
-                                </svg>
-                                {option}
-                              </button>
-                            )
-                          })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Category Filter Dropdown */}
-              {filterOptions.categories.length > 0 && (
-                <div className="relative" ref={categoryDropdownRef}>
-                  <button
-                    onClick={() => {
-                      setShowCategoryDropdown(!showCategoryDropdown)
-                      setShowLocationDropdown(false)
-                    }}
-                    className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    <span>Category</span>
-                    {unplannedCategoryFilters.length > 0 && (
-                      <span className="px-1.5 py-0.5 text-xs font-medium bg-accent text-white rounded-full">
-                        {unplannedCategoryFilters.length}
-                      </span>
-                    )}
-                    <svg 
-                      className={`w-4 h-4 transition-transform ${showCategoryDropdown ? 'rotate-180' : ''}`}
-                      fill="none" 
-                      stroke="currentColor" 
-                      viewBox="0 0 24 24"
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  
-                  {showCategoryDropdown && (
-                    <div className="absolute top-full left-0 mt-1 w-64 bg-white border border-gray-300 rounded-lg shadow-lg z-40">
-                      <div className="p-2 border-b border-gray-200">
-                        <input
-                          type="text"
-                          value={categorySearch}
-                          onChange={(e) => setCategorySearch(e.target.value)}
-                          placeholder="Search categories..."
-                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-sky-400 focus:border-transparent"
-                          autoFocus
-                        />
-                      </div>
-                      <div className="max-h-64 overflow-y-auto p-2">
-                        <button
-                          onClick={() => {
-                            setUnplannedCategoryFilters([])
-                            setCategorySearch('')
-                          }}
-                          className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                            unplannedCategoryFilters.length === 0
-                              ? 'bg-accent text-white'
-                              : 'hover:bg-gray-100 text-gray-700'
-                          }`}
-                        >
-                          All Categories
-                        </button>
-                        {filterOptions.categories
-                          .filter((cat) => 
-                            cat.toLowerCase().includes(categorySearch.toLowerCase())
-                          )
-                          .map((option) => {
-                            const isSelected = unplannedCategoryFilters.includes(option)
-                            return (
-                              <button
-                                key={option}
-                                onClick={() => {
-                                  if (isSelected) {
-                                    setUnplannedCategoryFilters(unplannedCategoryFilters.filter(v => v !== option))
-                                  } else {
-                                    setUnplannedCategoryFilters([...unplannedCategoryFilters, option])
-                                  }
-                                }}
-                                className={`w-full text-left px-3 py-2 text-sm rounded-md transition-colors flex items-center gap-2 ${
-                                  isSelected
-                                    ? 'bg-accent text-white'
-                                    : 'hover:bg-gray-100 text-gray-700'
-                                }`}
-                              >
-                                <svg
-                                  className={`w-4 h-4 ${isSelected ? 'opacity-100' : 'opacity-0'}`}
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M5 13l4 4L19 7"
-                                  />
-                                </svg>
-                                {option}
-                              </button>
-                            )
-                          })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Selected Filters Display */}
-              {(unplannedLocationFilters.length > 0 || unplannedCategoryFilters.length > 0) && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  {unplannedLocationFilters.map((loc) => (
-                    <span
-                      key={loc}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-accent text-white rounded-full"
-                    >
-                      {loc}
-                      <button
-                        onClick={() => setUnplannedLocationFilters(unplannedLocationFilters.filter(l => l !== loc))}
-                        className="hover:text-gray-300"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  {unplannedCategoryFilters.map((cat) => (
-                    <span
-                      key={cat}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-accent text-white rounded-full"
-                    >
-                      {cat}
-                      <button
-                        onClick={() => setUnplannedCategoryFilters(unplannedCategoryFilters.filter(c => c !== cat))}
-                        className="hover:text-gray-300"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  <button
-                    onClick={() => {
-                      setUnplannedLocationFilters([])
-                      setUnplannedCategoryFilters([])
-                    }}
-                    className="text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors"
-                  >
-                    Clear all
-                  </button>
-                </div>
-              )}
-            </div>
-            
-            {/* Unplanned Items Display - Hidden on mobile when collapsed */}
-            {(!isMobile || isUnplannedExpanded) && (
-              <>
-                {unplannedItems.length > 0 ? (
-                  <UnplannedDropZone viewMode={unplannedViewMode}>
-                    {unplannedViewMode === 'list' ? (
-                      <div className="space-y-2">
-                        {unplannedItems.map((item) => (
-                          <PlaceListItem
-                            key={item.id}
-                            item={item}
-                            isDragging={activeId === item.id}
-                            onSelect={() => setSelectedItem(item)}
-                            onAssignDate={undefined}
-                            isMobile={isMobile}
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      unplannedItems.map((item) => (
-                        <PlaceCard
-                          key={item.id}
-                          item={item}
-                          isDragging={activeId === item.id}
-                          onSelect={() => setSelectedItem(item)}
-                          onAssignDate={undefined}
-                          isMobile={isMobile}
-                        />
-                      ))
-                    )}
-                  </UnplannedDropZone>
-                ) : (
-                  <div className="p-8 border-2 border-dashed border-gray-300 rounded-lg text-center">
-                    <p className="text-sm text-gray-600">
-                      {(unplannedLocationFilters.length === 0 && unplannedCategoryFilters.length === 0)
-                        ? 'No unplanned places. All places are scheduled!'
-                        : 'No items match the selected filters'}
-                    </p>
-                  </div>
-                )}
-              </>
-            )}
-          </>
-        )}
-
-          {/* Drag Overlay - matches MoodboardCard styling */}
-          <DragOverlay>
-            {draggedItem ? (
-              <div className="w-44 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xl opacity-95 cursor-grabbing flex flex-col">
-                <div className="aspect-[4/5] relative bg-gray-100">
-                  {draggedItem.screenshot_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={draggedItem.screenshot_url}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : draggedItem.thumbnail_url &&
-                    !getProxiedImageUrl(draggedItem.thumbnail_url)?.startsWith('/api/image-proxy') ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={getProxiedImageUrl(draggedItem.thumbnail_url) || draggedItem.thumbnail_url}
-                      alt=""
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0">
-                      <EmbedPreview
-                        url={draggedItem.url}
-                        thumbnailUrl={null}
-                        platform={draggedItem.platform}
-                        displayTitle={displayExperienceTitle(draggedItem)}
-                      />
-                    </div>
-                  )}
-                </div>
-                <div className="px-3 py-2 border-t border-gray-100 flex-shrink-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
-                    {displayExperienceTitle(draggedItem)}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
         </>
         )}
 
@@ -2369,11 +1798,25 @@ export default function CalendarView({
           isOpen={showCreateItineraryModal}
           name={newItineraryName}
           onNameChange={setNewItineraryName}
+          startDate={newTripStart}
+          endDate={newTripEnd}
+          onStartDateChange={(v) => {
+            setNewTripStart(v)
+            setTripDateError(validateTripDates(v || null, newTripEnd || null))
+          }}
+          onEndDateChange={(v) => {
+            setNewTripEnd(v)
+            setTripDateError(validateTripDates(newTripStart || null, v || null))
+          }}
+          dateError={tripDateError}
           creating={creatingItinerary}
           onCreate={handleCreateItinerary}
           onClose={() => {
             setShowCreateItineraryModal(false)
             setNewItineraryName('')
+            setNewTripStart('')
+            setNewTripEnd('')
+            setTripDateError(null)
           }}
         />
 
@@ -2766,568 +2209,3 @@ title: 'Shared trip',
   )
 }
 
-// Moodboard: masonry grid with draggable cards (title + location only, 16px radius)
-type BoardGroup = { label: string; items: SavedItem[] }
-type BoardDisplay = { flat: SavedItem[] } | { groups: BoardGroup[] }
-
-interface MoodboardGridProps {
-  boardDisplay: BoardDisplay
-  activeId: string | null
-  draggedItem: SavedItem | null
-  onSelect: (item: SavedItem) => void
-  onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
-  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
-  isMobile: boolean
-}
-
-const gridClasses = (isOver: boolean, isMobile: boolean) =>
-  `min-h-[200px] rounded-2xl p-4 transition-colors grid gap-3 sm:gap-4 ${isOver ? 'bg-gray-100' : ''} ${
-    isMobile ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
-  }`
-
-function MoodboardGrid({
-  boardDisplay,
-  activeId,
-  draggedItem,
-  onSelect,
-  onToggleIcon,
-  onThumbnailPersisted,
-  isMobile,
-}: MoodboardGridProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: 'moodboard' })
-
-  if ('flat' in boardDisplay) {
-    return (
-      <div
-        ref={setNodeRef}
-        className={gridClasses(isOver, isMobile)}
-      >
-        {boardDisplay.flat.map((item) => (
-          <MoodboardCardWrapper key={item.id} item={item}>
-            <MoodboardCard
-              item={item}
-              isDragging={activeId === item.id}
-              onSelect={() => onSelect(item)}
-              onToggleIcon={onToggleIcon}
-              onThumbnailPersisted={onThumbnailPersisted}
-              isMobile={isMobile}
-            />
-          </MoodboardCardWrapper>
-        ))}
-      </div>
-    )
-  }
-
-  // Grouped: separate sections with label and extra spacing
-  return (
-    <div ref={setNodeRef} className="space-y-8">
-      {boardDisplay.groups.map((group) => (
-        <div key={group.label} className="rounded-2xl border border-gray-200/80 bg-gray-50/50 p-4 sm:p-5">
-          <h3 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3 sm:mb-4">
-            {group.label}
-          </h3>
-          <div className={gridClasses(false, isMobile)}>
-            {group.items.map((item) => (
-              <MoodboardCardWrapper key={item.id} item={item}>
-                <MoodboardCard
-                  item={item}
-                  isDragging={activeId === item.id}
-                  onSelect={() => onSelect(item)}
-                  onToggleIcon={onToggleIcon}
-                  onThumbnailPersisted={onThumbnailPersisted}
-                  isMobile={isMobile}
-                />
-              </MoodboardCardWrapper>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function MoodboardCardWrapper({ item, children }: { item: SavedItem; children: React.ReactNode }) {
-  const { setNodeRef } = useDroppable({ id: item.id })
-  return (
-    <div ref={setNodeRef} className="min-w-0">
-      {children}
-    </div>
-  )
-}
-
-interface MoodboardCardProps {
-  item: SavedItem
-  isDragging: boolean
-  onSelect: () => void
-  onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
-  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
-  isMobile: boolean
-}
-
-function MoodboardCard({
-  item,
-  isDragging,
-  onSelect,
-  onToggleIcon,
-  onThumbnailPersisted,
-  isMobile,
-}: MoodboardCardProps) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({ id: item.id })
-  const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined
-  const title = displayExperienceTitle(item)
-  const isLiked = item.liked ?? false
-  const isPlanned = item.planned ?? false
-  const both = isLiked && isPlanned
-  const locationStr = item.formatted_address ||
-    (item.location_city && item.location_country ? `${item.location_city}, ${item.location_country}` : item.location_city || item.location_country) || null
-  const [thumbFailed, setThumbFailed] = useState(false)
-
-  useEffect(() => {
-    setThumbFailed(false)
-  }, [item.id, item.thumbnail_url, item.screenshot_url])
-
-  // Signed social CDN links expire. Prefer hosted screenshots / thumbs, then pull a
-  // fresh preview and rehost it so the board keeps a durable image.
-  const thumbnailIsExpiredCdn = Boolean(
-    item.thumbnail_url && getProxiedImageUrl(item.thumbnail_url)?.startsWith('/api/image-proxy')
-  )
-  const showScreenshot = Boolean(item.screenshot_url)
-  const showThumbnail = Boolean(item.thumbnail_url && !thumbnailIsExpiredCdn && !thumbFailed)
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      onClick={(e) => { e.stopPropagation(); onSelect() }}
-      className={`aspect-[4/5] bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md hover:border-gray-200 transition-all cursor-pointer flex flex-col min-w-0 ${isDragging ? 'opacity-50' : ''}`}
-    >
-      <div className="flex-1 min-h-0 relative bg-gray-100 overflow-hidden">
-        {showScreenshot ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.screenshot_url!}
-            alt={title}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
-          />
-        ) : showThumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url!}
-            alt={title}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
-            onError={() => setThumbFailed(true)}
-          />
-        ) : (
-          <div className="absolute inset-0">
-            <EmbedPreview
-              url={item.url}
-              thumbnailUrl={null}
-              platform={item.platform}
-              displayTitle={title}
-              onImageResolved={(imageUrl) => {
-                void requestPersistThumbnail(item.id, imageUrl).then((durable) => {
-                  if (durable) onThumbnailPersisted?.(item.id, durable)
-                })
-              }}
-            />
-          </div>
-        )}
-        {/* Card state icons: planned (tick) and liked (heart) - always visible, subtle when off */}
-        <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onToggleIcon(item, 'planned')
-            }}
-            className={`flex items-center justify-center w-6 h-6 rounded-full text-white transition-transform duration-200 hover:scale-110 active:scale-95 ${
-              isPlanned ? 'bg-black/50' : 'bg-black/30 hover:bg-black/40'
-            }`}
-            aria-label={isPlanned ? 'Remove planned' : 'Mark as planned'}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isPlanned ? 2.5 : 2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onToggleIcon(item, 'liked')
-            }}
-            className={`flex items-center justify-center rounded-full text-white transition-transform duration-200 hover:scale-110 active:scale-95 ${
-              both ? 'w-5 h-5' : 'w-6 h-6'
-            } ${isLiked ? 'bg-black/50' : 'bg-black/30 hover:bg-black/40'}`}
-            aria-label={isLiked ? 'Remove liked' : 'Mark as liked'}
-          >
-            <svg className={both ? 'w-3.5 h-3.5' : 'w-5 h-5'} fill={isLiked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div className="px-3 py-2 flex-shrink-0 border-t border-gray-100 space-y-0.5">
-        <p className="text-sm font-medium text-gray-900 truncate">{title}</p>
-        {isVideoTypeItem(item) ? (
-          <span className="text-xs text-gray-500">{item.platform}</span>
-        ) : locationStr ? (
-          <p className="text-xs text-gray-500 truncate">{locationStr}</p>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-// Unplanned Drop Zone Component
-function UnplannedDropZone({ children, viewMode }: { children: React.ReactNode; viewMode: 'grid' | 'list' }) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: 'unplanned',
-  })
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`min-h-[100px] p-4 rounded-lg border-2 border-dashed transition-colors ${
-        isOver ? 'border-blue-400 bg-blue-50' : 'border-gray-300 bg-gray-50'
-      } ${viewMode === 'grid' ? 'flex flex-wrap gap-3' : ''}`}
-    >
-      {children}
-    </div>
-  )
-}
-
-// Calendar Day Drop Zone Component
-function CalendarDayDropZone({
-  dateId,
-  day,
-  children,
-}: {
-  dateId: string
-  day: CalendarDay
-  children: React.ReactNode
-}) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: dateId,
-  })
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={`min-h-[80px] md:min-h-[120px] p-1 md:p-2 border-r border-b border-gray-200 transition-colors ${
-        day.isCurrentMonth ? 'bg-white' : 'bg-gray-50'
-      } ${day.isToday ? 'bg-blue-50' : ''} ${isOver ? 'bg-blue-100 border-blue-300' : ''}`}
-    >
-      {children}
-    </div>
-  )
-}
-
-// Place Card Component (draggable on desktop, tappable on mobile)
-interface PlaceCardProps {
-  item: SavedItem
-  isDragging: boolean
-  compact?: boolean
-  overlay?: boolean
-  onSelect?: () => void
-  onAssignDate?: () => void
-  isMobile?: boolean
-}
-
-function PlaceCard({ item, isDragging, compact = false, overlay = false, onSelect, onAssignDate, isMobile = false }: PlaceCardProps) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: item.id,
-    // Drag enabled on both desktop and mobile - TouchSensor handles mobile touch
-  })
-
-  const style = transform
-    ? {
-        transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-      }
-    : undefined
-
-  const displayTitle = item.title || getHostname(item.url)
-  const imageUrl = item.screenshot_url || item.thumbnail_url
-
-  // Handle click/tap
-  // On mobile: tap shows date picker, drag (hold + move) enables drag-and-drop
-  // On desktop: click shows preview, drag enables drag-and-drop
-  const handleClick = (e: React.MouseEvent) => {
-    // Only handle click if not currently dragging
-    if (isDragging) {
-      e.stopPropagation()
-      return
-    }
-    
-    e.stopPropagation()
-    
-    // On mobile, tap shows date picker; on desktop, tap shows preview
-    if (isMobile && onAssignDate) {
-      onAssignDate()
-    } else if (onSelect) {
-      onSelect()
-    }
-  }
-
-  if (overlay) {
-    // Drag overlay - larger, more visible
-    return (
-      <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-2 w-48 opacity-90">
-        <div className="aspect-video rounded mb-2 overflow-hidden bg-gray-100">
-          {item.screenshot_url ? (
-            <img
-              src={getProxiedImageUrl(item.screenshot_url) || item.screenshot_url}
-              alt={displayTitle}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <LinkPreview
-              url={item.url}
-              ogImage={item.thumbnail_url}
-              screenshotUrl={item.screenshot_url}
-              description={item.description}
-              platform={item.platform}
-              hideLabel={true}
-            />
-          )}
-        </div>
-        <p className="text-sm font-medium text-gray-900 line-clamp-2">{displayTitle}</p>
-      </div>
-    )
-  }
-
-  if (compact) {
-    // Compact version for calendar cells
-    return (
-      <div
-        ref={setNodeRef}
-        style={style}
-        {...listeners}
-        {...attributes}
-        onClick={handleClick}
-        className={`bg-white rounded border border-gray-200 p-1.5 cursor-pointer hover:shadow-sm transition-shadow ${
-          isDragging ? 'opacity-50' : ''
-        }`}
-      >
-        <div className="aspect-video rounded mb-1 overflow-hidden bg-gray-100">
-          {item.screenshot_url ? (
-            <img
-              src={getProxiedImageUrl(item.screenshot_url) || item.screenshot_url}
-              alt={displayTitle}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <LinkPreview
-              url={item.url}
-              ogImage={item.thumbnail_url}
-              screenshotUrl={item.screenshot_url}
-              description={item.description}
-              platform={item.platform}
-              hideLabel={true}
-            />
-          )}
-        </div>
-        <p className="text-xs font-medium text-gray-900 line-clamp-1">{displayTitle}</p>
-      </div>
-    )
-  }
-
-  // Full version for unplanned section
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      onClick={handleClick}
-      className={`bg-white rounded-lg border border-gray-200 p-2 w-32 md:w-40 cursor-pointer hover:shadow-md transition-shadow ${
-        isDragging ? 'opacity-50' : ''
-      }`}
-    >
-      <div className="aspect-video rounded mb-2 overflow-hidden bg-gray-100">
-        {item.screenshot_url ? (
-          <img
-            src={getProxiedImageUrl(item.screenshot_url) || item.screenshot_url}
-            alt={displayTitle}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <LinkPreview
-            url={item.url}
-            ogImage={item.thumbnail_url}
-            screenshotUrl={item.screenshot_url}
-            description={item.description}
-            platform={item.platform}
-            hideLabel={true}
-          />
-        )}
-      </div>
-      <p className="text-xs md:text-sm font-medium text-gray-900 line-clamp-2">
-        {displayTitle}
-      </p>
-    </div>
-  )
-}
-
-// Place List Item Component (for list view in unplanned section)
-interface PlaceListItemProps {
-  item: SavedItem
-  isDragging: boolean
-  onSelect?: () => void
-  onAssignDate?: () => void
-  isMobile?: boolean
-}
-
-function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = false }: PlaceListItemProps) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: item.id,
-  })
-
-  const style = transform
-    ? {
-        transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-      }
-    : undefined
-
-  const displayTitle = item.title || getHostname(item.url)
-  const imageUrl = item.screenshot_url || item.thumbnail_url
-
-  // Parse categories and statuses
-  const parseCategories = (cat: string | null): string[] => {
-    if (!cat) return []
-    try {
-      const parsed = JSON.parse(cat)
-      if (Array.isArray(parsed)) return parsed
-      return [parsed]
-    } catch {
-      return [cat]
-    }
-  }
-  
-  const parseStatuses = (stat: string | null): string[] => {
-    if (!stat) return []
-    try {
-      const parsed = JSON.parse(stat)
-      if (Array.isArray(parsed)) return parsed
-      return [parsed]
-    } catch {
-      return [stat]
-    }
-  }
-
-  const categories = parseCategories(item.category)
-  const statuses = parseStatuses(item.status ?? null)
-
-  const handleClick = (e: React.MouseEvent) => {
-    if (isDragging) {
-      e.stopPropagation()
-      return
-    }
-    
-    e.stopPropagation()
-    
-    if (isMobile && onAssignDate) {
-      onAssignDate()
-    } else if (onSelect) {
-      onSelect()
-    }
-  }
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      onClick={handleClick}
-      className={`bg-white rounded-lg border border-gray-200 p-3 cursor-pointer hover:shadow-md hover:border-gray-300 transition-all ${
-        isDragging ? 'opacity-50' : ''
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        {/* Thumbnail */}
-        <div className="w-20 h-20 md:w-24 md:h-24 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={displayTitle}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <LinkPreview
-              url={item.url}
-              ogImage={item.thumbnail_url}
-              screenshotUrl={item.screenshot_url}
-              description={item.description}
-              platform={item.platform}
-              hideLabel={true}
-            />
-          )}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <h4 className="text-sm md:text-base font-semibold text-gray-900 mb-1 line-clamp-1">
-            {displayTitle}
-          </h4>
-          
-          {item.description && (
-            <p className="text-xs md:text-sm text-gray-600 mb-2 line-clamp-2">
-              {item.description}
-            </p>
-          )}
-
-          {/* Location */}
-          {(item.place_name || item.formatted_address || item.location_city) && (
-            <div className="flex items-center gap-1 mb-2">
-              <svg className="w-3 h-3 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <p className="text-xs text-gray-600 truncate">
-                {item.place_name || item.formatted_address || 
-                 (item.location_city && item.location_country 
-                   ? `${item.location_city}, ${item.location_country}` 
-                   : item.location_city || item.location_country || '')}
-              </p>
-            </div>
-          )}
-
-          {/* Categories and Statuses */}
-          {(categories.length > 0 || statuses.length > 0) && (
-            <div className="flex flex-wrap gap-1.5">
-              {categories.map((category, index) => (
-                <span
-                  key={`cat-${index}`}
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800"
-                >
-                  {category}
-                </span>
-              ))}
-              {statuses.map((status, index) => (
-                <span
-                  key={`stat-${index}`}
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                >
-                  {status}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Drag Handle Indicator */}
-        <div className="flex-shrink-0 text-gray-400">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
-          </svg>
-        </div>
-      </div>
-    </div>
-  )
-}
