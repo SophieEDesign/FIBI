@@ -18,7 +18,7 @@ interface Segment {
   updated_at?: string
 }
 
-export default function EmailSegmentsClient() {
+export default function EmailSegmentsClient({ embedded = false }: { embedded?: boolean }) {
   const [segments, setSegments] = useState<Segment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -173,16 +173,18 @@ export default function EmailSegmentsClient() {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-gray-900">Account segments</h2>
-          <p className="mt-1 text-sm text-gray-600">
-            Named audiences for campaigns. Filters always respect marketing opt-in.
-          </p>
-        </div>
+        {!embedded && (
+          <div>
+            <h2 className="text-xl font-semibold text-gray-900">Segments</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              Named audiences for campaigns. Filters always respect marketing opt-in.
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={openCreate}
-          className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover"
+          className={`px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover ${embedded ? 'ml-auto' : ''}`}
         >
           New segment
         </button>
@@ -259,20 +261,26 @@ export default function EmailSegmentsClient() {
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                Name
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                Description
+              </th>
+              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">
+                Actions
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
             {segments.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-6 py-8 text-center text-gray-500 text-sm">
-                  No segments yet. Create one to use in campaigns.
+                <td colSpan={3} className="px-6 py-10 text-center text-sm text-gray-500">
+                  No segments yet. Start with an audience you use often.
                 </td>
               </tr>
             ) : (
@@ -284,14 +292,14 @@ export default function EmailSegmentsClient() {
                     <button
                       type="button"
                       onClick={() => openEdit(s)}
-                      className="text-gray-700 hover:text-gray-900 underline"
+                      className="text-gray-700 underline hover:text-gray-900"
                     >
                       Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => remove(s.id)}
-                      className="text-red-600 hover:text-red-800 underline"
+                      className="text-red-600 underline hover:text-red-800"
                     >
                       Delete
                     </button>

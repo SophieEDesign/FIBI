@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
     const subject = typeof body.subject === 'string' ? body.subject.trim() : ''
     const html_content = typeof body.html_content === 'string' ? body.html_content : ''
     const is_active = body.is_active === true
+    const modules_json = Array.isArray(body.modules_json) ? body.modules_json : null
 
     if (!name || !slug || !subject) {
       return NextResponse.json(
@@ -84,6 +85,7 @@ export async function POST(request: NextRequest) {
         subject,
         html_content,
         is_active,
+        ...(modules_json ? { modules_json } : {}),
       })
       .select('id, name, slug, subject, is_active, created_at')
       .single()

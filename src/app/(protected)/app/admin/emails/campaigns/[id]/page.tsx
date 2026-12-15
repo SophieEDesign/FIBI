@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useParams } from 'next/navigation'
+import EmailMarketingShell from '@/components/admin/EmailMarketingShell'
 
 const EmailCampaignDetailClient = dynamic(
   () => import('@/components/EmailCampaignDetailClient'),
@@ -15,10 +16,8 @@ export default function AdminEmailCampaignDetailPage() {
   if (!campaignId) return null
 
   return (
-    <div className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <EmailCampaignDetailClient campaignId={campaignId} />
-      </div>
-    </div>
+    <EmailMarketingShell title="Campaign" subtitle="Edit, preview, and send.">
+      <EmailCampaignDetailClient campaignId={campaignId} embedded />
+    </EmailMarketingShell>
   )
 }

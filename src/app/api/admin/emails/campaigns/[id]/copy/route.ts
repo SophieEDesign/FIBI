@@ -83,6 +83,7 @@ export async function POST(
         from_email: source.from_email,
         reply_to: source.reply_to ?? null,
         html_content: htmlContent,
+        modules_json: Array.isArray(source.modules_json) ? source.modules_json : null,
       })
       .select('*')
       .single()

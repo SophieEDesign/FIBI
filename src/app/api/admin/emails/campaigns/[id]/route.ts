@@ -62,6 +62,7 @@ export async function PATCH(
       from_email?: string | null
       reply_to?: string | null
       html_content?: string | null
+      modules_json?: unknown
     }
     try {
       body = await request.json()
@@ -120,6 +121,9 @@ export async function PATCH(
       patch.html_content =
         typeof body.html_content === 'string' ? body.html_content : null
     }
+    if (Array.isArray(body.modules_json) || body.modules_json === null) {
+      patch.modules_json = body.modules_json
+    }
 
     // When switching template without explicit html, snapshot the new template body
     if (
@@ -129,7 +133,7 @@ export async function PATCH(
     ) {
       const { data: template } = await admin
         .from('email_templates')
-        .select('subject, html_content')
+        .select('subject, html_content, modules_json')
         .eq('slug', body.template_slug.trim())
         .maybeSingle()
       if (template?.html_content) {
@@ -137,6 +141,9 @@ export async function PATCH(
         if (body.subject === undefined && template.subject) {
           patch.subject = template.subject
         }
+      }
+      if (body.modules_json === undefined && Array.isArray(template?.modules_json)) {
+        patch.modules_json = template.modules_json
       }
     }
 

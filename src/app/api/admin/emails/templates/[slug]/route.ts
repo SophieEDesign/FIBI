@@ -60,6 +60,9 @@ export async function PATCH(
     if (typeof body.subject === 'string') updates.subject = body.subject.trim()
     if (typeof body.html_content === 'string') updates.html_content = body.html_content
     if (typeof body.is_active === 'boolean') updates.is_active = body.is_active
+    if (Array.isArray(body.modules_json) || body.modules_json === null) {
+      updates.modules_json = body.modules_json
+    }
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No fields to update' }, { status: 400 })

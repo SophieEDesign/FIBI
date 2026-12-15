@@ -84,7 +84,7 @@ function statusBadgeClass(status: string): string {
   }
 }
 
-export default function EmailCampaignsClient() {
+export default function EmailCampaignsClient({ embedded = false }: { embedded?: boolean }) {
   const router = useRouter()
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [templates, setTemplates] = useState<TemplateOption[]>([])
@@ -517,19 +517,21 @@ export default function EmailCampaignsClient() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Campaigns</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Build, preview, and send marketing emails. Audience, from, subject, content, then review.
-          </p>
-        </div>
+      <div className={`mb-6 flex items-center justify-between gap-4 ${embedded ? '' : ''}`}>
+        {!embedded && (
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Campaigns</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              Build, preview, and send marketing emails.
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={openWizard}
-          className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover"
+          className={`px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover ${embedded ? 'ml-auto' : ''}`}
         >
-          Create campaign
+          Create email
         </button>
       </div>
 
@@ -596,7 +598,7 @@ export default function EmailCampaignsClient() {
                 {!segments.length && (
                   <p className="text-xs text-gray-500">
                     Tip:{' '}
-                    <Link href="/app/admin/emails/audiences" className="underline">
+                    <Link href="/app/admin/emails/segments" className="underline">
                       Create a segment
                     </Link>{' '}
                     for reusable audiences.
@@ -951,25 +953,39 @@ export default function EmailCampaignsClient() {
         .
       </p>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Campaign</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Sent</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Delivered</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Opened</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clicked</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Email
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Date
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Status
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Delivered
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Open rate
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Click rate
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500 text-sm">
-                    No campaigns yet. Create one to start.
+                  <td colSpan={7} className="px-6 py-10 text-center text-sm text-gray-500">
+                    No emails yet. Create one when you&apos;re ready to send.
                   </td>
                 </tr>
               ) : (

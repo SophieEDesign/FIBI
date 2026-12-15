@@ -13,7 +13,11 @@ type Subscriber = {
   created_at: string
 }
 
-export default function MailingListAdminClient() {
+export default function MailingListAdminClient({
+  embedded = false,
+}: {
+  embedded?: boolean
+}) {
   const [rows, setRows] = useState<Subscriber[]>([])
   const [totals, setTotals] = useState({ subscribed: 0, unsubscribed: 0 })
   const [loading, setLoading] = useState(true)
@@ -65,12 +69,16 @@ export default function MailingListAdminClient() {
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#17181A]">
-            Website subscribers
-          </h2>
-          <p className="mt-1 text-sm text-[#5C574C]">
-            Visitors who signed up for occasional product updates (no account needed).
-          </p>
+          {!embedded && (
+            <>
+              <h2 className="text-xl font-semibold tracking-tight text-[#17181A]">
+                Website subscribers
+              </h2>
+              <p className="mt-1 text-sm text-[#5C574C]">
+                Visitors who signed up for occasional product updates (no account needed).
+              </p>
+            </>
+          )}
         </div>
         <div className="flex gap-4 text-sm text-[#5C574C]">
           <span>

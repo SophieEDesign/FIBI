@@ -48,7 +48,7 @@ function delayLabel(hours: number): string {
   return `Wait ${hours} hours`
 }
 
-export default function EmailAutomationsClient() {
+export default function EmailAutomationsClient({ embedded = false }: { embedded?: boolean }) {
   const [automations, setAutomations] = useState<Automation[]>([])
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(true)
@@ -289,17 +289,19 @@ export default function EmailAutomationsClient() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Automations</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            One-step flows: when something happens, wait, then send a template.
-          </p>
-        </div>
+        {!embedded && (
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Automations</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              One-step flows: when something happens, wait, then send a template.
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={handleCreate}
           disabled={creating || !!editing}
-          className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
+          className={`px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50 ${embedded ? 'ml-auto' : ''}`}
         >
           Create automation
         </button>

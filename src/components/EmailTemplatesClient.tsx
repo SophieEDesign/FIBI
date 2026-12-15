@@ -1,12 +1,16 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import DOMPurify from 'dompurify'
-import { wrapEmailWithLayout } from '@/lib/email-layout'
 import AudienceConditionsForm from '@/components/admin/AudienceConditionsForm'
-import EmailBlockEditor from '@/components/admin/EmailBlockEditor'
+import EmailModuleBuilder from '@/components/admin/EmailModuleBuilder'
 import { type ConditionsForm, formToConditions } from '@/lib/email-conditions'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
+import {
+  createModule,
+  htmlToModules,
+  isEmailModules,
+  type EmailModule,
+} from '@/lib/email-modules'
 
 interface Template {
   id: string
@@ -14,6 +18,7 @@ interface Template {
   slug: string
   subject: string
   html_content?: string
+  modules_json?: EmailModule[] | null
   is_active: boolean
   opened_30d?: number
   created_at?: string
@@ -26,7 +31,7 @@ interface SegmentOption {
   conditions: Record<string, unknown>
 }
 
-export default function EmailTemplatesClient() {
+export default function EmailTemplatesClient({ embedded = false }: { embedded?: boolean }) {
   const [templates, setTemplates] = useState<Template[]>([])
   const [segments, setSegments] = useState<SegmentOption[]>([])
   const [loading, setLoading] = useState(true)
@@ -34,6 +39,7 @@ export default function EmailTemplatesClient() {
   const [editing, setEditing] = useState<Template | null>(null)
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name: '', slug: '', subject: '', html_content: '', is_active: false })
+  const [modules, setModules] = useState<EmailModule[]>([createModule('text')])
   const [testEmail, setTestEmail] = useState('')
   const [saving, setSaving] = useState(false)
   const [sendingTest, setSendingTest] = useState(false)
@@ -45,7 +51,6 @@ export default function EmailTemplatesClient() {
   const [sendingOneOff, setSendingOneOff] = useState(false)
   const [oneOffResult, setOneOffResult] = useState<{ sent: number; skipped: number; failed: number; errors: string[] } | null>(null)
   const [showOneOff, setShowOneOff] = useState(false)
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
 
 
   const fetchTemplates = useCallback(async () => {
@@ -89,6 +94,7 @@ export default function EmailTemplatesClient() {
     setCreating(true)
     setEditing(null)
     setForm({ name: '', slug: '', subject: '', html_content: '', is_active: false })
+    setModules([createModule('heading'), createModule('text'), createModule('button')])
     setFormError(null)
     setRecipientCount(null)
     setOneOffResult(null)
@@ -198,20 +204,25 @@ export default function EmailTemplatesClient() {
       html_content: t.html_content ?? '',
       is_active: t.is_active,
     })
-    if (t.html_content === undefined) {
-      try {
-        const headers = await getAdminAuthHeaders()
-        const res = await fetch(`/api/admin/emails/templates/${encodeURIComponent(t.slug)}`, {
-          credentials: 'include',
-          headers,
-        })
-        if (res.ok) {
-          const full = await res.json()
-          setForm((f) => ({ ...f, html_content: full.html_content ?? '' }))
-        }
-      } catch {
-        /* keep */
+    setModules(
+      isEmailModules(t.modules_json) ? t.modules_json : htmlToModules(t.html_content)
+    )
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch(`/api/admin/emails/templates/${encodeURIComponent(t.slug)}`, {
+        credentials: 'include',
+        headers,
+      })
+      if (res.ok) {
+        const full = await res.json()
+        const html = typeof full.html_content === 'string' ? full.html_content : ''
+        setForm((f) => ({ ...f, html_content: html }))
+        setModules(
+          isEmailModules(full.modules_json) ? full.modules_json : htmlToModules(html)
+        )
       }
+    } catch {
+      /* keep */
     }
   }
 
@@ -236,8 +247,21 @@ export default function EmailTemplatesClient() {
         : '/api/admin/emails/templates'
       const method = editing ? 'PATCH' : 'POST'
       const body = editing
-        ? { name: form.name.trim(), subject: form.subject.trim(), html_content: form.html_content, is_active: form.is_active }
-        : { name: form.name.trim(), slug: form.slug.trim(), subject: form.subject.trim(), html_content: form.html_content, is_active: form.is_active }
+        ? {
+            name: form.name.trim(),
+            subject: form.subject.trim(),
+            html_content: form.html_content,
+            modules_json: modules,
+            is_active: form.is_active,
+          }
+        : {
+            name: form.name.trim(),
+            slug: form.slug.trim(),
+            subject: form.subject.trim(),
+            html_content: form.html_content,
+            modules_json: modules,
+            is_active: form.is_active,
+          }
       const res = await fetch(url, {
         method,
         credentials: 'include',
@@ -289,12 +313,6 @@ export default function EmailTemplatesClient() {
     }
   }
 
-  const wrappedForPreview = wrapEmailWithLayout(form.html_content || '')
-  const sanitizedPreview = DOMPurify.sanitize(wrappedForPreview, {
-    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'div', 'span', 'img', 'table', 'tr', 'td', 'tbody', 'body', 'hr'],
-    ALLOWED_ATTR: ['href', 'target', 'rel', 'src', 'alt', 'style', 'width', 'height'],
-  })
-
   if (loading) {
     return <div className="text-gray-500">Loading templates…</div>
   }
@@ -305,17 +323,19 @@ export default function EmailTemplatesClient() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Templates</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Shared email content library. Campaigns take a snapshot when you select a template.
-          </p>
-        </div>
+      <div className={`mb-6 flex items-center justify-between ${embedded ? '' : ''}`}>
+        {!embedded && (
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Templates</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              Shared email content library. Campaigns take a snapshot when you select a template.
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={handleCreate}
-          className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded"
+          className={`px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover ${embedded ? 'ml-auto' : ''}`}
         >
           New template
         </button>
@@ -365,13 +385,16 @@ export default function EmailTemplatesClient() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Content</label>
               <p className="mb-2 text-xs text-gray-500">
-                Personalisation: use{' '}
+                Drag modules to build the email. Personalisation:{' '}
                 <code className="rounded bg-gray-100 px-1">{'{first_name}'}</code>,{' '}
                 <code className="rounded bg-gray-100 px-1">{'{full_name}'}</code>
               </p>
-              <EmailBlockEditor
-                value={form.html_content}
-                onChange={(html_content) => setForm((f) => ({ ...f, html_content }))}
+              <EmailModuleBuilder
+                modules={modules}
+                onChange={(next, html) => {
+                  setModules(next)
+                  setForm((f) => ({ ...f, html_content: html }))
+                }}
                 disabled={saving}
               />
             </div>
@@ -389,42 +412,12 @@ export default function EmailTemplatesClient() {
             </div>
           </div>
 
-          {form.html_content && (
-            <div className="mt-6">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h3 className="text-sm font-medium text-gray-700">Preview</h3>
-                <div className="flex gap-1">
-                  {(['desktop', 'mobile'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => setPreviewMode(mode)}
-                      className={`rounded px-2 py-1 text-xs capitalize ${
-                        previewMode === mode
-                          ? 'bg-gray-900 text-white'
-                          : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div
-                className={`border border-gray-200 rounded-lg overflow-hidden bg-[#FAFAFA] p-4 max-h-96 overflow-y-auto mx-auto ${
-                  previewMode === 'mobile' ? 'max-w-[375px]' : 'w-full'
-                }`}
-                dangerouslySetInnerHTML={{ __html: sanitizedPreview }}
-              />
-            </div>
-          )}
-
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
+              className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save'}
             </button>

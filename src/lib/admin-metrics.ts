@@ -79,6 +79,7 @@ export interface AdminPersonRow {
   welcome_email_sent: boolean
   onboarding_nudge_sent: boolean
   state: PersonLifecycleState
+  marketing_opt_in?: boolean
 }
 
 export const FUNNEL_STAGE_LABELS: Record<FunnelStageKey, string> = {

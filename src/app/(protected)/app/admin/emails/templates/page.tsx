@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import EmailMarketingShell from '@/components/admin/EmailMarketingShell'
 
 const EmailTemplatesClient = dynamic(() => import('@/components/EmailTemplatesClient'), {
   ssr: false,
@@ -8,10 +9,11 @@ const EmailTemplatesClient = dynamic(() => import('@/components/EmailTemplatesCl
 
 export default function AdminEmailsTemplatesPage() {
   return (
-    <div className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <EmailTemplatesClient />
-      </div>
-    </div>
+    <EmailMarketingShell
+      title="Templates"
+      subtitle="Shared email content library. Campaigns take a snapshot when you pick a template."
+    >
+      <EmailTemplatesClient embedded />
+    </EmailMarketingShell>
   )
 }

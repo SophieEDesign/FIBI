@@ -7,12 +7,18 @@ import DOMPurify from 'dompurify'
 import { wrapEmailWithLayout } from '@/lib/email-layout'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import AudienceConditionsForm from '@/components/admin/AudienceConditionsForm'
-import EmailBlockEditor from '@/components/admin/EmailBlockEditor'
+import EmailModuleBuilder from '@/components/admin/EmailModuleBuilder'
 import {
   type ConditionsForm,
   conditionsToForm,
   formToConditions,
 } from '@/lib/email-conditions'
+import {
+  createModule,
+  htmlToModules,
+  isEmailModules,
+  type EmailModule,
+} from '@/lib/email-modules'
 
 interface Campaign {
   id: string
@@ -37,6 +43,7 @@ interface Campaign {
   from_email: string | null
   reply_to?: string | null
   html_content?: string | null
+  modules_json?: EmailModule[] | null
   created_at?: string
 }
 
@@ -83,7 +90,13 @@ function toDatetimeLocalValue(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export default function EmailCampaignDetailClient({ campaignId }: { campaignId: string }) {
+export default function EmailCampaignDetailClient({
+  campaignId,
+  embedded = false,
+}: {
+  campaignId: string
+  embedded?: boolean
+}) {
   const router = useRouter()
   const [campaign, setCampaign] = useState<Campaign | null>(null)
   const [templates, setTemplates] = useState<TemplateOption[]>([])
@@ -107,6 +120,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
   const [previewText, setPreviewText] = useState('')
   const [templateSlug, setTemplateSlug] = useState('')
   const [htmlContent, setHtmlContent] = useState('')
+  const [modules, setModules] = useState<EmailModule[]>([createModule('text')])
   const [savingEmail, setSavingEmail] = useState(false)
   const [testTo, setTestTo] = useState('')
   const [sendingTest, setSendingTest] = useState(false)
@@ -144,21 +158,27 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
     headers: Record<string, string>,
     slug: string,
     preview: string | null,
-    campaignHtml?: string | null
+    campaignHtml?: string | null,
+    campaignModules?: EmailModule[] | null
   ) => {
     let body =
       typeof campaignHtml === 'string' && campaignHtml.trim() ? campaignHtml : ''
-    if (!body && slug) {
+    let nextModules: EmailModule[] | null = isEmailModules(campaignModules)
+      ? campaignModules
+      : null
+    if ((!body || !nextModules) && slug) {
       const tRes = await fetch(`/api/admin/emails/templates/${encodeURIComponent(slug)}`, {
         credentials: 'include',
         headers,
       })
       if (tRes.ok) {
         const t = await tRes.json()
-        body = typeof t.html_content === 'string' ? t.html_content : ''
+        if (!body) body = typeof t.html_content === 'string' ? t.html_content : ''
+        if (!nextModules && isEmailModules(t.modules_json)) nextModules = t.modules_json
       }
     }
     setHtmlContent(body)
+    setModules(nextModules ?? htmlToModules(body))
     const withPre =
       preview?.trim()
         ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
@@ -213,7 +233,13 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
         )
       }
 
-      await loadPreview(headers, c.template_slug, c.preview_text, c.html_content)
+      await loadPreview(
+        headers,
+        c.template_slug,
+        c.preview_text,
+        c.html_content,
+        c.modules_json
+      )
 
       const rRes = await fetch(`/api/admin/emails/campaigns/${campaignId}/report`, {
         credentials: 'include',
@@ -405,6 +431,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
         body: JSON.stringify({
           template_slug: templateSlug,
           html_content: htmlContent,
+          modules_json: modules,
           subject: subject.trim() || null,
         }),
       })
@@ -444,6 +471,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
           body: JSON.stringify({
             template_slug: templateSlug,
             html_content: htmlContent,
+            modules_json: modules,
             subject: subject.trim() || null,
             reply_to: replyTo.trim() || null,
             from_name: fromName.trim(),
@@ -513,7 +541,11 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
         </Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">{campaign.name}</h1>
+            {embedded ? (
+              <h2 className="text-xl font-semibold text-gray-900">{campaign.name}</h2>
+            ) : (
+              <h1 className="text-2xl font-bold text-gray-900">{campaign.name}</h1>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span
                 className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(campaign.status)}`}
@@ -541,7 +573,7 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
                 type="button"
                 onClick={saveSettings}
                 disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save settings'}
               </button>
@@ -758,14 +790,14 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
                 type="button"
                 onClick={saveSettings}
                 disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save settings'}
               </button>
             )}
           </div>
 
-          <div className="rounded-lg border border-gray-200 bg-white p-5 text-sm">
+          <div className="rounded-lg border border-gray-200 bg-white p-5 text-sm lg:sticky lg:top-4 self-start">
             <h2 className="text-base font-semibold text-gray-900 mb-3">Inbox preview</h2>
             <p className="font-medium text-gray-900">{fromName || 'FIBI'}</p>
             <p className="font-semibold text-gray-800">{subject || 'No subject'}</p>
@@ -782,105 +814,112 @@ export default function EmailCampaignDetailClient({ campaignId }: { campaignId: 
       )}
 
       {tab === 'email' && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
           <div className="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-gray-900">Email</h2>
+                <h2 className="text-base font-semibold text-gray-900">Email content</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  Edits save to this campaign only — the shared template stays unchanged.
+                  Build with modules. Saves to this campaign only — the shared template stays unchanged.
                 </p>
               </div>
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={saveEmailContent}
-                  disabled={savingEmail || !templateSlug}
-                  className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50"
-                >
-                  {savingEmail ? 'Saving…' : 'Save email'}
-                </button>
-              )}
-            </div>
-
-            <label className="block max-w-lg text-sm">
-              <span className="text-gray-700 font-medium">Start from template</span>
-              <select
-                value={templateSlug}
-                disabled={!canEdit}
-                onChange={async (e) => {
-                  const slug = e.target.value
-                  setTemplateSlug(slug)
-                  const t = templates.find((x) => x.slug === slug)
-                  if (t?.subject && !subject.trim()) setSubject(t.subject)
-                  const headers = await getAuthHeaders()
-                  await loadPreview(headers, slug, previewText, null)
-                }}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-              >
-                <option value="">Select a template…</option>
-                {templates.map((t) => (
-                  <option key={t.slug} value={t.slug}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {!templateSlug && !htmlContent ? (
-              <p className="text-sm text-gray-500">
-                Choose a template to load content into the editor.
-              </p>
-            ) : (
-              <div>
-                <p className="text-sm font-medium text-gray-700 mb-2">Body</p>
-                <EmailBlockEditor
-                  key={`${templateSlug}-${campaign.id}`}
-                  value={htmlContent}
-                  onChange={(html) => {
-                    setHtmlContent(html)
-                    refreshWrappedPreview(html, previewText)
-                  }}
-                  disabled={!canEdit}
-                />
-              </div>
-            )}
-
-            <div className="border-t border-gray-100 pt-4 space-y-2">
-              <p className="text-sm font-medium text-gray-700">Send a test</p>
               <div className="flex flex-wrap gap-2">
-                <input
-                  type="email"
-                  value={testTo}
-                  onChange={(e) => setTestTo(e.target.value)}
-                  placeholder="you@example.com"
-                  className="rounded border border-gray-300 px-3 py-2 text-sm min-w-[200px]"
-                />
-                <button
-                  type="button"
-                  onClick={sendTest}
-                  disabled={sendingTest || !htmlContent}
-                  className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
-                >
-                  {sendingTest ? 'Sending…' : 'Send test'}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={saveEmailContent}
+                    disabled={savingEmail || !templateSlug}
+                    className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {savingEmail ? 'Saving…' : 'Save draft'}
+                  </button>
+                )}
               </div>
             </div>
-          </div>
 
-          <div className="rounded-lg border border-gray-200 bg-white overflow-hidden lg:sticky lg:top-4 self-start">
-            <div className="border-b border-gray-100 px-4 py-3 bg-gray-50 text-sm text-gray-600">
-              Preview · Subject:{' '}
-              <span className="text-gray-900 font-medium">{subject || campaign.subject || '—'}</span>
+            <div className="grid gap-4 lg:grid-cols-[1fr_minmax(280px,360px)]">
+              <div className="space-y-4 min-w-0">
+                <label className="block max-w-lg text-sm">
+                  <span className="text-gray-700 font-medium">Start from template</span>
+                  <select
+                    value={templateSlug}
+                    disabled={!canEdit}
+                    onChange={async (e) => {
+                      const slug = e.target.value
+                      setTemplateSlug(slug)
+                      const t = templates.find((x) => x.slug === slug)
+                      if (t?.subject && !subject.trim()) setSubject(t.subject)
+                      const headers = await getAuthHeaders()
+                      await loadPreview(headers, slug, previewText, null, null)
+                    }}
+                    className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
+                  >
+                    <option value="">Select a template…</option>
+                    {templates.map((t) => (
+                      <option key={t.slug} value={t.slug}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {!templateSlug && !htmlContent ? (
+                  <p className="text-sm text-gray-500">
+                    Choose a template to load content into the builder.
+                  </p>
+                ) : (
+                  <EmailModuleBuilder
+                    key={`${templateSlug}-${campaign.id}`}
+                    modules={modules}
+                    onChange={(next, html) => {
+                      setModules(next)
+                      setHtmlContent(html)
+                      refreshWrappedPreview(html, previewText)
+                    }}
+                    disabled={!canEdit}
+                    showLivePreview={false}
+                  />
+                )}
+
+                <div className="border-t border-gray-100 pt-4 space-y-2">
+                  <p className="text-sm font-medium text-gray-700">Send a test</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="email"
+                      value={testTo}
+                      onChange={(e) => setTestTo(e.target.value)}
+                      placeholder="you@example.com"
+                      className="rounded border border-gray-300 px-3 py-2 text-sm min-w-[200px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={sendTest}
+                      disabled={sendingTest || !htmlContent}
+                      className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      {sendingTest ? 'Sending…' : 'Send test'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-gray-200 bg-white overflow-hidden lg:sticky lg:top-4 self-start h-fit">
+                <div className="border-b border-gray-100 px-4 py-3 bg-gray-50 text-sm text-gray-600">
+                  Live preview ·{' '}
+                  <span className="text-gray-900 font-medium">
+                    {subject || campaign.subject || '—'}
+                  </span>
+                </div>
+                {htmlPreview ? (
+                  <div
+                    className="p-4 max-h-[70vh] overflow-y-auto bg-[#FAFAFA]"
+                    dangerouslySetInnerHTML={{ __html: sanitized }}
+                  />
+                ) : (
+                  <p className="p-6 text-sm text-gray-500">Nothing to preview yet.</p>
+                )}
+              </div>
             </div>
-            {htmlPreview ? (
-              <div
-                className="p-4 max-h-[70vh] overflow-y-auto bg-[#FAFAFA]"
-                dangerouslySetInnerHTML={{ __html: sanitized }}
-              />
-            ) : (
-              <p className="p-6 text-sm text-gray-500">Nothing to preview yet.</p>
-            )}
           </div>
         </div>
       )}

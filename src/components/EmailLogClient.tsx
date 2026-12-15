@@ -61,7 +61,7 @@ function outcomeLabel(row: LogEntry): string {
 
 type OutcomeFilter = 'all' | 'opened' | 'bounced' | 'unsubscribed' | 'failed'
 
-export default function EmailLogClient() {
+export default function EmailLogClient({ embedded = false }: { embedded?: boolean }) {
   const searchParams = useSearchParams()
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [total, setTotal] = useState(0)
@@ -145,11 +145,15 @@ export default function EmailLogClient() {
 
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-semibold text-[#17181A]">Email activity</h1>
-      <p className="mb-6 text-sm text-[#5C574C]">
-        Every send lands here — campaigns, automations, and one-offs. Filter by template, campaign,
-        or outcome.
-      </p>
+      {!embedded && (
+        <>
+          <h1 className="mb-2 text-2xl font-semibold text-[#17181A]">Email activity</h1>
+          <p className="mb-6 text-sm text-[#5C574C]">
+            Every send lands here — campaigns, automations, and one-offs. Filter by template,
+            campaign, or outcome.
+          </p>
+        </>
+      )}
 
       {stats && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
