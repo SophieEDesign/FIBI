@@ -1,13 +1,20 @@
 import { poundsToPence } from '@/lib/costing/currency'
 import { DEFAULT_VEHICLE, discover } from '@/lib/discover/afford'
 import { locateOrigin } from '@/lib/discover/locate'
+import {
+  loadTravelProfileForDiscover,
+  travelProfileOriginLabel,
+} from '@/lib/discover/profile-origin'
 import { listPublishedCatalogueItems } from '@/lib/experiences/repository'
 import {
   isExperienceCategory,
+  type DiscoverOriginSource,
   type DiscoverQuery,
   type DiscoverResponse,
   type ExperienceCategory,
+  type VehicleInput,
 } from '@/lib/discover/types'
+import type { TravelProfile } from '@/lib/travel-profile'
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams
 
@@ -31,6 +38,11 @@ function wholeNumber(raw: string | undefined, min: number, max: number, fallback
   return Math.min(max, Math.max(min, n))
 }
 
+function hasParam(params: Params, key: string): boolean {
+  const raw = get(params, key)
+  return raw != null && raw.trim() !== ''
+}
+
 /** "5,8" or "5 8" into [5, 8]. Ages only, never names. */
 export function parseChildAges(raw: string | undefined): number[] {
   if (!raw) return []
@@ -50,10 +62,73 @@ export function parseMonth(raw: string | undefined): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null
 }
 
+function vehicleFromProfile(profile: TravelProfile): VehicleInput | undefined {
+  const mpg = profile.vehicleMpg
+  const fuel = profile.fuelPricePencePerLitre
+  if (mpg == null || !(mpg > 0) || fuel == null || !(fuel > 0)) return undefined
+  return {
+    fuelType: profile.vehicleFuelType,
+    imperialMpg: Math.min(200, mpg),
+    fuelPricePencePerLitre: Math.min(500, Math.round(fuel)),
+  }
+}
+
+/**
+ * Resolve the starting point.
+ * A typed `from` always wins. Otherwise use the travel profile home when available.
+ */
+async function resolveOrigin(
+  from: string,
+  profile: TravelProfile | null
+): Promise<{
+  origin: DiscoverQuery['origin']
+  originLabel: string
+  originSource: DiscoverOriginSource | null
+}> {
+  if (from) {
+    const located = await locateOrigin(from)
+    return {
+      origin: located ? { lat: located.lat, lng: located.lng } : null,
+      originLabel: located?.label ?? from,
+      originSource: located ? 'typed' : null,
+    }
+  }
+
+  if (!profile) {
+    return { origin: null, originLabel: '', originSource: null }
+  }
+
+  const label = travelProfileOriginLabel(profile)
+  if (
+    profile.originLatitude != null &&
+    profile.originLongitude != null &&
+    Number.isFinite(profile.originLatitude) &&
+    Number.isFinite(profile.originLongitude)
+  ) {
+    return {
+      origin: { lat: profile.originLatitude, lng: profile.originLongitude },
+      originLabel: label ?? 'Home',
+      originSource: 'profile',
+    }
+  }
+
+  if (!label) {
+    return { origin: null, originLabel: '', originSource: null }
+  }
+
+  const located = await locateOrigin(label)
+  return {
+    origin: located ? { lat: located.lat, lng: located.lng } : null,
+    originLabel: located?.label ?? label,
+    originSource: located ? 'profile' : null,
+  }
+}
+
 /** Reads search-box fields, locates the starting point, and returns a query ready for `discover`. */
 export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery> {
   const from = (get(params, 'from') ?? '').trim()
-  const origin = from ? await locateOrigin(from) : null
+  const profile = await loadTravelProfileForDiscover()
+  const { origin, originLabel, originSource } = await resolveOrigin(from, from ? null : profile)
 
   const rawBudget = get(params, 'budget')
   let budgetPence: number | null = null
@@ -76,18 +151,29 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
 
   const mpg = Number(get(params, 'mpg'))
   const fuelPence = Number(get(params, 'fuel'))
-  const vehicle =
+  let vehicle: VehicleInput | undefined =
     mpg > 0 && fuelPence > 0
       ? { ...DEFAULT_VEHICLE, imperialMpg: Math.min(200, mpg), fuelPricePencePerLitre: Math.min(500, Math.round(fuelPence)) }
       : undefined
+  if (!vehicle && profile) {
+    vehicle = vehicleFromProfile(profile)
+  }
 
   const textQuery = (get(params, 'q') ?? '').trim().slice(0, 80) || null
 
+  const adults = hasParam(params, 'adults')
+    ? wholeNumber(get(params, 'adults'), 0, 30, 2)
+    : (profile?.adults ?? 2)
+  const childAges = hasParam(params, 'children')
+    ? parseChildAges(get(params, 'children'))
+    : (profile?.childAges ?? [])
+
   return {
-    origin: origin ? { lat: origin.lat, lng: origin.lng } : null,
-    originLabel: origin?.label ?? from,
-    adults: wholeNumber(get(params, 'adults'), 0, 30, 2),
-    childAges: parseChildAges(get(params, 'children')),
+    origin,
+    originLabel,
+    originSource,
+    adults,
+    childAges,
     budgetPence,
     categories,
     stay,
@@ -105,5 +191,5 @@ export async function runDiscover(params: Params): Promise<DiscoverResponse & { 
     listPublishedCatalogueItems(),
   ])
   if (query.adults + query.childAges.length < 1) query.adults = 1
-  return { ...discover(query, catalogue), fromGiven: query.originLabel !== '' }
+  return { ...discover(query, catalogue), fromGiven: Boolean(get(params, 'from')?.trim()) }
 }

@@ -146,10 +146,14 @@ export default async function ExperiencePage({
     return `/discover/${item.slug || item.id}${str ? `?${str}` : ''}`
   }
 
+  const fromPhrase =
+    query.originSource === 'profile'
+      ? `from your home (${query.originLabel})`
+      : `from ${query.originLabel}`
   const basis = located
     ? `Starting figures are estimates for ${query.adults} adult${query.adults === 1 ? '' : 's'}${
         query.childAges.length ? ` and ${query.childAges.length} child${query.childAges.length === 1 ? '' : 'ren'}` : ''
-      } from ${query.originLabel}. ${item.priceNote}`
+      } ${fromPhrase}. Change Where from if you are starting somewhere else. ${item.priceNote}`
     : `Add a starting point when you are ready to estimate the journey. You can also type the miles yourself. ${item.priceNote}`
 
   const verifiedDate = formatVerifiedDate(item.priceVerifiedAt)

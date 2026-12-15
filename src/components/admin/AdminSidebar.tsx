@@ -30,6 +30,7 @@ const NAV = [
   {
     label: 'Content',
     items: [
+      { href: '/app/admin/content', label: 'Content Studio' },
       { href: '/app/admin/experiences', label: 'Experiences' },
       { href: '/app/admin/moderation', label: 'Moderation' },
       { href: '/app/admin/guides', label: 'Travel guides' },
@@ -47,6 +48,9 @@ function linkActive(pathname: string, href: string, exact?: boolean) {
   }
   if (href === '/app/admin/experiences') {
     return pathname === href || pathname.startsWith('/app/admin/experiences/')
+  }
+  if (href === '/app/admin/content') {
+    return pathname === href || pathname.startsWith('/app/admin/content/')
   }
   return pathname === href || pathname.startsWith(`${href}/`)
 }

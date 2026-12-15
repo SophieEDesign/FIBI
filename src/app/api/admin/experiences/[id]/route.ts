@@ -240,6 +240,16 @@ export async function PATCH(
   if ('affiliate_disclosure_label' in body) {
     patch.affiliate_disclosure_label = nullableText(body.affiliate_disclosure_label)
   }
+  if (Array.isArray(body.tags)) {
+    patch.tags = body.tags
+      .map((t: unknown) => (typeof t === 'string' ? t.trim().toLowerCase() : ''))
+      .filter(Boolean)
+  }
+  if ('suggested_duration' in body) patch.suggested_duration = nullableText(body.suggested_duration)
+  if ('seo_title' in body) patch.seo_title = nullableText(body.seo_title)
+  if ('seo_description' in body) patch.seo_description = nullableText(body.seo_description)
+  if ('image_search_url' in body) patch.image_search_url = nullableText(body.image_search_url)
+  if ('image_alt_candidate' in body) patch.image_alt_candidate = nullableText(body.image_alt_candidate)
   if (typeof body.status === 'string' && VALID_STATUSES.has(body.status)) {
     patch.status = body.status
   }

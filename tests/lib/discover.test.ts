@@ -10,6 +10,7 @@ function query(overrides: Partial<DiscoverQuery> = {}): DiscoverQuery {
   return {
     origin: eastleigh,
     originLabel: 'Eastleigh',
+    originSource: 'typed',
     adults: 1,
     childAges: [8, 5],
     budgetPence: 15000,

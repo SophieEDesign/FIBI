@@ -14,6 +14,7 @@ export default function CostBreakdownDemo() {
   const result = priceItem(item, {
     origin: EASTLEIGH,
     originLabel: 'Eastleigh',
+    originSource: 'typed',
     adults: 1,
     childAges: [8, 5],
     budgetPence: null,

@@ -109,9 +109,13 @@ export interface VehicleInput {
   fuelPricePencePerLitre: number | null
 }
 
+export type DiscoverOriginSource = 'typed' | 'profile'
+
 export interface DiscoverQuery {
   origin: LatLng | null
   originLabel: string
+  /** Where the starting point came from. Null when none is set. */
+  originSource: DiscoverOriginSource | null
   adults: number
   childAges: number[]
   /** Total budget for the whole group, in pence. Null means no budget set. */
@@ -156,6 +160,7 @@ export interface DiscoverResult {
 export interface DiscoverResponse {
   query: {
     originLabel: string
+    originSource: DiscoverOriginSource | null
     adults: number
     childAges: number[]
     budgetPence: number | null

@@ -90,7 +90,7 @@ export default function DiscoverSearch({
         if (start) setFrom(start)
         setAdults(String(profile.adults))
         setAges(profile.childAges)
-        setProfileNote('Filled in from your travel profile.')
+        setProfileNote('Using your home. Change Where from if you are starting somewhere else.')
       } catch {
         // The form still works without a profile.
       }
@@ -148,11 +148,17 @@ export default function DiscoverSearch({
             id={`${idPrefix}-from`}
             name="from"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            placeholder="Anywhere, or a postcode / town"
+            onChange={(e) => {
+              setFrom(e.target.value)
+              if (profileNote) setProfileNote(null)
+            }}
+            placeholder="Your home, or somewhere else"
             autoComplete="postal-code"
             className={field}
           />
+          <p className="mt-1.5 text-xs text-mist-faint">
+            Used to work out the miles. Change it if you are starting somewhere else.
+          </p>
         </div>
 
         <div className={stacked ? 'sm:col-span-2' : 'lg:col-span-2'}>

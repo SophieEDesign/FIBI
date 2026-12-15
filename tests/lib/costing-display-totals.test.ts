@@ -7,6 +7,7 @@ import type { DiscoverQuery } from '@/lib/discover/types'
 const EASTLEIGH_FAMILY: DiscoverQuery = {
   origin: { lat: 50.9697, lng: -1.3504 },
   originLabel: 'Eastleigh',
+  originSource: 'typed',
   adults: 1,
   childAges: [8, 5],
   budgetPence: null,

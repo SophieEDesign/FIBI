@@ -63,6 +63,7 @@ export default function AdminExperienceEditorPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  const [enriching, setEnriching] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -211,6 +212,36 @@ export default function AdminExperienceEditorPage() {
       setError(err instanceof Error ? err.message : "That didn't work. Try again.")
     } finally {
       setVerifying(false)
+    }
+  }
+
+  const reEnrich = async () => {
+    if (!expId) return
+    setEnriching(true)
+    setError(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch('/api/admin/experiences/bulk-enrich', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [expId], applyEmptyOnly: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Enrichment failed')
+      const result = Array.isArray(data.results) ? data.results[0] : null
+      await load()
+      if (result?.status === 'updated') {
+        setMessage(`Filled: ${(result.filled || []).join(', ') || 'a few empty fields'}.`)
+      } else if (result?.status === 'no_empty_fields') {
+        setMessage('Nothing empty to fill. Suggestions were not applied over existing copy.')
+      } else {
+        setMessage(result?.reason || result?.status || 'Enrichment finished.')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setEnriching(false)
     }
   }
 
@@ -419,6 +450,14 @@ export default function AdminExperienceEditorPage() {
                 Archive
               </button>
             )}
+            <button
+              type="button"
+              onClick={reEnrich}
+              disabled={enriching || !(exp.official_url || exp.booking_url)}
+              className="rounded-full border border-[#2E9EE8] px-4 py-2 text-sm font-medium text-[#2E9EE8] hover:bg-[#2E9EE8]/10 disabled:opacity-60"
+            >
+              {enriching ? 'Enriching…' : 'Re-enrich empty fields'}
+            </button>
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
@@ -1002,6 +1041,24 @@ export default function AdminExperienceEditorPage() {
             <p className="text-xs text-[#8A857A]">
               Only add images with verified rights or open licences. Social media CDN thumbnails are blocked.
             </p>
+            {exp.image_search_url ? (
+              <p className="mt-2 text-sm text-[#5C574C]">
+                Suggested search:{' '}
+                <a
+                  href={exp.image_search_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#2E9EE8] hover:underline"
+                >
+                  Open imagery search
+                </a>
+                {exp.image_alt_candidate ? (
+                  <span className="block text-xs text-[#8A857A]">
+                    Suggested alt: {exp.image_alt_candidate}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
           </div>
 
           {media.length > 0 ? (

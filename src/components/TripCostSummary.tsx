@@ -5,6 +5,7 @@ import Link from 'next/link'
 import AddTripCostModal from '@/components/AddTripCostModal'
 import EstimateVisitModal from '@/components/EstimateVisitModal'
 import { formatPriceRange } from '@/lib/costing/currency'
+import { priceSavedItem } from '@/lib/costing/saved-filter'
 import type { CostEstimateInput } from '@/lib/costing/types'
 import type { StoredScenarioLike } from '@/lib/costing/saved-item'
 import {
@@ -17,6 +18,24 @@ import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel, tripTotalNote, tripTravelLegNote } from '@/lib/costing/trip-total'
 import type { TravelProfile } from '@/lib/travel-profile'
 import type { SavedItem } from '@/types/database'
+
+function EstimateIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M8 7h8M8 12h3M13 12h3M8 16h3M13 16h3" />
+    </svg>
+  )
+}
 
 interface TripCostSummaryProps {
   places: SavedItem[]
@@ -78,20 +97,16 @@ export default function TripCostSummary({
   const legs = useMemo(() => buildTravelLegs(places, expenses, profile), [places, expenses, profile])
   const manuals = useMemo(() => manualExpenses(expenses), [expenses])
 
-  const { total, byId } = useMemo(
-    () => ({
-      total: totalForTrip(places, profile, scenarios, expenses),
-      byId: new Map(places.map((p) => [p.id, p])),
-    }),
-    [places, profile, scenarios, expenses]
-  )
+  const { total, unpricedIds } = useMemo(() => {
+    const next = totalForTrip(places, profile, scenarios, expenses)
+    return { total: next, unpricedIds: new Set(next.unpricedPlaceIds) }
+  }, [places, profile, scenarios, expenses])
 
   if (places.length === 0) return null
 
   const note = tripTotalNote(total)
   const travelHint = tripTravelLegNote(total)
   const noStart = profileChecked && profile?.originLatitude == null
-  const unpriced = total.unpricedPlaceIds.map((id) => byId.get(id)).filter((p): p is SavedItem => Boolean(p))
 
   async function removeExpense(expenseId: string) {
     if (!itineraryId) return
@@ -156,28 +171,44 @@ export default function TripCostSummary({
         </p>
       ) : null}
 
-      {unpriced.length > 0 ? (
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">Places</p>
-          <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
-            {unpriced.slice(0, 5).map((item) => (
+      <div className="mt-4">
+        <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">Places</p>
+        <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+          {places.slice(0, 5).map((item) => {
+            const needsEstimate = unpricedIds.has(item.id)
+            const price = priceSavedItem(item, profile, scenarios[item.id] ?? null, null)
+            const pricedLabel =
+              !needsEstimate && price.estimate.complete && price.estimate.totalLowPence != null && price.estimate.totalHighPence != null
+                ? formatPriceRange(price.estimate.totalLowPence, price.estimate.totalHighPence)
+                : null
+            return (
               <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate text-gray-800">{titleOf(item)}</span>
                 <button
                   type="button"
                   onClick={() => setEstimating(item)}
-                  className="shrink-0 font-medium text-accent hover:underline"
+                  className={`inline-flex shrink-0 items-center gap-1.5 font-medium ${
+                    pricedLabel ? 'text-gray-700 hover:text-accent' : 'text-accent hover:underline'
+                  }`}
+                  aria-label={pricedLabel ? `Edit estimate for ${titleOf(item)}` : `Estimate visit to ${titleOf(item)}`}
                 >
-                  Estimate my visit
+                  {pricedLabel ? (
+                    pricedLabel
+                  ) : (
+                    <>
+                      <EstimateIcon />
+                      Estimate my visit
+                    </>
+                  )}
                 </button>
               </li>
-            ))}
-            {unpriced.length > 5 ? (
-              <li className="px-3 py-2 text-xs text-gray-500">And {unpriced.length - 5} more.</li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
+            )
+          })}
+          {places.length > 5 ? (
+            <li className="px-3 py-2 text-xs text-gray-500">And {places.length - 5} more.</li>
+          ) : null}
+        </ul>
+      </div>
 
       {itineraryId && legs.length > 0 ? (
         <div className="mt-4">

@@ -281,6 +281,7 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
   return {
     query: {
       originLabel: query.originLabel,
+      originSource: query.originSource,
       adults: query.adults,
       childAges: query.childAges,
       budgetPence: query.budgetPence,

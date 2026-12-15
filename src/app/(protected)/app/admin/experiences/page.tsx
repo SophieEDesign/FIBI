@@ -21,7 +21,12 @@ export default function AdminExperiencesPage() {
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [categoryFilter, setCategoryFilter] = useState<string>('')
   const [staleOnly, setStaleOnly] = useState<boolean>(false)
+  const [originFilter, setOriginFilter] = useState<string>('')
+  const [priceStatusFilter, setPriceStatusFilter] = useState<string>('')
+  const [missingFilter, setMissingFilter] = useState<string>('')
   const [search, setSearch] = useState<string>('')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [enriching, setEnriching] = useState(false)
 
   const loadExperiences = useCallback(async () => {
     setLoading(true)
@@ -32,6 +37,9 @@ export default function AdminExperiencesPage() {
       if (statusFilter) qs.set('status', statusFilter)
       if (categoryFilter) qs.set('category', categoryFilter)
       if (staleOnly) qs.set('stale_price', 'true')
+      if (originFilter) qs.set('origin_source', originFilter)
+      if (priceStatusFilter) qs.set('price_status', priceStatusFilter)
+      if (missingFilter) qs.set('missing', missingFilter)
       if (search.trim()) qs.set('q', search.trim())
       const res = await fetch(`/api/admin/experiences${qs.toString() ? `?${qs.toString()}` : ''}`, {
         credentials: 'include',
@@ -40,12 +48,13 @@ export default function AdminExperiencesPage() {
       if (!res.ok) throw new Error('Failed to load experiences')
       const data = await res.json()
       setExperiences(data.experiences || [])
+      setSelected(new Set())
     } catch {
       setError("That didn't work. Try again.")
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, categoryFilter, staleOnly, search])
+  }, [statusFilter, categoryFilter, staleOnly, originFilter, priceStatusFilter, missingFilter, search])
 
   useEffect(() => {
     void loadExperiences()
@@ -97,6 +106,40 @@ export default function AdminExperiencesPage() {
     }
   }
 
+  const toggleSelected = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const bulkEnrich = async () => {
+    if (selected.size === 0) return
+    setEnriching(true)
+    setError(null)
+    setImportNote(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch('/api/admin/experiences/bulk-enrich', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selected), applyEmptyOnly: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Enrichment failed')
+      const updated = (data.results || []).filter((r: { status: string }) => r.status === 'updated').length
+      setImportNote(`Enriched ${updated} of ${selected.size}. Empty fields only — check each draft.`)
+      await loadExperiences()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setEnriching(false)
+    }
+  }
+
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
@@ -105,6 +148,11 @@ export default function AdminExperiencesPage() {
             <h1 className="text-2xl font-semibold text-[#17181A]">Experiences</h1>
             <p className="mt-1 text-sm text-[#5C574C]">
               Shared public directory of places, venues, stays and events. Separate from private saves.
+            </p>
+            <p className="mt-1 text-sm">
+              <Link href="/app/admin/content" className="text-[#2E9EE8] hover:underline">
+                Open Content Studio
+              </Link>
             </p>
           </div>
           <button
@@ -176,6 +224,40 @@ export default function AdminExperiencesPage() {
               </option>
             ))}
           </select>
+          <select
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] bg-white px-3 text-sm text-[#17181A]"
+          >
+            <option value="">All origins</option>
+            <option value="catalogue_import">Catalogue import</option>
+            <option value="catalogue_seed">Catalogue seed</option>
+            <option value="editorial">Editorial</option>
+            <option value="community">Community</option>
+          </select>
+          <select
+            value={priceStatusFilter}
+            onChange={(e) => setPriceStatusFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] bg-white px-3 text-sm text-[#17181A]"
+          >
+            <option value="">All price statuses</option>
+            <option value="unknown">Unknown</option>
+            <option value="estimated">Estimated</option>
+            <option value="exact">Exact</option>
+            <option value="free">Free</option>
+          </select>
+          <select
+            value={missingFilter}
+            onChange={(e) => setMissingFilter(e.target.value)}
+            className="h-9 rounded-lg border border-[#E5E5E5] bg-white px-3 text-sm text-[#17181A]"
+          >
+            <option value="">Missing…</option>
+            <option value="image">Missing image</option>
+            <option value="price">Missing price</option>
+            <option value="dates">Missing dates</option>
+            <option value="coords">Missing coordinates</option>
+            <option value="booking">Missing booking/URL</option>
+          </select>
           <label className="inline-flex items-center gap-2 text-xs text-[#5C574C]">
             <input
               type="checkbox"
@@ -185,6 +267,14 @@ export default function AdminExperiencesPage() {
             />
             Needs price check (90d+)
           </label>
+          <button
+            type="button"
+            onClick={bulkEnrich}
+            disabled={enriching || selected.size === 0}
+            className="h-9 rounded-full border border-[#2E9EE8] px-3 text-sm font-medium text-[#2E9EE8] hover:bg-[#2E9EE8]/10 disabled:opacity-60"
+          >
+            {enriching ? 'Enriching…' : `Enrich selected (${selected.size})`}
+          </button>
         </div>
 
         {error && <p className="mb-4 text-sm text-[#9C3226]">{error}</p>}
@@ -198,6 +288,7 @@ export default function AdminExperiencesPage() {
             <table className="min-w-full divide-y divide-[#E5E5E5] text-sm">
               <thead className="bg-[#F5F2EC]">
                 <tr>
+                  <th className="px-3 py-3 text-left font-medium text-[#8A857A]"> </th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Experience</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Category &amp; type</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Status</th>
@@ -209,6 +300,14 @@ export default function AdminExperiencesPage() {
               <tbody className="divide-y divide-[#E5E5E5]">
                 {experiences.map((exp) => (
                   <tr key={exp.id} className="hover:bg-[#FAF8F3]">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(exp.id)}
+                        onChange={() => toggleSelected(exp.id)}
+                        aria-label={`Select ${exp.name}`}
+                      />
+                    </td>
                     <td className="px-4 py-3">
                       <Link
                         href={`/app/admin/experiences/${exp.id}`}

@@ -182,6 +182,7 @@ export type ExperienceOriginSource =
   | 'catalogue_seed'
   | 'community'
   | 'provider'
+  | 'catalogue_import'
 
 export type ExperienceMediaLicense =
   | 'fibi_owned'
@@ -243,6 +244,12 @@ export interface Experience {
   source_attribution: string | null
   has_affiliate_link: boolean
   affiliate_disclosure_label: string | null
+  tags: string[]
+  suggested_duration: string | null
+  seo_title: string | null
+  seo_description: string | null
+  image_search_url: string | null
+  image_alt_candidate: string | null
   published_at: string | null
   created_at: string
   updated_at: string
@@ -308,6 +315,42 @@ export interface ExperienceMedia {
   license_url: string | null
   attribution_text: string | null
   altered_note: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ExperienceMediaCandidateStatus =
+  | 'candidate'
+  | 'needs_licence'
+  | 'rejected'
+  | 'promoted'
+
+export interface ExperienceMediaCandidate {
+  id: string
+  experience_id: string
+  image_search_url: string | null
+  image_alt_text: string | null
+  image_url: string | null
+  photographer_name: string | null
+  license_type: string | null
+  license_url: string | null
+  media_status: ExperienceMediaCandidateStatus
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ContentStudioChannel = 'email' | 'instagram' | 'pinterest' | 'seo_guide'
+export type ContentStudioArtifactStatus = 'draft' | 'ready'
+
+export interface ContentStudioArtifact {
+  id: string
+  experience_id: string | null
+  channel: ContentStudioChannel
+  title: string | null
+  body_json: Record<string, unknown>
+  status: ContentStudioArtifactStatus
+  created_by: string | null
   created_at: string
   updated_at: string
 }

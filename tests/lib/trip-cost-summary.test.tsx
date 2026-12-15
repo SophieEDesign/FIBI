@@ -118,6 +118,9 @@ describe('TripCostSummary', () => {
     expect(html).toMatch(/a person, for 3 people/)
     expect(html).not.toMatch(/priced so far/)
     expect(html).toMatch(/How this is worked out/)
+    expect(html).toMatch(/Durdle Door/)
+    expect(html).not.toMatch(/Estimate my visit/)
+    expect(html).toMatch(/£/)
   })
 
   it('asks for a starting point when there is no travel profile', () => {

@@ -18,6 +18,7 @@ const VALID_TYPES = new Set([
 ])
 
 const VALID_STATUSES = new Set(['draft', 'pending_review', 'published', 'archived'])
+const VALID_PRICE_STATUS = new Set(['free', 'exact', 'estimated', 'unknown'])
 
 /**
  * GET: list canonical experiences for Admin Content Management.
@@ -32,12 +33,15 @@ export async function GET(request: NextRequest) {
   const category = sp.get('category')
   const featured = sp.get('featured')
   const stalePrice = sp.get('stale_price') === 'true'
+  const originSource = sp.get('origin_source')
+  const priceStatus = sp.get('price_status')
+  const missing = sp.get('missing') // image | price | dates | coords | booking
   const q = (sp.get('q') ?? '').trim()
 
   const admin = getAdminSupabase()
   let query = admin
     .from('experiences')
-    .select('*')
+    .select('*, experience_media(id)')
     .order('updated_at', { ascending: false })
     .limit(300)
 
@@ -49,6 +53,15 @@ export async function GET(request: NextRequest) {
   }
   if (featured === 'true') {
     query = query.eq('featured', true)
+  }
+  if (
+    originSource &&
+    ['editorial', 'catalogue_seed', 'community', 'provider', 'catalogue_import'].includes(originSource)
+  ) {
+    query = query.eq('origin_source', originSource)
+  }
+  if (priceStatus && VALID_PRICE_STATUS.has(priceStatus)) {
+    query = query.eq('price_status', priceStatus)
   }
   if (q) {
     const safe = q.replace(/[%_,]/g, '')
@@ -71,6 +84,33 @@ export async function GET(request: NextRequest) {
       const ts = new Date(r.price_verified_at).getTime()
       return Number.isNaN(ts) || ts < cutoffMs
     })
+  }
+
+  if (missing === 'image') {
+    rows = rows.filter(
+      (r: { experience_media?: unknown[] }) =>
+        !Array.isArray(r.experience_media) || r.experience_media.length === 0
+    )
+  } else if (missing === 'price') {
+    rows = rows.filter(
+      (r: { price_status?: string; adult_ticket_pence?: number | null }) =>
+        r.price_status === 'unknown' || r.adult_ticket_pence == null
+    )
+  } else if (missing === 'dates') {
+    rows = rows.filter(
+      (r: { schedule_type?: string; start_date?: string | null }) =>
+        (r.schedule_type === 'fixed' || r.schedule_type === 'recurring') && !r.start_date
+    )
+  } else if (missing === 'coords') {
+    rows = rows.filter(
+      (r: { latitude?: number | null; longitude?: number | null }) =>
+        r.latitude == null || r.longitude == null
+    )
+  } else if (missing === 'booking') {
+    rows = rows.filter(
+      (r: { booking_url?: string | null; official_url?: string | null }) =>
+        !r.booking_url && !r.official_url
+    )
   }
 
   return NextResponse.json({ experiences: rows })

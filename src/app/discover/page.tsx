@@ -234,7 +234,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
         {located ? (
           <p className="mt-8 text-sm text-mist-muted" data-testid="search-summary">
-            From <span className="text-mist font-medium">{query.originLabel}</span> · {partyText(query.adults, query.childAges)}
+            From <span className="text-mist font-medium">{query.originLabel}</span>
+            {query.originSource === 'profile' ? ' (your home)' : ''}
+            {' '}
+            · {partyText(query.adults, query.childAges)}
             {budgetSet ? (
               <>
                 {' '}
