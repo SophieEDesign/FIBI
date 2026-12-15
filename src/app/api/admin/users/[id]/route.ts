@@ -58,6 +58,15 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .limit(1)
       .maybeSingle()
 
+    const { data: emailEvents } = await admin
+      .from('email_logs')
+      .select(
+        'id, template_slug, campaign_id, automation_id, sent_at, status, opened_at, bounced_at, unsubscribed_at'
+      )
+      .eq('user_id', id)
+      .order('sent_at', { ascending: false })
+      .limit(40)
+
     const emailConfirmedAt = profile?.email_verified_at ?? authUser.email_confirmed_at ?? null
     const lastLoginAt = authUser.last_sign_in_at ?? null
     const placesCount = act?.places_count ?? 0
@@ -88,6 +97,17 @@ export async function GET(request: NextRequest, context: RouteContext) {
         welcome_sent_at: welcomeOpen?.sent_at ?? null,
         nudge_sent_at: nudgeLog?.sent_at ?? null,
       },
+      emailEvents: (emailEvents ?? []).map((e) => ({
+        id: e.id,
+        templateSlug: e.template_slug,
+        campaignId: e.campaign_id,
+        automationId: e.automation_id,
+        sentAt: e.sent_at,
+        status: e.status,
+        openedAt: e.opened_at,
+        bouncedAt: e.bounced_at,
+        unsubscribedAt: e.unsubscribed_at,
+      })),
     })
   } catch (e) {
     console.error('admin/users/[id] GET', e)

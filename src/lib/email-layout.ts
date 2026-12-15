@@ -1,7 +1,46 @@
 /**
- * Shared email layout (header + footer) for automation templates.
- * Matches the design used in itinerary share and invite emails.
+ * Canonical FIBI email shell — HubSpot-polished, brand-true.
+ * Soft white header, slim brand-gradient rule, solid sky CTA, compliance footer.
  */
+
+export const EMAIL_TOKENS = {
+  pageBg: '#FAFAFA',
+  surface: '#FFFFFF',
+  text: '#171717',
+  textSecondary: '#525252',
+  textMuted: '#737373',
+  border: '#E5E5E5',
+  cta: '#2E9EE8',
+  ctaHover: '#1B80C7',
+  link: '#1B80C7',
+  calloutBg: '#E4F4FE',
+  brandGradient: 'linear-gradient(135deg, #58B8F8 0%, #C888D8 55%, #E8B808 100%)',
+  fontStack:
+    "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
+  logoUrl: 'https://fibi.world/logo.png',
+  siteUrl: 'https://fibi.world',
+} as const
+
+/** Marker used to detect content already wrapped by this shell */
+export const EMAIL_LAYOUT_MARKER = 'data-fibi-email-layout="1"'
+
+export function emailCtaButtonHtml(text: string, url: string, align: 'left' | 'center' = 'left'): string {
+  const t = EMAIL_TOKENS
+  return `
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+  <tr>
+    <td align="${align}" style="padding: 8px 0 24px;">
+      <a href="${url}" style="display:inline-block;padding:14px 26px;background:${t.cta};color:#ffffff;text-decoration:none;border-radius:12px;font-weight:600;font-size:16px;line-height:1.25;font-family:${t.fontStack};">
+        ${text}
+      </a>
+    </td>
+  </tr>
+</table>`.trim()
+}
+
+export function emailLinkStyle(): string {
+  return `color: ${EMAIL_TOKENS.link}; text-decoration: underline;`
+}
 
 function extractBodyContent(html: string): string {
   const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)
@@ -9,93 +48,128 @@ function extractBodyContent(html: string): string {
   return html.trim()
 }
 
-/** FIBI signature gradient: Blue → Gold → Coral → Lavender */
-const EMAIL_HEADER_GRADIENT =
-  'linear-gradient(135deg, #2E9BD6 0%, #5EC3F2 25%, #F2B705 50%, #E8A57C 75%, #B985C9 100%)'
-
-function hasLayout(html: string): boolean {
-  return (
-    html.includes('Made with ❤️') ||
-    html.includes('linear-gradient(135deg, #2E9BD6') ||
-    html.includes('linear-gradient(135deg, #2563eb')
-  )
+/**
+ * Detect whether HTML is already a full wrapped FIBI email document.
+ * Prefer the explicit marker; keep legacy markers so old stored HTML is not double-wrapped.
+ */
+export function hasEmailLayout(html: string): boolean {
+  if (!html) return false
+  if (html.includes(EMAIL_LAYOUT_MARKER)) return true
+  if (html.includes('data-fibi-email-layout')) return true
+  // Legacy shells
+  if (html.includes('Made with ❤️')) return true
+  if (html.includes('linear-gradient(135deg, #2E9BD6')) return true
+  if (html.includes('linear-gradient(135deg, #58B8F8')) return true
+  if (html.includes('linear-gradient(135deg, #2563eb')) return true
+  return false
 }
 
-/** Light logo for use on dark/gradient backgrounds (e.g. email header) */
-const LOGO_LIGHT_URL = 'https://fibi.world/Fibi%20Logo%20Light.png'
-
-const HEADER = `
-<tr>
-  <td style="background: ${EMAIL_HEADER_GRADIENT}; padding: 40px 30px; text-align: center;">
-    <img src="${LOGO_LIGHT_URL}" alt="FIBI" style="height: 40px; width: auto; margin-bottom: 10px;" />
-    <div style="height: 2px; background: rgba(255, 255, 255, 0.3); margin-top: 20px;"></div>
-  </td>
-</tr>
-`.trim()
-
-function getFooterTable(opts?: { unsubscribeUrl?: string; footerAddress?: string }): string {
-  const unsubLink = opts?.unsubscribeUrl || 'https://fibi.world/unsubscribe'
-  const address = opts?.footerAddress ?? process.env.EMAIL_FOOTER_ADDRESS ?? ''
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://fibi.world'
+function getHeaderRow(): string {
+  const t = EMAIL_TOKENS
   return `
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width: 600px; margin-top: 20px;">
+<tr>
+  <td style="background:${t.surface};padding:28px 32px 0;text-align:center;">
+    <img src="${t.logoUrl}" alt="FIBI" width="112" height="37" style="height:37px;width:auto;display:inline-block;border:0;" />
+    <div style="height:3px;margin:20px 0 0;background:${t.brandGradient};border-radius:2px;"></div>
+  </td>
+</tr>`.trim()
+}
+
+function getFooterTable(opts?: {
+  unsubscribeUrl?: string
+  footerAddress?: string
+  reason?: string
+  includeUnsubscribe?: boolean
+}): string {
+  const t = EMAIL_TOKENS
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || t.siteUrl
+  const unsubLink = opts?.unsubscribeUrl || `${siteUrl}/unsubscribe`
+  const address = opts?.footerAddress ?? process.env.EMAIL_FOOTER_ADDRESS ?? ''
+  const includeUnsub = opts?.includeUnsubscribe !== false
+  const reason =
+    opts?.reason ??
+    'You’re receiving this because you have a FIBI account or asked to hear from us.'
+
+  return `
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width:600px;margin-top:8px;">
   <tr>
-    <td align="center" style="padding: 20px; color: #6b7280; font-size: 14px;">
-      <p style="margin: 0 0 8px 0;">Made with ❤️ by UppcyX</p>
-      <p style="margin: 0 0 8px 0; font-size: 12px;">
-        <a href="${siteUrl}" style="color: #3b82f6; text-decoration: none;">fibi.world</a>
-        <span style="color: #9ca3af;"> · </span>
-        <a href="${siteUrl}/privacy" style="color: #6b7280; text-decoration: underline;">Privacy</a>
-        <span style="color: #9ca3af;"> · </span>
-        <a href="${siteUrl}/terms" style="color: #6b7280; text-decoration: underline;">Terms</a>
+    <td align="center" style="padding:20px 24px;color:${t.textMuted};font-size:13px;line-height:1.5;font-family:${t.fontStack};">
+      <p style="margin:0 0 10px 0;">${reason}</p>
+      <p style="margin:0 0 10px 0;">
+        <a href="${siteUrl}" style="color:${t.link};text-decoration:none;">fibi.world</a>
+        <span style="color:${t.border};"> · </span>
+        <a href="${siteUrl}/privacy" style="color:${t.textMuted};text-decoration:underline;">Privacy</a>
+        <span style="color:${t.border};"> · </span>
+        <a href="${siteUrl}/terms" style="color:${t.textMuted};text-decoration:underline;">Terms</a>
+        ${
+          includeUnsub
+            ? `<span style="color:${t.border};"> · </span>
+        <a href="${unsubLink}" style="color:${t.textMuted};text-decoration:underline;">Unsubscribe</a>`
+            : ''
+        }
       </p>
-      <p style="margin: 0 0 8px 0; font-size: 12px;">
-        <a href="${unsubLink}" style="color: #6b7280; text-decoration: underline;">Unsubscribe</a> from these emails
-      </p>
-      ${address ? `<p style="margin: 0; font-size: 11px; color: #9ca3af;">${address}</p>` : ''}
+      ${address ? `<p style="margin:0;font-size:12px;color:${t.textMuted};">${address}</p>` : ''}
     </td>
   </tr>
-</table>
-`.trim()
+</table>`.trim()
+}
+
+export type WrapEmailOptions = {
+  unsubscribeUrl?: string
+  footerAddress?: string
+  /** Override the “you’re receiving this because…” line */
+  reason?: string
+  /** Marketing emails include unsubscribe; transactional can omit */
+  includeUnsubscribe?: boolean
+  preheader?: string
 }
 
 /**
- * Wrap body content with shared header (gradient + logo) and footer (Made with ❤️, fibi.world, unsubscribe, optional address).
- * If content already has the layout, return as-is.
- * @param htmlContent - Body or full HTML to wrap
- * @param options - Optional unsubscribe URL; optional footerAddress (from site_settings or EMAIL_FOOTER_ADDRESS)
+ * Wrap body HTML with the shared HubSpot-like FIBI shell.
+ * If content is already wrapped, return as-is.
  */
 export function wrapEmailWithLayout(
   htmlContent: string,
-  options?: { unsubscribeUrl?: string; footerAddress?: string }
+  options?: WrapEmailOptions
 ): string {
   if (!htmlContent || !htmlContent.trim()) return htmlContent
-  if (hasLayout(htmlContent)) return htmlContent
+  if (hasEmailLayout(htmlContent)) return htmlContent
 
+  const t = EMAIL_TOKENS
   const inner = extractBodyContent(htmlContent)
+  const preheader = options?.preheader
+    ? `<div style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">${options.preheader}</div>`
+    : ''
+
   const contentRow = `
 <tr>
-  <td style="padding: 40px 30px; font-size: 16px; color: #374151; line-height: 1.6;">
+  <td style="padding:28px 32px 36px;font-size:16px;color:${t.textSecondary};line-height:1.6;font-family:${t.fontStack};">
     ${inner}
   </td>
-</tr>
-`.trim()
-  const footer = getFooterTable({ unsubscribeUrl: options?.unsubscribeUrl, footerAddress: options?.footerAddress })
+</tr>`.trim()
+
+  const footer = getFooterTable({
+    unsubscribeUrl: options?.unsubscribeUrl,
+    footerAddress: options?.footerAddress,
+    reason: options?.reason,
+    includeUnsubscribe: options?.includeUnsubscribe,
+  })
 
   return `
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" ${EMAIL_LAYOUT_MARKER}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 </head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f3f4f6; line-height: 1.6;">
-  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background-color: #f3f4f6; padding: 20px 0;">
+<body style="margin:0;padding:0;font-family:${t.fontStack};background-color:${t.pageBg};line-height:1.6;">
+  ${preheader}
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background-color:${t.pageBg};padding:24px 0;" ${EMAIL_LAYOUT_MARKER}>
     <tr>
       <td align="center">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width: 600px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
-          ${HEADER}
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width:600px;background-color:${t.surface};border:1px solid ${t.border};border-radius:4px;overflow:hidden;">
+          ${getHeaderRow()}
           ${contentRow}
         </table>
         ${footer}
@@ -105,4 +179,9 @@ export function wrapEmailWithLayout(
 </body>
 </html>
   `.trim()
+}
+
+/** @deprecated Use hasEmailLayout */
+export function hasLayout(html: string): boolean {
+  return hasEmailLayout(html)
 }

@@ -36,6 +36,8 @@ export type CampaignRow = {
   preview_text?: string | null
   from_name?: string | null
   from_email?: string | null
+  reply_to?: string | null
+  html_content?: string | null
 }
 
 function buildFromAddress(fromName: string | null | undefined, fromEmail: string | null | undefined): string {
@@ -103,14 +105,24 @@ export async function runCampaignSend(campaignId: string): Promise<RunResult> {
     return result
   }
 
-  const { data: template, error: templateError } = await admin
+  const campaignHtml =
+    typeof campaign.html_content === 'string' && campaign.html_content.trim()
+      ? campaign.html_content
+      : null
+
+  const { data: template } = await admin
     .from('email_templates')
     .select('subject, html_content')
     .eq('slug', campaign.template_slug)
-    .single()
+    .maybeSingle()
 
-  if (templateError || !template) {
-    result.errors.push(`Template not found: ${campaign.template_slug}`)
+  const htmlSource = campaignHtml || template?.html_content || null
+  if (!htmlSource) {
+    result.errors.push(
+      campaignHtml
+        ? 'Campaign has no email content'
+        : `Template not found: ${campaign.template_slug}`
+    )
     await admin
       .from('email_campaigns')
       .update({ status: 'failed', completed_at: new Date().toISOString() })
@@ -171,19 +183,29 @@ export async function runCampaignSend(campaignId: string): Promise<RunResult> {
     }
     try {
       const rawSubject =
-        (typeof campaign.subject === 'string' && campaign.subject.trim()) || template.subject
+        (typeof campaign.subject === 'string' && campaign.subject.trim()) ||
+        template?.subject ||
+        campaign.name
       const subject = personalizeEmailContent(rawSubject, { fullName: user.full_name })
-      const from = buildFromAddress(campaign.from_name, campaign.from_email)
+      const from = buildFromAddress(
+        campaign.from_name || 'Sophie at FIBI',
+        campaign.from_email
+      )
       const html = withPreheader(
-        personalizeEmailContent(template.html_content, { fullName: user.full_name }),
+        personalizeEmailContent(htmlSource, { fullName: user.full_name }),
         campaign.preview_text
       )
+      const replyTo =
+        typeof campaign.reply_to === 'string' && campaign.reply_to.trim()
+          ? campaign.reply_to.trim()
+          : undefined
 
       const resendData = await sendEmail({
         to: user.email,
         subject,
         html,
         from,
+        replyTo,
         userId: user.id,
       })
       await admin.from('email_logs').insert({

@@ -68,6 +68,8 @@ export async function POST(request: NextRequest) {
       preview_text?: string | null
       from_name?: string | null
       from_email?: string | null
+      reply_to?: string | null
+      html_content?: string | null
     }
     try {
       body = await request.json()
@@ -94,7 +96,7 @@ export async function POST(request: NextRequest) {
     const admin = getAdminSupabase()
     const { data: template } = await admin
       .from('email_templates')
-      .select('slug, subject')
+      .select('slug, subject, html_content')
       .eq('slug', templateSlug)
       .maybeSingle()
     if (!template) {
@@ -105,6 +107,7 @@ export async function POST(request: NextRequest) {
       typeof body.segment_id === 'string' && body.segment_id.trim() ? body.segment_id.trim() : null
 
     const subject = optionalString(body.subject) ?? template.subject
+    const htmlContent = optionalString(body.html_content) ?? template.html_content ?? null
 
     const { data, error } = await admin
       .from('email_campaigns')
@@ -117,8 +120,10 @@ export async function POST(request: NextRequest) {
         scheduled_at: scheduledAt,
         subject,
         preview_text: optionalString(body.preview_text),
-        from_name: optionalString(body.from_name) ?? 'FIBI',
+        from_name: optionalString(body.from_name) ?? 'Sophie at FIBI',
         from_email: optionalString(body.from_email) ?? 'hello@fibi.world',
+        reply_to: optionalString(body.reply_to),
+        html_content: htmlContent,
       })
       .select('*')
       .single()

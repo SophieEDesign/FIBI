@@ -31,7 +31,7 @@ export default function EmailBlockEditor({ value, onChange, disabled }: EmailBlo
       Link.configure({
         openOnClick: false,
         HTMLAttributes: {
-          style: 'color: #2563eb; text-decoration: underline;',
+          style: 'color: #1B80C7; text-decoration: underline;',
         },
       }),
       Image.configure({
@@ -89,7 +89,7 @@ export default function EmailBlockEditor({ value, onChange, disabled }: EmailBlo
       .chain()
       .focus()
       .insertContent(
-        `<p style="text-align:center;margin:24px 0;"><a href="${href.replace(/"/g, '')}" style="display:inline-block;background:#171717;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600;">${label.replace(/</g, '')}</a></p>`
+        `<p style="margin:24px 0;"><a href="${href.replace(/"/g, '')}" style="display:inline-block;background:#2E9EE8;color:#ffffff;padding:14px 26px;border-radius:12px;text-decoration:none;font-weight:600;font-size:16px;">${label.replace(/</g, '')}</a></p>`
       )
       .run()
   }

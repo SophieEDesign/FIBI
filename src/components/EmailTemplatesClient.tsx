@@ -44,6 +44,8 @@ export default function EmailTemplatesClient() {
   const [loadingRecipients, setLoadingRecipients] = useState(false)
   const [sendingOneOff, setSendingOneOff] = useState(false)
   const [oneOffResult, setOneOffResult] = useState<{ sent: number; skipped: number; failed: number; errors: string[] } | null>(null)
+  const [showOneOff, setShowOneOff] = useState(false)
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
 
 
   const fetchTemplates = useCallback(async () => {
@@ -304,7 +306,12 @@ export default function EmailTemplatesClient() {
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Email Templates</h1>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Templates</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            Shared email content library. Campaigns take a snapshot when you select a template.
+          </p>
+        </div>
         <button
           type="button"
           onClick={handleCreate}
@@ -357,6 +364,11 @@ export default function EmailTemplatesClient() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Content</label>
+              <p className="mb-2 text-xs text-gray-500">
+                Personalisation: use{' '}
+                <code className="rounded bg-gray-100 px-1">{'{first_name}'}</code>,{' '}
+                <code className="rounded bg-gray-100 px-1">{'{full_name}'}</code>
+              </p>
               <EmailBlockEditor
                 value={form.html_content}
                 onChange={(html_content) => setForm((f) => ({ ...f, html_content }))}
@@ -371,15 +383,37 @@ export default function EmailTemplatesClient() {
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
                 className="rounded border-gray-300"
               />
-              <label htmlFor="is_active" className="text-sm text-gray-700">Active</label>
+              <label htmlFor="is_active" className="text-sm text-gray-700">
+                Active (available for automations and campaigns)
+              </label>
             </div>
           </div>
 
           {form.html_content && (
             <div className="mt-6">
-              <h3 className="text-sm font-medium text-gray-700 mb-2">Preview</h3>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-medium text-gray-700">Preview</h3>
+                <div className="flex gap-1">
+                  {(['desktop', 'mobile'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setPreviewMode(mode)}
+                      className={`rounded px-2 py-1 text-xs capitalize ${
+                        previewMode === mode
+                          ? 'bg-gray-900 text-white'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div
-                className="border border-gray-200 rounded-lg overflow-hidden bg-gray-50 p-4 max-h-96 overflow-y-auto"
+                className={`border border-gray-200 rounded-lg overflow-hidden bg-[#FAFAFA] p-4 max-h-96 overflow-y-auto mx-auto ${
+                  previewMode === 'mobile' ? 'max-w-[375px]' : 'w-full'
+                }`}
                 dangerouslySetInnerHTML={{ __html: sanitizedPreview }}
               />
             </div>
@@ -424,68 +458,91 @@ export default function EmailTemplatesClient() {
 
           {editing && (
             <div className="mt-8 pt-6 border-t border-gray-200">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Send one-off</h3>
-              <p className="text-sm text-gray-600 mb-3">
-                Prefer creating a campaign for scheduled sends. This sends immediately to the audience below.
-              </p>
-              <label className="block mb-3 max-w-md">
-                <span className="text-sm text-gray-700">Saved segment (optional)</span>
-                <select
-                  value={selectedSegmentId}
-                  onChange={(e) => {
-                    setSelectedSegmentId(e.target.value)
-                    setRecipientCount(null)
-                    setOneOffResult(null)
-                  }}
-                  className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                >
-                  <option value="">Custom filters…</option>
-                  {segments.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!selectedSegmentId && (
-                <div className="mb-3">
-                  <AudienceConditionsForm
-                    value={oneOffConditions}
-                    onChange={(c) => {
-                      setOneOffConditions(c)
-                      setRecipientCount(null)
-                      setOneOffResult(null)
-                    }}
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap items-center gap-3">
+              {!showOneOff ? (
                 <button
                   type="button"
-                  onClick={handlePreviewRecipients}
-                  disabled={loadingRecipients}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+                  onClick={() => setShowOneOff(true)}
+                  className="text-sm underline text-gray-600 hover:text-gray-900"
                 >
-                  {loadingRecipients ? 'Loading…' : 'Preview count'}
+                  Send this template now (one-off)…
                 </button>
-                {recipientCount !== null && (
-                  <span className="text-sm text-gray-600">
-                    {recipientCount} recipient{recipientCount !== 1 ? 's' : ''}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={handleSendOneOff}
-                  disabled={sendingOneOff}
-                  className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
-                >
-                  {sendingOneOff ? 'Sending…' : 'Send now'}
-                </button>
-              </div>
-              {oneOffResult && (
-                <p className="mt-3 text-sm text-gray-700">
-                  Sent {oneOffResult.sent}, skipped {oneOffResult.skipped}, failed {oneOffResult.failed}
-                </p>
+              ) : (
+                <>
+                  <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                    Send this template now
+                  </h3>
+                  <p className="text-sm text-amber-900 bg-amber-50 rounded-md px-3 py-2 mb-3">
+                    Prefer a campaign for most sends — campaigns keep their own content snapshot.
+                    This sends immediately and does not create a campaign record.
+                  </p>
+                  <label className="block mb-3 max-w-md">
+                    <span className="text-sm text-gray-700">Saved segment (optional)</span>
+                    <select
+                      value={selectedSegmentId}
+                      onChange={(e) => {
+                        setSelectedSegmentId(e.target.value)
+                        setRecipientCount(null)
+                        setOneOffResult(null)
+                      }}
+                      className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">Custom filters…</option>
+                      {segments.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {!selectedSegmentId && (
+                    <div className="mb-3">
+                      <AudienceConditionsForm
+                        value={oneOffConditions}
+                        onChange={(c) => {
+                          setOneOffConditions(c)
+                          setRecipientCount(null)
+                          setOneOffResult(null)
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handlePreviewRecipients}
+                      disabled={loadingRecipients}
+                      className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      {loadingRecipients ? 'Loading…' : 'Preview count'}
+                    </button>
+                    {recipientCount !== null && (
+                      <span className="text-sm text-gray-600">
+                        {recipientCount} recipient{recipientCount !== 1 ? 's' : ''}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSendOneOff}
+                      disabled={sendingOneOff}
+                      className="px-4 py-2 text-sm font-medium text-white bg-gray-800 hover:bg-gray-700 rounded disabled:opacity-50"
+                    >
+                      {sendingOneOff ? 'Sending…' : 'Confirm send'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowOneOff(false)}
+                      className="text-sm text-gray-500 underline"
+                    >
+                      Hide
+                    </button>
+                  </div>
+                  {oneOffResult && (
+                    <p className="mt-3 text-sm text-gray-700">
+                      Sent {oneOffResult.sent}, skipped {oneOffResult.skipped}, failed{' '}
+                      {oneOffResult.failed}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           )}

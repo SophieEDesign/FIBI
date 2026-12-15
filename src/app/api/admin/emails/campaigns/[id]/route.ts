@@ -60,6 +60,8 @@ export async function PATCH(
       preview_text?: string | null
       from_name?: string | null
       from_email?: string | null
+      reply_to?: string | null
+      html_content?: string | null
     }
     try {
       body = await request.json()
@@ -110,6 +112,32 @@ export async function PATCH(
     }
     if (body.from_email !== undefined) {
       patch.from_email = typeof body.from_email === 'string' ? body.from_email.trim() || null : null
+    }
+    if (body.reply_to !== undefined) {
+      patch.reply_to = typeof body.reply_to === 'string' ? body.reply_to.trim() || null : null
+    }
+    if (body.html_content !== undefined) {
+      patch.html_content =
+        typeof body.html_content === 'string' ? body.html_content : null
+    }
+
+    // When switching template without explicit html, snapshot the new template body
+    if (
+      typeof body.template_slug === 'string' &&
+      body.template_slug.trim() &&
+      body.html_content === undefined
+    ) {
+      const { data: template } = await admin
+        .from('email_templates')
+        .select('subject, html_content')
+        .eq('slug', body.template_slug.trim())
+        .maybeSingle()
+      if (template?.html_content) {
+        patch.html_content = template.html_content
+        if (body.subject === undefined && template.subject) {
+          patch.subject = template.subject
+        }
+      }
     }
 
     if (Object.keys(patch).length === 0) {

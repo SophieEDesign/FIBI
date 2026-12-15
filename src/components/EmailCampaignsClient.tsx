@@ -41,14 +41,15 @@ interface SegmentOption {
   name: string
 }
 
-/** Mailchimp-style steps: To → Setup → Content → Confirm */
-type Step = 'to' | 'setup' | 'content' | 'confirm'
+/** HubSpot-style checklist: Audience → From → Subject → Content → Review */
+type Step = 'audience' | 'from' | 'subject' | 'content' | 'review'
 
 const STEPS: { id: Step; label: string }[] = [
-  { id: 'to', label: 'To' },
-  { id: 'setup', label: 'Setup' },
+  { id: 'audience', label: 'Audience' },
+  { id: 'from', label: 'From' },
+  { id: 'subject', label: 'Subject' },
   { id: 'content', label: 'Content' },
-  { id: 'confirm', label: 'Confirm' },
+  { id: 'review', label: 'Review' },
 ]
 
 function pct(n: number, d: number): string {
@@ -91,26 +92,28 @@ export default function EmailCampaignsClient() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [wizardOpen, setWizardOpen] = useState(false)
-  const [step, setStep] = useState<Step>('to')
+  const [step, setStep] = useState<Step>('audience')
 
-  // To
+  // Audience
   const [segmentId, setSegmentId] = useState('')
   const [conditions, setConditions] = useState<ConditionsForm>({})
   const [recipientCount, setRecipientCount] = useState<number | null>(null)
   const [marketingOptInTotal, setMarketingOptInTotal] = useState<number | null>(null)
 
-  // Setup
+  // From / subject
   const [name, setName] = useState('')
-  const [fromName, setFromName] = useState('FIBI')
+  const [fromName, setFromName] = useState('Sophie at FIBI')
   const [fromEmail, setFromEmail] = useState('hello@fibi.world')
+  const [replyTo, setReplyTo] = useState('')
   const [subject, setSubject] = useState('')
   const [previewText, setPreviewText] = useState('')
 
   // Content
   const [templateSlug, setTemplateSlug] = useState('')
+  const [contentPreviewHtml, setContentPreviewHtml] = useState('')
 
-  // Confirm
-  const [scheduleMode, setScheduleMode] = useState<'now' | 'later'>('now')
+  // Review
+  const [scheduleMode, setScheduleMode] = useState<'draft' | 'later' | 'now'>('draft')
   const [scheduledAt, setScheduledAt] = useState('')
   const [saving, setSaving] = useState(false)
   const [sendingId, setSendingId] = useState<string | null>(null)
@@ -198,13 +201,15 @@ export default function EmailCampaignsClient() {
           : 'Choose a template',
       },
       {
-        ok: scheduleMode === 'now' || !!scheduledAt,
+        ok: scheduleMode === 'draft' || scheduleMode === 'now' || !!scheduledAt,
         label:
-          scheduleMode === 'now'
-            ? 'Send: immediately'
-            : scheduledAt
-              ? `Schedule: ${new Date(scheduledAt).toLocaleString()}`
-              : 'Pick a send time',
+          scheduleMode === 'draft'
+            ? 'Save as draft'
+            : scheduleMode === 'now'
+              ? 'Send: immediately'
+              : scheduledAt
+                ? `Schedule: ${new Date(scheduledAt).toLocaleString()}`
+                : 'Pick a send time',
       },
     ]
     return items
@@ -225,19 +230,21 @@ export default function EmailCampaignsClient() {
 
   const openWizard = () => {
     setWizardOpen(true)
-    setStep('to')
+    setStep('audience')
     setSegmentId('')
     setConditions({})
     setRecipientCount(null)
     setMarketingOptInTotal(null)
     setName('')
-    setFromName('FIBI')
+    setFromName('Sophie at FIBI')
     setFromEmail('hello@fibi.world')
+    setReplyTo('')
     setSubject('')
     setPreviewText('')
     setTemplateSlug(templates[0]?.slug ?? '')
+    setContentPreviewHtml('')
     if (templates[0]?.subject) setSubject(templates[0].subject)
-    setScheduleMode('now')
+    setScheduleMode('draft')
     setScheduledAt('')
     setFormError(null)
   }
@@ -300,22 +307,26 @@ export default function EmailCampaignsClient() {
 
   const goNext = async () => {
     setFormError(null)
-    if (step === 'to') {
+    if (step === 'audience') {
       if (recipientCount == null) await previewAudience()
-      setStep('setup')
+      setStep('from')
       return
     }
-    if (step === 'setup') {
+    if (step === 'from') {
       if (!name.trim()) {
         setFormError('Add a campaign name')
         return
       }
-      if (!subject.trim()) {
-        setFormError('Add a subject line')
-        return
-      }
       if (!fromName.trim() || !fromEmail.includes('@')) {
         setFormError('Check the from name and email')
+        return
+      }
+      setStep('subject')
+      return
+    }
+    if (step === 'subject') {
+      if (!subject.trim()) {
+        setFormError('Add a subject line')
         return
       }
       setStep('content')
@@ -327,20 +338,25 @@ export default function EmailCampaignsClient() {
         return
       }
       if (recipientCount == null) await previewAudience()
-      setStep('confirm')
+      setStep('review')
     }
   }
 
   const goBack = () => {
     setFormError(null)
-    if (step === 'setup') setStep('to')
-    else if (step === 'content') setStep('setup')
-    else if (step === 'confirm') setStep('content')
+    if (step === 'from') setStep('audience')
+    else if (step === 'subject') setStep('from')
+    else if (step === 'content') setStep('subject')
+    else if (step === 'review') setStep('content')
   }
 
   const createAndMaybeSend = async () => {
     if (!allChecklistOk) {
-      setFormError('Finish the checklist items before sending')
+      setFormError('Finish the checklist before continuing')
+      return
+    }
+    if (scheduleMode === 'later' && !scheduledAt) {
+      setFormError('Pick a send time, or save as draft')
       return
     }
     setSaving(true)
@@ -356,6 +372,7 @@ export default function EmailCampaignsClient() {
         preview_text: previewText.trim() || null,
         from_name: fromName.trim(),
         from_email: fromEmail.trim(),
+        reply_to: replyTo.trim() || null,
       }
       if (scheduleMode === 'later') {
         body.status = 'scheduled'
@@ -392,15 +409,23 @@ export default function EmailCampaignsClient() {
               ? sendData.errors.join(' · ')
               : sendData.error || 'Send failed'
           setFormError(detail)
+          if (campaignId) {
+            router.push(`/app/admin/emails/campaigns/${campaignId}`)
+            return
+          }
           await refresh()
           return
         }
       }
 
       setWizardOpen(false)
+      if (campaignId && scheduleMode !== 'now') {
+        router.push(`/app/admin/emails/campaigns/${campaignId}`)
+        return
+      }
       await refresh()
     } catch {
-      setFormError('That didn\'t work. Try again.')
+      setFormError("That didn't work. Try again.")
     } finally {
       setSaving(false)
       setSendingId(null)
@@ -496,7 +521,7 @@ export default function EmailCampaignsClient() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Campaigns</h1>
           <p className="mt-1 text-sm text-gray-600">
-            Regular email campaigns — To, Setup, Content, then Confirm. Same shape as Mailchimp.
+            Build, preview, and send marketing emails. Audience, from, subject, content, then review.
           </p>
         </div>
         <button
@@ -542,10 +567,10 @@ export default function EmailCampaignsClient() {
           </div>
 
           <div className="p-6">
-            {step === 'to' && (
+            {step === 'audience' && (
               <div className="space-y-4 max-w-xl">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">To</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">Audience</h2>
                   <p className="text-sm text-gray-600 mt-1">
                     Who should get this email? Always limited to marketing opt-in.
                   </p>
@@ -571,10 +596,10 @@ export default function EmailCampaignsClient() {
                 {!segments.length && (
                   <p className="text-xs text-gray-500">
                     Tip:{' '}
-                    <Link href="/app/admin/emails/segments" className="underline">
+                    <Link href="/app/admin/emails/audiences" className="underline">
                       Create a segment
                     </Link>{' '}
-                    for reusable audiences (e.g. inactive 7d).
+                    for reusable audiences.
                   </p>
                 )}
                 {!segmentId && (
@@ -610,20 +635,19 @@ export default function EmailCampaignsClient() {
                   )}
                   {recipientCount === 0 && marketingOptInTotal === 0 && (
                     <p className="w-full text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2">
-                      Nobody is opted into marketing yet, so campaigns will not send. Check signup
-                      consent or backfill carefully in SQL if older users should receive updates.
+                      Nobody is opted into marketing yet, so campaigns will not send.
                     </p>
                   )}
                 </div>
               </div>
             )}
 
-            {step === 'setup' && (
+            {step === 'from' && (
               <div className="space-y-4 max-w-lg">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Setup</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">From</h2>
                   <p className="text-sm text-gray-600 mt-1">
-                    Campaign name, from details, and what people see in their inbox.
+                    Campaign name and who the email appears to be from.
                   </p>
                 </div>
                 <label className="block">
@@ -658,6 +682,27 @@ export default function EmailCampaignsClient() {
                   </label>
                 </div>
                 <label className="block">
+                  <span className="text-sm font-medium text-gray-700">Reply-to (optional)</span>
+                  <input
+                    type="email"
+                    value={replyTo}
+                    onChange={(e) => setReplyTo(e.target.value)}
+                    className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                    placeholder="Same as from, or a personal inbox"
+                  />
+                </label>
+              </div>
+            )}
+
+            {step === 'subject' && (
+              <div className="space-y-4 max-w-lg">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Subject</h2>
+                  <p className="text-sm text-gray-600 mt-1">
+                    What people see in their inbox.
+                  </p>
+                </div>
+                <label className="block">
                   <span className="text-sm font-medium text-gray-700">Subject line</span>
                   <input
                     type="text"
@@ -677,10 +722,9 @@ export default function EmailCampaignsClient() {
                     placeholder="Shown next to the subject in most inboxes"
                   />
                 </label>
-                {/* Inbox preview mock */}
                 <div className="rounded-lg border border-gray-200 bg-white p-3 text-sm">
                   <p className="text-xs text-gray-500 mb-1">Inbox preview</p>
-                  <p className="font-medium text-gray-900 truncate">{fromName || 'FIBI'}</p>
+                  <p className="font-medium text-gray-900 truncate">{fromName || 'Sophie at FIBI'}</p>
                   <p className="font-semibold text-gray-800 truncate">{subject || 'Subject line'}</p>
                   <p className="text-gray-500 truncate">
                     {previewText || 'Preview text appears here…'}
@@ -690,54 +734,89 @@ export default function EmailCampaignsClient() {
             )}
 
             {step === 'content' && (
-              <div className="space-y-4 max-w-lg">
-                <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Content</h2>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Choose a template. Edit templates anytime under Templates.
-                  </p>
-                </div>
-                <label className="block">
-                  <span className="text-sm font-medium text-gray-700">Email template</span>
-                  <select
-                    value={templateSlug}
-                    onChange={(e) => onSelectTemplate(e.target.value)}
-                    className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Select…</option>
-                    {templates.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {selectedTemplate && (
-                  <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm text-gray-700">
-                    <p>
-                      <span className="text-gray-500">Template subject (default):</span>{' '}
-                      {selectedTemplate.subject || '—'}
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900">Content</h2>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Start from a template. A copy is saved on the campaign so edits won&apos;t
+                      change the shared library.
                     </p>
-                    <p className="mt-2">
-                      <span className="text-gray-500">Campaign subject:</span> {subject || '—'}
-                    </p>
-                    <Link
-                      href="/app/admin/emails/templates"
-                      className="inline-block mt-3 text-sm underline text-gray-700"
-                    >
-                      Edit templates
-                    </Link>
                   </div>
-                )}
+                  <label className="block">
+                    <span className="text-sm font-medium text-gray-700">Email template</span>
+                    <select
+                      value={templateSlug}
+                      onChange={async (e) => {
+                        const slug = e.target.value
+                        onSelectTemplate(slug)
+                        if (!slug) {
+                          setContentPreviewHtml('')
+                          return
+                        }
+                        const headers = await getAdminAuthHeaders()
+                        const tRes = await fetch(
+                          `/api/admin/emails/templates/${encodeURIComponent(slug)}`,
+                          { credentials: 'include', headers }
+                        )
+                        if (tRes.ok) {
+                          const t = await tRes.json()
+                          setContentPreviewHtml(
+                            typeof t.html_content === 'string' ? t.html_content : ''
+                          )
+                        }
+                      }}
+                      className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">Select…</option>
+                      {templates.map((t) => (
+                        <option key={t.slug} value={t.slug}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedTemplate && (
+                    <div className="rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm text-gray-700">
+                      <p>
+                        <span className="text-gray-500">Template subject:</span>{' '}
+                        {selectedTemplate.subject || '—'}
+                      </p>
+                      <Link
+                        href="/app/admin/emails/templates"
+                        className="inline-block mt-3 text-sm underline text-gray-700"
+                      >
+                        Open templates
+                      </Link>
+                    </div>
+                  )}
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-[#FAFAFA] overflow-hidden min-h-[240px]">
+                  <div className="border-b border-gray-100 px-3 py-2 bg-white text-xs text-gray-500">
+                    Live preview
+                  </div>
+                  {contentPreviewHtml ? (
+                    <div
+                      className="p-3 max-h-[420px] overflow-y-auto text-sm prose prose-sm max-w-none"
+                      dangerouslySetInnerHTML={{
+                        __html: contentPreviewHtml
+                          .replace(/background:#171717/gi, 'background:#2E9EE8')
+                          .slice(0, 50000),
+                      }}
+                    />
+                  ) : (
+                    <p className="p-6 text-sm text-gray-500">Choose a template to preview.</p>
+                  )}
+                </div>
               </div>
             )}
 
-            {step === 'confirm' && (
+            {step === 'review' && (
               <div className="space-y-5 max-w-lg">
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Confirm</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">Review &amp; send</h2>
                   <p className="text-sm text-gray-600 mt-1">
-                    Review everything, then send or schedule.
+                    Save a draft by default. Send or schedule when you&apos;re ready.
                   </p>
                 </div>
 
@@ -757,24 +836,29 @@ export default function EmailCampaignsClient() {
 
                 <div className="rounded-lg border border-gray-200 p-4 text-sm space-y-1">
                   <p>
-                    <span className="text-gray-500">To:</span> {audienceLabel}
+                    <span className="text-gray-500">Audience:</span> {audienceLabel}
                   </p>
                   <p>
                     <span className="text-gray-500">From:</span> {fromName} &lt;{fromEmail}&gt;
                   </p>
+                  {replyTo.trim() && (
+                    <p>
+                      <span className="text-gray-500">Reply-to:</span> {replyTo.trim()}
+                    </p>
+                  )}
                   <p>
                     <span className="text-gray-500">Subject:</span> {subject}
                   </p>
                 </div>
 
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="radio"
-                      checked={scheduleMode === 'now'}
-                      onChange={() => setScheduleMode('now')}
+                      checked={scheduleMode === 'draft'}
+                      onChange={() => setScheduleMode('draft')}
                     />
-                    Send now
+                    Save draft
                   </label>
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -783,6 +867,14 @@ export default function EmailCampaignsClient() {
                       onChange={() => setScheduleMode('later')}
                     />
                     Schedule for later
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      checked={scheduleMode === 'now'}
+                      onChange={() => setScheduleMode('now')}
+                    />
+                    Send now
                   </label>
                 </div>
                 {scheduleMode === 'later' && (
@@ -806,7 +898,7 @@ export default function EmailCampaignsClient() {
             )}
 
             <div className="mt-6 flex flex-wrap gap-2 border-t border-gray-100 pt-4">
-              {step !== 'to' && (
+              {step !== 'audience' && (
                 <button
                   type="button"
                   onClick={goBack}
@@ -815,7 +907,7 @@ export default function EmailCampaignsClient() {
                   Back
                 </button>
               )}
-              {step !== 'confirm' ? (
+              {step !== 'review' ? (
                 <button
                   type="button"
                   onClick={goNext}
@@ -834,7 +926,9 @@ export default function EmailCampaignsClient() {
                     ? 'Working…'
                     : scheduleMode === 'now'
                       ? 'Send campaign'
-                      : 'Schedule campaign'}
+                      : scheduleMode === 'later'
+                        ? 'Schedule campaign'
+                        : 'Save draft'}
                 </button>
               )}
               <button
@@ -850,15 +944,11 @@ export default function EmailCampaignsClient() {
       )}
 
       <p className="mb-4 text-sm text-[#5C574C]">
-        Campaign sends show here with dates and open/click rates. One-off sends from{' '}
-        <Link href="/app/admin/emails/templates" className="underline">
-          Templates
-        </Link>{' '}
-        appear in the{' '}
-        <Link href="/app/admin/emails/log" className="underline">
-          Email log
-        </Link>{' '}
-        instead.
+        Campaign sends show here with dates and open/click rates. Activity lives under{' '}
+        <Link href="/app/admin/emails/activity" className="underline">
+          Activity
+        </Link>
+        .
       </p>
 
       <div className="bg-white rounded-lg shadow overflow-hidden">

@@ -42,7 +42,8 @@ function normalizeTo(to: string | string[]): string[] {
 
 /**
  * Send an email using Resend.
- * All HTML emails are wrapped with the shared header and footer (gradient logo, Made with ❤️).
+ * All HTML emails are wrapped with the shared FIBI shell (soft header, brand rule, compliance footer)
+ * unless they already include the layout marker.
  * Optional text: when provided, sends multipart (text + html) for better deliverability.
  * Pass userId for marketing/lifecycle sends to attach tokenized unsubscribe + List-Unsubscribe headers.
  */
