@@ -1,11 +1,23 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { calculateCost } from '@/lib/costing/calculate'
 import { formatGbp, formatPriceRange } from '@/lib/costing/currency'
 import { formToInput, inputToForm, type CostFormState } from '@/lib/costing/form'
 import type { CostEstimate, CostEstimateInput, FoodMode, FuelType, LineKey, TransportMode } from '@/lib/costing/types'
 import { ConfidenceBadge, PriceStatusDot, type Tone } from '@/components/PriceStatusBadge'
+
+/** Form control to focus when someone taps an incomplete price line. */
+const LINE_FOCUS: Partial<Record<LineKey, string>> = {
+  travel: 'cost-miles-value',
+  parking: 'cost-parking',
+  tolls: 'cost-tolls',
+  tickets: 'cost-adultTicket',
+  food: 'cost-foodAllowance',
+  accommodation: 'cost-stayPerNight',
+  extras: 'cost-extras',
+  transfers: 'cost-transfers',
+}
 
 const TONES = {
   night: {
@@ -411,10 +423,37 @@ export default function CostCalculator({
   const [form, setForm] = useState<CostFormState>(() => inputToForm(initial))
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const adjustRef = useRef<HTMLDetailsElement>(null)
 
   const { input, errors } = useMemo(() => formToInput(form), [form])
   const estimate = useMemo(() => calculateCost(input), [input])
   const edited = form.touched.length > 0
+  // Incomplete estimates need figures — open Adjust so it does not feel locked.
+  const [adjustOpen, setAdjustOpen] = useState(() => !calculateCost(initial).complete)
+
+  function openAdjust(lineKey?: LineKey) {
+    setAdjustOpen(true)
+    const details = adjustRef.current
+    if (details) details.open = true
+
+    let focusId = lineKey ? LINE_FOCUS[lineKey] : undefined
+    if (lineKey === 'travel' && form.transport !== 'car' && form.transport !== 'walk_or_local') {
+      focusId = 'cost-adultFare'
+    }
+    if (lineKey === 'food' && form.foodMode === 'group_total') focusId = 'cost-foodGroup'
+    if (lineKey === 'food' && form.foodMode === 'skip') focusId = undefined
+
+    requestAnimationFrame(() => {
+      details?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      if (lineKey === 'tolls' || lineKey === 'transfers') {
+        const more = details?.querySelector('details')
+        if (more) more.open = true
+      }
+      if (!focusId) return
+      const el = document.getElementById(focusId)
+      if (el instanceof HTMLElement) el.focus()
+    })
+  }
 
   function update<K extends keyof CostFormState>(field: K, value: CostFormState[K]) {
     setMessage(null)
@@ -547,35 +586,70 @@ export default function CostCalculator({
 
       {basisNote ? <p className={`mt-3 text-sm ${c.muted}`}>{basisNote}</p> : null}
 
-      {/* Breakdown */}
+      {/* Breakdown — compact rows; notes live in tooltips */}
       <ul className={`mt-4 divide-y rounded-xl border ${c.divide} ${c.inset}`} aria-label="Cost breakdown">
-        {estimate.lines.map((line) => (
-          <li key={line.key} className="flex items-start justify-between gap-3 px-3.5 py-3 text-sm">
-            <span className="min-w-0 flex items-start gap-2">
+        {estimate.lines.map((line) => {
+          const needsFigures = !line.complete || (line.optional && line.lowPence == null)
+          const amount = lineAmount(line)
+          const tip = line.note || undefined
+          const rowClass = 'flex w-full items-center justify-between gap-3 px-3.5 py-2 text-sm'
+          const label = (
+            <span className="min-w-0 flex items-center gap-2 truncate">
               <PriceStatusDot status={line.status} tone={tone} />
-              <span>
-                <span className="font-medium">{line.label}</span>
-                {line.note ? <span className={`block text-xs mt-0.5 ${c.faint}`}>{line.note}</span> : null}
-              </span>
+              <span className="font-medium truncate">{line.label}</span>
             </span>
-            <span className="font-medium whitespace-nowrap">{lineAmount(line)}</span>
-          </li>
-        ))}
+          )
+          return (
+            <li key={line.key}>
+              {needsFigures ? (
+                <button
+                  type="button"
+                  onClick={() => openAdjust(line.key)}
+                  title={tip}
+                  aria-label={tip ? `${line.label}: ${amount}. ${tip}` : `${line.label}: ${amount}`}
+                  className={`${rowClass} text-left transition ${
+                    tone === 'night' ? 'hover:bg-night-800/80' : 'hover:bg-gray-100/80'
+                  }`}
+                >
+                  {label}
+                  <span className={`shrink-0 font-medium whitespace-nowrap ${c.muted}`}>{amount}</span>
+                </button>
+              ) : (
+                <div className={rowClass} title={tip}>
+                  {label}
+                  <span className="shrink-0 font-medium whitespace-nowrap">{amount}</span>
+                </div>
+              )}
+            </li>
+          )
+        })}
         {extraUnknown.map((label) => (
-          <li key={label} className="flex items-start justify-between gap-3 px-3.5 py-3 text-sm">
-            <span className="flex items-start gap-2">
+          <li key={label} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
+            <span className="flex items-center gap-2 truncate">
               <PriceStatusDot status="unknown" tone={tone} />
-              <span className="font-medium">{label}</span>
+              <span className="font-medium truncate">{label}</span>
             </span>
-            <span className={`whitespace-nowrap ${c.muted}`}>Not priced yet</span>
+            <span className={`shrink-0 whitespace-nowrap ${c.muted}`}>Not priced yet</span>
           </li>
         ))}
       </ul>
 
-      {/* Edit — collapsed by default */}
-      <details className="mt-5 group">
-        <summary className={`cursor-pointer text-sm font-semibold list-none flex items-center justify-between ${c.accent}`}>
-          Adjust
+      {/* Edit — open when figures are still needed */}
+      <details
+        ref={adjustRef}
+        className="mt-5 group"
+        open={adjustOpen}
+        onToggle={(event) => setAdjustOpen(event.currentTarget.open)}
+      >
+        <summary
+          className={`cursor-pointer list-none flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-sm font-semibold ${c.inset} ${c.accent}`}
+        >
+          <span className="flex items-center gap-2">
+            <span aria-hidden className={`transition-transform ${adjustOpen ? 'rotate-90' : ''}`}>
+              ▸
+            </span>
+            {estimate.complete ? 'Adjust figures' : 'Add your figures'}
+          </span>
           <span className={`text-xs font-normal ${c.faint}`}>{edited ? 'Edited by you' : 'Starting figures'}</span>
         </summary>
 

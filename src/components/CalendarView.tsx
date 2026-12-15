@@ -24,6 +24,7 @@ import LinkPreview from '@/components/LinkPreview'
 import EmbedPreview from '@/components/EmbedPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import CreateItineraryModal from '@/components/CalendarView/CreateItineraryModal'
+import TripPlanView from '@/components/CalendarView/TripPlanView'
 import PublicBoardDirectoryBar from '@/components/PublicBoardDirectoryBar'
 import VideoFeed from '@/components/VideoFeed'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
@@ -34,6 +35,7 @@ import { useCostData } from '@/lib/costing/use-cost-data'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { validateTripDates } from '@/lib/trip-days'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 
@@ -92,6 +94,7 @@ export default function CalendarView({
   const [editingTripDates, setEditingTripDates] = useState(false)
   const [editTripStart, setEditTripStart] = useState('')
   const [editTripEnd, setEditTripEnd] = useState('')
+  const [tripDateError, setTripDateError] = useState<string | null>(null)
   const [savingTripDates, setSavingTripDates] = useState(false)
   const [uploadingCover, setUploadingCover] = useState(false)
   const coverInputRef = useRef<HTMLInputElement>(null)
@@ -102,7 +105,7 @@ export default function CalendarView({
   const [unplannedLocationFilters, setUnplannedLocationFilters] = useState<string[]>([])
   const [unplannedCategoryFilters, setUnplannedCategoryFilters] = useState<string[]>([])
   const [unplannedViewMode, setUnplannedViewMode] = useState<'grid' | 'list'>('grid')
-  const [tripContentView, setTripContentView] = useState<'board' | 'videos'>('board')
+  const [tripContentView, setTripContentView] = useState<'board' | 'calendar' | 'videos'>('board')
   const [boardSort, setBoardSort] = useState<'position' | 'title' | 'date-added' | 'category'>('position')
   const [boardGroupBy, setBoardGroupBy] = useState<'none' | 'category' | 'location' | 'liked' | 'planned'>('none')
   const [showLocationDropdown, setShowLocationDropdown] = useState(false)
@@ -586,6 +589,12 @@ export default function CalendarView({
 
   const saveTripDates = async () => {
     if (!user || !selectedItineraryId) return
+    const dateError = validateTripDates(editTripStart || null, editTripEnd || null)
+    if (dateError) {
+      setTripDateError(dateError)
+      return
+    }
+    setTripDateError(null)
     setSavingTripDates(true)
     try {
       const { error } = await supabase
@@ -607,6 +616,7 @@ export default function CalendarView({
       setEditingTripDates(false)
     } catch (err) {
       console.error('Error saving trip dates:', err)
+      setTripDateError("That didn't work. Try again.")
     } finally {
       setSavingTripDates(false)
     }
@@ -982,6 +992,8 @@ export default function CalendarView({
   }, [items])
 
   const handleDragStart = (event: DragStartEvent) => {
+    // Calendar tab owns its own DnD context for day planning
+    if (tripContentView === 'calendar') return
     const { active } = event
     setActiveId(active.id as string)
     const item = items.find((i) => i.id === active.id)
@@ -1107,6 +1119,9 @@ export default function CalendarView({
     const { active, over } = event
     setActiveId(null)
     setDraggedItem(null)
+
+    // Calendar tab owns its own DnD context for day planning
+    if (tripContentView === 'calendar') return
 
     if (!over) return
 
@@ -1501,7 +1516,7 @@ export default function CalendarView({
         )}
 
         {!hasPlacesNoTrips && !selectedItineraryId && (
-            /* All trips landing: visual grid — outside DndContext so taps stay clean */
+            /* All trips landing: equal visual grid — outside DndContext so taps stay clean */
             <div className="mb-8 space-y-6">
               {filteredItineraries.length === 0 ? (
                 <div className="rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-6 py-12 text-center shadow-soft">
@@ -1679,14 +1694,20 @@ export default function CalendarView({
                         <input
                           type="date"
                           value={editTripStart}
-                          onChange={(e) => setEditTripStart(e.target.value)}
+                          onChange={(e) => {
+                            setEditTripStart(e.target.value)
+                            setTripDateError(null)
+                          }}
                           className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
                         />
                         <span className="text-gray-400">–</span>
                         <input
                           type="date"
                           value={editTripEnd}
-                          onChange={(e) => setEditTripEnd(e.target.value)}
+                          onChange={(e) => {
+                            setEditTripEnd(e.target.value)
+                            setTripDateError(null)
+                          }}
                           className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
                         />
                         <button
@@ -1701,6 +1722,7 @@ export default function CalendarView({
                           type="button"
                           onClick={() => {
                             setEditingTripDates(false)
+                            setTripDateError(null)
                             setEditTripStart(trip.start_date || '')
                             setEditTripEnd(trip.end_date || '')
                           }}
@@ -1709,6 +1731,9 @@ export default function CalendarView({
                           Cancel
                         </button>
                       </div>
+                      {tripDateError && (
+                        <p className="mt-2 text-sm text-gray-600">{tripDateError}</p>
+                      )}
                     </div>
                   )
                 }
@@ -1790,7 +1815,6 @@ export default function CalendarView({
                   profileChecked={costData.profileChecked}
                   scenarios={costData.scenarios}
                   onScenarioSaved={costData.upsertScenario}
-                  itineraryId={selectedItineraryId}
                 />
               )}
 
@@ -1895,9 +1919,10 @@ export default function CalendarView({
                 )
               })()}
 
-              {/* Board / Videos tabs - when a trip is selected */}
-              <div className="mb-4 flex items-center gap-2">
+              {/* Board / Calendar / Videos tabs - when a trip is selected */}
+              <div className="mb-4 flex items-center gap-2 flex-wrap">
                 <button
+                  type="button"
                   onClick={() => setTripContentView('board')}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                     tripContentView === 'board'
@@ -1908,6 +1933,18 @@ export default function CalendarView({
                   Board
                 </button>
                 <button
+                  type="button"
+                  onClick={() => setTripContentView('calendar')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    tripContentView === 'calendar'
+                      ? 'bg-accent text-white'
+                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  Calendar
+                </button>
+                <button
+                  type="button"
                   onClick={() => setTripContentView('videos')}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                     tripContentView === 'videos'
@@ -1925,6 +1962,22 @@ export default function CalendarView({
                   onSelectItem={setSelectedItem}
                   videoOnly={isMobile}
                   autoOpenFullScreen={isMobile}
+                />
+              ) : tripContentView === 'calendar' && selectedItinerary ? (
+                <TripPlanView
+                  trip={selectedItinerary}
+                  places={tripPlacesOrdered}
+                  setItems={setItems}
+                  onSelectItem={setSelectedItem}
+                  onReload={loadItems}
+                  onRequestEditDates={() => {
+                    setEditTripStart(selectedItinerary.start_date || '')
+                    setEditTripEnd(selectedItinerary.end_date || '')
+                    setTripDateError(null)
+                    setEditingTripDates(true)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  canEdit={selectedItinerary.user_id === user?.id}
                 />
               ) : (
                 <>
@@ -3215,7 +3268,6 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
     : undefined
 
   const displayTitle = item.title || getHostname(item.url)
-  const displayDescription = cleanDisplayText(item.description)
   const imageUrl = item.screenshot_url || item.thumbnail_url
 
   // Parse categories and statuses
@@ -3297,9 +3349,9 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
             {displayTitle}
           </h4>
           
-          {displayDescription && (
+          {cleanDisplayText(item.description) && (
             <p className="text-xs md:text-sm text-gray-600 mb-2 line-clamp-2">
-              {displayDescription}
+              {cleanDisplayText(item.description)}
             </p>
           )}
 
