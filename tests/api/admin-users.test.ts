@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 vi.mock('@/lib/admin', () => ({
   requireAdmin: vi.fn().mockResolvedValue(NextResponse.json({ error: 'Unauthorized' }, { status: 401 })),
@@ -14,7 +14,7 @@ describe('GET /api/admin/users', () => {
   })
 
   it('returns 401 when no auth', async () => {
-    const request = new Request('http://localhost/api/admin/users', {
+    const request = new NextRequest('http://localhost/api/admin/users', {
       method: 'GET',
     })
     const res = await GET(request)

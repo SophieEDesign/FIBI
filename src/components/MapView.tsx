@@ -40,6 +40,7 @@ export default function MapView() {
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
   const [selectedItineraryId, setSelectedItineraryId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [mapZoom, setMapZoom] = useState(10)
   const [selectedItem, setSelectedItem] = useState<SavedItem | null>(null)
   const [showCreateItineraryModal, setShowCreateItineraryModal] = useState(false)
   const [newItineraryName, setNewItineraryName] = useState('')
@@ -514,14 +515,20 @@ export default function MapView() {
 
     mapInstanceRef.current = map
     console.log('MapView: Map instance created successfully', { hasMap: !!mapInstanceRef.current })
+    setMapZoom(typeof map.getZoom === 'function' ? Number(map.getZoom()) : 10)
 
     // Close modal when clicking on map
     const mapClickListener = map.addListener('click', () => {
       setSelectedItem(null)
     })
+    const zoomListener = map.addListener('zoom_changed', () => {
+      const z = map.getZoom?.()
+      if (typeof z === 'number') setMapZoom(z)
+    })
 
     return () => {
       window.google.maps.event.removeListener(mapClickListener)
+      window.google.maps.event.removeListener(zoomListener)
     }
   }
 
@@ -602,7 +609,7 @@ export default function MapView() {
       return
     }
 
-    const zoom = map.getZoom?.() ?? 10
+    const zoom = mapZoom
     const useClusters = itemsWithLocations.length > 40 && zoom < 11
     const cellSize = zoom < 8 ? 1 : zoom < 10 ? 0.35 : 0.12
 
@@ -702,7 +709,7 @@ export default function MapView() {
     } else {
       console.warn('MapView: No markers to fit bounds', { itemsWithLocations: itemsWithLocations.length, markers: markersRef.current.length })
     }
-  }, [isGoogleLoaded, filteredItems])
+  }, [isGoogleLoaded, filteredItems, mapZoom])
 
   // Highlight the selected pin
   useEffect(() => {

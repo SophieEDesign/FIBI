@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 const { mockRunResult } = vi.hoisted(() => ({
   mockRunResult: {
@@ -47,7 +47,7 @@ describe('POST /api/admin/emails/run-automations', () => {
     vi.mocked(requireAdmin).mockResolvedValue(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )
-    const request = new Request('http://localhost/api/admin/emails/run-automations', {
+    const request = new NextRequest('http://localhost/api/admin/emails/run-automations', {
       method: 'POST',
     })
     const res = await POST(request)
@@ -58,7 +58,7 @@ describe('POST /api/admin/emails/run-automations', () => {
 
   it('returns 200 and summary shape when admin', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
-    const request = new Request('http://localhost/api/admin/emails/run-automations', {
+    const request = new NextRequest('http://localhost/api/admin/emails/run-automations', {
       method: 'POST',
     })
     const res = await POST(request)

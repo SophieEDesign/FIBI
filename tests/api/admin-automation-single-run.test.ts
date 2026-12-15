@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 const { mockRunResult } = vi.hoisted(() => ({
   mockRunResult: {
@@ -36,7 +36,7 @@ describe('POST /api/admin/emails/automations/[id]/run', () => {
     vi.mocked(requireAdmin).mockResolvedValue(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )
-    const request = new Request('http://localhost/api/admin/emails/automations/abc/run', {
+    const request = new NextRequest('http://localhost/api/admin/emails/automations/abc/run', {
       method: 'POST',
     })
     const res = await POST(request, { params: Promise.resolve({ id: 'abc' }) })
@@ -47,7 +47,7 @@ describe('POST /api/admin/emails/automations/[id]/run', () => {
 
   it('returns 400 when id is missing', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
-    const request = new Request('http://localhost/api/admin/emails/automations//run', {
+    const request = new NextRequest('http://localhost/api/admin/emails/automations//run', {
       method: 'POST',
     })
     const res = await POST(request, { params: Promise.resolve({ id: '' }) })
@@ -58,7 +58,7 @@ describe('POST /api/admin/emails/automations/[id]/run', () => {
 
   it('returns 200 and result shape when admin and id provided', async () => {
     vi.mocked(requireAdmin).mockResolvedValue({ userId: 'admin-user' } as never)
-    const request = new Request('http://localhost/api/admin/emails/automations/abc/run', {
+    const request = new NextRequest('http://localhost/api/admin/emails/automations/abc/run', {
       method: 'POST',
     })
     const res = await POST(request, { params: Promise.resolve({ id: 'abc' }) })

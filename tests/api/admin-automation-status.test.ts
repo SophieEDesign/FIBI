@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 const mockLastRun = {
   started_at: '2025-01-01T08:00:00Z',
@@ -18,6 +18,8 @@ vi.mock('@/lib/admin', () => ({
 
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { GET } from '@/app/api/admin/emails/automation-status/route'
+
+const adminAuth = { user: { id: 'admin-user' } as never, userId: 'admin-user' }
 
 describe('GET /api/admin/emails/automation-status', () => {
   beforeEach(() => {
@@ -39,7 +41,7 @@ describe('GET /api/admin/emails/automation-status', () => {
     vi.mocked(requireAdmin).mockResolvedValue(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )
-    const request = new Request('http://localhost/api/admin/emails/automation-status', {
+    const request = new NextRequest('http://localhost/api/admin/emails/automation-status', {
       method: 'GET',
     })
     const res = await GET(request)
@@ -49,8 +51,8 @@ describe('GET /api/admin/emails/automation-status', () => {
   })
 
   it('returns 200 and lastRun shape when admin', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(undefined)
-    const request = new Request('http://localhost/api/admin/emails/automation-status', {
+    vi.mocked(requireAdmin).mockResolvedValue(adminAuth)
+    const request = new NextRequest('http://localhost/api/admin/emails/automation-status', {
       method: 'GET',
     })
     const res = await GET(request)
@@ -69,7 +71,7 @@ describe('GET /api/admin/emails/automation-status', () => {
   })
 
   it('returns lastRun null when no runs', async () => {
-    vi.mocked(requireAdmin).mockResolvedValue(undefined)
+    vi.mocked(requireAdmin).mockResolvedValue(adminAuth)
     vi.mocked(getAdminSupabase).mockReturnValue({
       from: vi.fn(() => ({
         select: vi.fn(() => ({
@@ -81,7 +83,7 @@ describe('GET /api/admin/emails/automation-status', () => {
         })),
       })),
     } as unknown as ReturnType<typeof getAdminSupabase>)
-    const request = new Request('http://localhost/api/admin/emails/automation-status', {
+    const request = new NextRequest('http://localhost/api/admin/emails/automation-status', {
       method: 'GET',
     })
     const res = await GET(request)
