@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import DOMPurify from 'dompurify'
@@ -58,7 +58,8 @@ interface SegmentOption {
   name: string
 }
 
-type Tab = 'overview' | 'email' | 'report'
+type SetupPanel = 'details' | 'recipients' | 'send' | 'schedule' | null
+type ViewMode = 'edit' | 'review' | 'report'
 
 function pct(n: number, d: number): string {
   if (d <= 0) return '—'
@@ -90,9 +91,21 @@ function toDatetimeLocalValue(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+function CheckDot({ ok }: { ok: boolean }) {
+  return (
+    <span
+      className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+        ok ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-400'
+      }`}
+      aria-hidden
+    >
+      {ok ? '✓' : ''}
+    </span>
+  )
+}
+
 export default function EmailCampaignDetailClient({
   campaignId,
-  embedded = false,
 }: {
   campaignId: string
   embedded?: boolean
@@ -102,7 +115,6 @@ export default function EmailCampaignDetailClient({
   const [templates, setTemplates] = useState<TemplateOption[]>([])
   const [segments, setSegments] = useState<SegmentOption[]>([])
   const [htmlPreview, setHtmlPreview] = useState('')
-  const [tab, setTab] = useState<Tab>('overview')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -111,7 +123,6 @@ export default function EmailCampaignDetailClient({
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  // Editable form
   const [name, setName] = useState('')
   const [fromName, setFromName] = useState('Sophie at FIBI')
   const [fromEmail, setFromEmail] = useState('hello@fibi.world')
@@ -121,7 +132,6 @@ export default function EmailCampaignDetailClient({
   const [templateSlug, setTemplateSlug] = useState('')
   const [htmlContent, setHtmlContent] = useState('')
   const [modules, setModules] = useState<EmailModule[]>([createModule('text')])
-  const [savingEmail, setSavingEmail] = useState(false)
   const [testTo, setTestTo] = useState('')
   const [sendingTest, setSendingTest] = useState(false)
   const [segmentId, setSegmentId] = useState('')
@@ -132,6 +142,10 @@ export default function EmailCampaignDetailClient({
   const [recentRecipients, setRecentRecipients] = useState<
     { email: string; userId: string | null; status: string }[]
   >([])
+  const [openPanel, setOpenPanel] = useState<SetupPanel>('details')
+  const [view, setView] = useState<ViewMode>('edit')
+  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
+  const [recipientCount, setRecipientCount] = useState<number | null>(null)
 
   const getAuthHeaders = useCallback(async () => getAdminAuthHeaders(), [])
 
@@ -152,6 +166,15 @@ export default function EmailCampaignDetailClient({
       setScheduleMode('draft')
       setScheduledAt('')
     }
+    if (c.status === 'sent' || c.status === 'sending') setView('report')
+  }
+
+  const refreshWrappedPreview = (body: string, preview: string | null) => {
+    const withPre =
+      preview?.trim()
+        ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
+        : body
+    setHtmlPreview(wrapEmailWithLayout(withPre || ''))
   }
 
   const loadPreview = async (
@@ -179,19 +202,7 @@ export default function EmailCampaignDetailClient({
     }
     setHtmlContent(body)
     setModules(nextModules ?? htmlToModules(body))
-    const withPre =
-      preview?.trim()
-        ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
-        : body
-    setHtmlPreview(body ? wrapEmailWithLayout(withPre) : '')
-  }
-
-  const refreshWrappedPreview = (body: string, preview: string | null) => {
-    const withPre =
-      preview?.trim()
-        ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
-        : body
-    setHtmlPreview(wrapEmailWithLayout(withPre || ''))
+    refreshWrappedPreview(body, preview)
   }
 
   const load = useCallback(async () => {
@@ -205,7 +216,7 @@ export default function EmailCampaignDetailClient({
         fetch('/api/admin/emails/segments', { credentials: 'include', headers }),
       ])
       if (!cRes.ok) {
-        setError(cRes.status === 404 ? 'Campaign not found' : 'Could not load campaign')
+        setError(cRes.status === 404 ? 'Email not found' : 'Could not load email')
         return
       }
       const data = await cRes.json()
@@ -259,7 +270,7 @@ export default function EmailCampaignDetailClient({
         )
       }
     } catch {
-      setError('Could not load campaign')
+      setError('Could not load email')
     } finally {
       setLoading(false)
     }
@@ -273,31 +284,96 @@ export default function EmailCampaignDetailClient({
   const canSend = campaign ? ['draft', 'scheduled', 'failed'].includes(campaign.status) : false
   const canCancel = campaign ? ['draft', 'scheduled'].includes(campaign.status) : false
 
-  const saveSettings = async () => {
-    if (!campaign || !canEdit) return
+  const checklist = useMemo(() => {
+    const hasAudience = !!segmentId || Object.keys(formToConditions(conditions)).length >= 0
+    return {
+      details: !!name.trim(),
+      recipients: hasAudience,
+      send: !!fromName.trim() && fromEmail.includes('@') && !!subject.trim(),
+      content: !!htmlContent.trim() && !!templateSlug,
+      schedule: scheduleMode === 'draft' || !!scheduledAt,
+    }
+  }, [name, segmentId, conditions, fromName, fromEmail, subject, htmlContent, templateSlug, scheduleMode, scheduledAt])
+
+  const allReady =
+    checklist.details && checklist.send && checklist.content && checklist.schedule
+
+  const previewAudience = async () => {
+    const headers = await getAuthHeaders()
+    let qs = ''
+    if (segmentId) {
+      const segRes = await fetch(`/api/admin/emails/segments/${segmentId}`, {
+        credentials: 'include',
+        headers,
+      })
+      if (segRes.ok) {
+        const segData = await segRes.json()
+        const c = (segData.segment?.conditions ?? {}) as Record<string, unknown>
+        const params = new URLSearchParams()
+        if (c.confirmed === true) params.set('confirmed', '1')
+        if (typeof c.places_count_gt === 'number') params.set('places_count_gt', String(c.places_count_gt))
+        if (typeof c.places_count_lt === 'number') params.set('places_count_lt', String(c.places_count_lt))
+        if (typeof c.itineraries_count_gt === 'number')
+          params.set('itineraries_count_gt', String(c.itineraries_count_gt))
+        if (typeof c.last_login_days_gt === 'number')
+          params.set('last_login_days_gt', String(c.last_login_days_gt))
+        if (typeof c.created_days_gt === 'number') params.set('created_days_gt', String(c.created_days_gt))
+        if (typeof c.created_days_lt === 'number') params.set('created_days_lt', String(c.created_days_lt))
+        qs = params.toString()
+      }
+    } else {
+      const f = formToConditions(conditions)
+      const params = new URLSearchParams()
+      if (f.confirmed === true) params.set('confirmed', '1')
+      if (typeof f.places_count_gt === 'number') params.set('places_count_gt', String(f.places_count_gt))
+      if (typeof f.places_count_lt === 'number') params.set('places_count_lt', String(f.places_count_lt))
+      if (typeof f.itineraries_count_gt === 'number')
+        params.set('itineraries_count_gt', String(f.itineraries_count_gt))
+      if (typeof f.last_login_days_gt === 'number')
+        params.set('last_login_days_gt', String(f.last_login_days_gt))
+      if (typeof f.created_days_gt === 'number') params.set('created_days_gt', String(f.created_days_gt))
+      if (typeof f.created_days_lt === 'number') params.set('created_days_lt', String(f.created_days_lt))
+      qs = params.toString()
+    }
+    const res = await fetch(`/api/admin/emails/recipients${qs ? `?${qs}` : ''}`, {
+      credentials: 'include',
+      headers,
+    })
+    if (res.ok) {
+      const data = await res.json()
+      setRecipientCount(data.count ?? 0)
+    }
+  }
+
+  const saveAll = async (opts?: { silent?: boolean }): Promise<boolean> => {
+    if (!campaign || !canEdit) return false
     setSaving(true)
     setSaveError(null)
-    setActionMessage(null)
+    if (!opts?.silent) setActionMessage(null)
     try {
       if (!name.trim()) {
-        setSaveError('Campaign name is required')
-        return
+        setSaveError('Add an email name')
+        setOpenPanel('details')
+        return false
       }
       if (!subject.trim()) {
-        setSaveError('Subject line is required')
-        return
+        setSaveError('Add a subject line')
+        setOpenPanel('send')
+        return false
       }
       if (!templateSlug) {
-        setSaveError('Choose a template')
-        return
+        setSaveError('Choose a starting template')
+        return false
       }
       if (!fromName.trim() || !fromEmail.includes('@')) {
         setSaveError('Check from name and email')
-        return
+        setOpenPanel('send')
+        return false
       }
       if (scheduleMode === 'later' && !scheduledAt) {
         setSaveError('Pick a send time, or keep as draft')
-        return
+        setOpenPanel('schedule')
+        return false
       }
 
       const headers = await getAuthHeaders()
@@ -311,13 +387,15 @@ export default function EmailCampaignDetailClient({
         template_slug: templateSlug,
         segment_id: segmentId || null,
         filters: segmentId ? null : formToConditions(conditions),
+        html_content: htmlContent,
+        modules_json: modules,
       }
 
       if (scheduleMode === 'later') {
         body.status = 'scheduled'
         body.scheduled_at = new Date(scheduledAt).toISOString()
       } else {
-        body.status = campaign.status === 'failed' ? 'draft' : 'draft'
+        body.status = 'draft'
         body.scheduled_at = null
       }
 
@@ -330,22 +408,28 @@ export default function EmailCampaignDetailClient({
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setSaveError(data.error || 'Could not save')
-        return
+        return false
       }
-      setActionMessage('Settings saved.')
+      if (!opts?.silent) setActionMessage('Saved.')
       await load()
+      return true
     } catch {
-      setSaveError('That didn\'t work. Try again.')
+      setSaveError("That didn't work. Try again.")
+      return false
     } finally {
       setSaving(false)
     }
   }
 
   const sendNow = async () => {
-    if (!campaign || !confirm('Send this campaign now?')) return
+    if (!campaign || !confirm('Send this email now?')) return
     setSending(true)
     setActionMessage(null)
     try {
+      if (canEdit) {
+        const ok = await saveAll({ silent: true })
+        if (!ok) return
+      }
       const headers = await getAuthHeaders()
       const res = await fetch(`/api/admin/emails/campaigns/${campaign.id}/send`, {
         method: 'POST',
@@ -364,13 +448,14 @@ export default function EmailCampaignDetailClient({
       }
       setActionMessage(`Sent ${data.sent ?? 0}, skipped ${data.skipped ?? 0}, failed ${data.failed ?? 0}`)
       await load()
+      setView('report')
     } finally {
       setSending(false)
     }
   }
 
   const cancelCampaign = async () => {
-    if (!campaign || !confirm('Cancel this campaign?')) return
+    if (!campaign || !confirm('Cancel this email?')) return
     const headers = await getAuthHeaders()
     await fetch(`/api/admin/emails/campaigns/${campaign.id}`, {
       method: 'PATCH',
@@ -384,8 +469,6 @@ export default function EmailCampaignDetailClient({
   const copyCampaign = async () => {
     if (!campaign) return
     setCopying(true)
-    setActionMessage(null)
-    setSaveError(null)
     try {
       const headers = await getAuthHeaders()
       const res = await fetch(`/api/admin/emails/campaigns/${campaign.id}/copy`, {
@@ -395,59 +478,13 @@ export default function EmailCampaignDetailClient({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setSaveError(data.error || 'Could not copy campaign')
+        setSaveError(data.error || 'Could not copy')
         return
       }
       const newId = data.campaign?.id as string | undefined
-      if (newId) {
-        router.push(`/app/admin/emails/campaigns/${newId}`)
-        return
-      }
-      setActionMessage('Campaign copied.')
-      await load()
-    } catch {
-      setSaveError('That didn\'t work. Try again.')
+      if (newId) router.push(`/app/admin/emails/campaigns/${newId}`)
     } finally {
       setCopying(false)
-    }
-  }
-
-  const saveEmailContent = async () => {
-    if (!campaign || !canEdit) return
-    if (!templateSlug) {
-      setSaveError('Choose a starting template first, then edit.')
-      return
-    }
-    setSavingEmail(true)
-    setSaveError(null)
-    setActionMessage(null)
-    try {
-      const headers = await getAuthHeaders()
-      // Save to campaign snapshot only — never mutate the shared template library
-      const cRes = await fetch(`/api/admin/emails/campaigns/${campaign.id}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          template_slug: templateSlug,
-          html_content: htmlContent,
-          modules_json: modules,
-          subject: subject.trim() || null,
-        }),
-      })
-      if (!cRes.ok) {
-        const data = await cRes.json().catch(() => ({}))
-        setSaveError(data.error || 'Could not save email')
-        return
-      }
-
-      refreshWrappedPreview(htmlContent, previewText)
-      setActionMessage('Email saved to this campaign.')
-      await load()
-    } catch {
-      setSaveError("That didn't work. Try again.")
-    } finally {
-      setSavingEmail(false)
     }
   }
 
@@ -500,17 +537,17 @@ export default function EmailCampaignDetailClient({
   }
 
   if (loading) {
-    return <div className="text-gray-500 text-sm">Loading campaign…</div>
+    return <div className="text-sm text-gray-500">Loading email…</div>
   }
 
   if (error || !campaign) {
     return (
       <div>
-        <p className="text-red-600 text-sm" role="alert">
+        <p className="text-sm text-red-600" role="alert">
           {error || 'Not found'}
         </p>
-        <Link href="/app/admin/emails/campaigns" className="text-sm underline mt-2 inline-block">
-          ← Back to campaigns
+        <Link href="/app/admin/emails/campaigns" className="mt-2 inline-block text-sm underline">
+          ← Back to emails
         </Link>
       </div>
     )
@@ -527,236 +564,427 @@ export default function EmailCampaignDetailClient({
     ],
   })
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'overview', label: 'Settings' },
-    { id: 'email', label: 'Email' },
-    { id: 'report', label: 'Report' },
-  ]
+  const togglePanel = (panel: SetupPanel) => {
+    setOpenPanel((current) => (current === panel ? null : panel))
+  }
+
+  const segmentLabel = segmentId
+    ? segments.find((s) => s.id === segmentId)?.name || 'Segment'
+    : 'All opted-in / custom filters'
 
   return (
-    <div>
-      <div className="mb-6">
-        <Link href="/app/admin/emails/campaigns" className="text-sm text-gray-600 hover:text-gray-900">
-          ← Campaigns
-        </Link>
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            {embedded ? (
-              <h2 className="text-xl font-semibold text-gray-900">{campaign.name}</h2>
+    <div className="flex min-h-[calc(100vh-8rem)] flex-col">
+      {/* HubSpot-style top action bar */}
+      <div className="sticky top-0 z-20 -mx-1 mb-3 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/app/admin/emails/campaigns"
+            className="text-sm text-gray-500 hover:text-gray-900"
+          >
+            ← Emails
+          </Link>
+          <div className="min-w-0 flex-1">
+            {canEdit ? (
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full max-w-md border-0 bg-transparent text-lg font-semibold text-gray-900 outline-none ring-0 placeholder:text-gray-400 focus:ring-0"
+                placeholder="Untitled email"
+              />
             ) : (
-              <h1 className="text-2xl font-bold text-gray-900">{campaign.name}</h1>
+              <h1 className="truncate text-lg font-semibold text-gray-900">{campaign.name}</h1>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(campaign.status)}`}
-              >
-                {campaign.status}
-              </span>
-              {campaign.scheduled_at && campaign.status === 'scheduled' && (
-                <span className="text-sm text-gray-500">
-                  Scheduled {new Date(campaign.scheduled_at).toLocaleString()}
-                </span>
-              )}
-            </div>
           </div>
+          <span
+            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${statusBadgeClass(campaign.status)}`}
+          >
+            {campaign.status}
+          </span>
           <div className="flex flex-wrap gap-2">
+            {(campaign.status === 'sent' || campaign.status === 'sending') && (
+              <button
+                type="button"
+                onClick={() => setView(view === 'report' ? 'edit' : 'report')}
+                className="rounded-full border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50"
+              >
+                {view === 'report' ? 'View email' : 'Report'}
+              </button>
+            )}
             <button
               type="button"
               onClick={copyCampaign}
               disabled={copying}
-              className="px-4 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-full border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
             >
-              {copying ? 'Copying…' : 'Copy campaign'}
+              {copying ? 'Copying…' : 'Copy'}
             </button>
             {canEdit && (
               <button
                 type="button"
-                onClick={saveSettings}
+                onClick={() => void saveAll()}
                 disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
+                className="rounded-full border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
               >
-                {saving ? 'Saving…' : 'Save settings'}
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setView(view === 'review' ? 'edit' : 'review')}
+                className="rounded-full border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50"
+              >
+                {view === 'review' ? 'Back to edit' : 'Review'}
               </button>
             )}
             {canSend && (
               <button
                 type="button"
-                onClick={sendNow}
-                disabled={sending}
-                className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+                onClick={() => {
+                  if (view !== 'review') setView('review')
+                  else void sendNow()
+                }}
+                disabled={sending || (view === 'review' && !allReady)}
+                className="rounded-full bg-[#2E9EE8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1B80C7] disabled:opacity-50"
               >
-                {sending ? 'Sending…' : 'Send now'}
-              </button>
-            )}
-            {canCancel && (
-              <button
-                type="button"
-                onClick={cancelCampaign}
-                className="px-4 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 text-red-700"
-              >
-                Cancel campaign
+                {sending ? 'Sending…' : view === 'review' ? 'Send now' : 'Review and send'}
               </button>
             )}
           </div>
         </div>
-        {actionMessage && (
-          <p className="mt-3 text-sm text-emerald-700" role="status">
-            {actionMessage}
-          </p>
-        )}
-        {saveError && (
-          <p className="mt-3 text-sm text-red-600" role="alert">
-            {saveError}
-          </p>
-        )}
-        {!canEdit && (
-          <p className="mt-3 text-sm text-gray-500">
-            This campaign can&apos;t be edited (already sent or cancelled).
+        {(actionMessage || saveError) && (
+          <p
+            className={`mt-2 text-sm ${saveError ? 'text-red-600' : 'text-emerald-700'}`}
+            role={saveError ? 'alert' : 'status'}
+          >
+            {saveError || actionMessage}
           </p>
         )}
       </div>
 
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="flex gap-4" aria-label="Campaign sections">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`pb-3 text-sm font-medium border-b-2 -mb-px ${
-                tab === t.id
-                  ? 'border-gray-900 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      {tab === 'overview' && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-lg border border-gray-200 bg-white p-5 space-y-4 text-sm">
-            <h2 className="text-base font-semibold text-gray-900">Delivery settings</h2>
-
-            <label className="block">
-              <span className="text-gray-700 font-medium">Campaign name</span>
-              <input
-                type="text"
-                value={name}
-                disabled={!canEdit}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-gray-700 font-medium">Audience (segment)</span>
-              <select
-                value={segmentId}
-                disabled={!canEdit}
-                onChange={(e) => setSegmentId(e.target.value)}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-              >
-                <option value="">Custom filters / all opted-in</option>
-                {segments.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {!segmentId && (
-              <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-                <p className="text-xs text-gray-500 mb-2">Custom filters</p>
-                <AudienceConditionsForm
-                  value={conditions}
-                  onChange={setConditions}
-                  disabled={!canEdit}
-                />
+      {view === 'report' ? (
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="mb-4 text-base font-semibold text-gray-900">Performance</h2>
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              ['Sent', String(campaign.sent_count)],
+              ['Open rate', pct(campaign.opened_count, campaign.sent_count)],
+              ['Click rate', pct(campaign.clicked_count, campaign.sent_count)],
+              ['Bounce', pct(campaign.bounced_count, campaign.sent_count)],
+              ['Unsub', pct(campaign.unsubscribed_count, campaign.sent_count)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <p className="text-xs text-gray-500">{label}</p>
+                <p className="text-xl font-semibold text-gray-900">{value}</p>
               </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-gray-700 font-medium">From name</span>
-                <input
-                  type="text"
-                  value={fromName}
-                  disabled={!canEdit}
-                  onChange={(e) => setFromName(e.target.value)}
-                  className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-                />
-              </label>
-              <label className="block">
-                <span className="text-gray-700 font-medium">From email</span>
-                <input
-                  type="email"
-                  value={fromEmail}
-                  disabled={!canEdit}
-                  onChange={(e) => setFromEmail(e.target.value)}
-                  className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-                />
-              </label>
+            ))}
+          </div>
+          {topLinks.length > 0 && (
+            <div className="mb-6">
+              <h3 className="mb-2 text-sm font-semibold text-gray-900">Top links</h3>
+              <ul className="space-y-2 text-sm">
+                {topLinks.map((l) => (
+                  <li key={l.url} className="flex justify-between gap-4">
+                    <a href={l.url} target="_blank" rel="noreferrer" className="truncate text-[#1B80C7] underline">
+                      {l.url}
+                    </a>
+                    <span className="shrink-0 text-gray-500">{l.clicks}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            <label className="block">
-              <span className="text-gray-700 font-medium">Reply-to (optional)</span>
-              <input
-                type="email"
-                value={replyTo}
-                disabled={!canEdit}
-                onChange={(e) => setReplyTo(e.target.value)}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-                placeholder="Optional reply address"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-gray-700 font-medium">Subject line</span>
-              <input
-                type="text"
-                value={subject}
-                disabled={!canEdit}
-                onChange={(e) => setSubject(e.target.value)}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-              />
-            </label>
-
-            <label className="block">
-              <span className="text-gray-700 font-medium">Preview text</span>
-              <input
-                type="text"
-                value={previewText}
-                disabled={!canEdit}
-                onChange={(e) => setPreviewText(e.target.value)}
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-              />
-            </label>
-
-            <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-3">
-              <p className="text-gray-700 font-medium">Email content</p>
-              <p className="text-xs text-gray-500 mt-1">
-                {templateSlug
-                  ? `Using template “${templates.find((t) => t.slug === templateSlug)?.name || templateSlug}”.`
-                  : 'No template linked yet.'}{' '}
-                Edit the body on the Email tab.
-              </p>
+          )}
+          {recentRecipients.length > 0 && (
+            <div className="mb-4 overflow-hidden rounded-xl border border-gray-100">
+              <div className="border-b border-gray-100 px-4 py-2 text-sm font-semibold">Recent recipients</div>
+              <ul className="max-h-56 divide-y divide-gray-50 overflow-y-auto text-sm">
+                {recentRecipients.map((r, i) => (
+                  <li key={`${r.email}-${i}`} className="flex justify-between gap-3 px-4 py-2">
+                    {r.userId ? (
+                      <Link href={`/app/admin/people/${r.userId}`} className="truncate underline">
+                        {r.email}
+                      </Link>
+                    ) : (
+                      <span className="truncate">{r.email}</span>
+                    )}
+                    <span className="shrink-0 capitalize text-gray-500">{r.status}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <Link
+            href={`/app/admin/emails/activity?campaign_id=${encodeURIComponent(campaign.id)}`}
+            className="text-sm underline text-gray-700"
+          >
+            Open activity for this email
+          </Link>
+        </div>
+      ) : view === 'review' ? (
+        <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
+          <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-gray-900">Review before you send</h2>
+            <p className="text-sm text-gray-600">
+              Check each item, then send. Audience is always limited to marketing opt-in.
+            </p>
+            <ul className="space-y-2 text-sm">
+              {[
+                { ok: checklist.details, label: `Name: ${name || '—'}` },
+                { ok: checklist.recipients, label: `Audience: ${segmentLabel}${recipientCount != null ? ` · ${recipientCount} people` : ''}` },
+                { ok: checklist.send, label: `From ${fromName} <${fromEmail}> · Subject: ${subject || '—'}` },
+                { ok: checklist.content, label: htmlContent ? 'Content ready' : 'Content missing' },
+                {
+                  ok: checklist.schedule,
+                  label:
+                    scheduleMode === 'later' && scheduledAt
+                      ? `Scheduled ${new Date(scheduledAt).toLocaleString()}`
+                      : 'Send immediately when you click Send now',
+                },
+              ].map((item) => (
+                <li key={item.label} className="flex items-start gap-2 rounded-xl border border-gray-100 px-3 py-2.5">
+                  <CheckDot ok={item.ok} />
+                  <span className={item.ok ? 'text-gray-800' : 'text-gray-500'}>{item.label}</span>
+                </li>
+              ))}
+            </ul>
+            {canCancel && (
               <button
                 type="button"
-                onClick={() => setTab('email')}
-                className="mt-2 text-sm underline text-gray-700"
+                onClick={cancelCampaign}
+                className="text-sm text-red-600 underline"
               >
-                Open email editor →
+                Cancel this email
               </button>
+            )}
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-24 self-start">
+            <div className="border-b border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+              Preview
+            </div>
+            <div className="border-b border-gray-50 px-4 py-3 text-sm">
+              <p className="font-medium text-gray-900">{fromName}</p>
+              <p className="font-semibold text-gray-800">{subject || 'No subject'}</p>
+              <p className="text-gray-500">{previewText || 'No preview text'}</p>
+            </div>
+            {htmlPreview ? (
+              <div
+                className="max-h-[60vh] overflow-y-auto bg-[#FAFAFA] p-3"
+                dangerouslySetInnerHTML={{ __html: sanitized }}
+              />
+            ) : (
+              <p className="p-6 text-sm text-gray-500">Nothing to preview yet.</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)_minmax(300px,380px)]">
+          {/* Left setup rail */}
+          <aside className="space-y-2 self-start lg:sticky lg:top-24">
+            <p className="px-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Setup
+            </p>
+
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => togglePanel('details')}
+                className="flex w-full items-start gap-2 px-3 py-3 text-left hover:bg-gray-50"
+              >
+                <CheckDot ok={checklist.details} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-gray-900">Details</span>
+                  <span className="block truncate text-xs text-gray-500">{name || 'Name this email'}</span>
+                </span>
+              </button>
+              {openPanel === 'details' && (
+                <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-sm">
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Internal name</span>
+                    <input
+                      type="text"
+                      value={name}
+                      disabled={!canEdit}
+                      onChange={(e) => setName(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Start from template</span>
+                    <select
+                      value={templateSlug}
+                      disabled={!canEdit}
+                      onChange={async (e) => {
+                        const slug = e.target.value
+                        setTemplateSlug(slug)
+                        const t = templates.find((x) => x.slug === slug)
+                        if (t?.subject && !subject.trim()) setSubject(t.subject)
+                        const headers = await getAuthHeaders()
+                        await loadPreview(headers, slug, previewText, null, null)
+                      }}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    >
+                      <option value="">Select…</option>
+                      {templates.map((t) => (
+                        <option key={t.slug} value={t.slug}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
             </div>
 
-            {canEdit && (
-              <div className="pt-2 border-t border-gray-100 space-y-3">
-                <p className="font-medium text-gray-700">Schedule</p>
-                <div className="flex gap-4">
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => togglePanel('recipients')}
+                className="flex w-full items-start gap-2 px-3 py-3 text-left hover:bg-gray-50"
+              >
+                <CheckDot ok={checklist.recipients} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-gray-900">Recipients</span>
+                  <span className="block truncate text-xs text-gray-500">{segmentLabel}</span>
+                </span>
+              </button>
+              {openPanel === 'recipients' && (
+                <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-sm">
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Segment</span>
+                    <select
+                      value={segmentId}
+                      disabled={!canEdit}
+                      onChange={(e) => {
+                        setSegmentId(e.target.value)
+                        setRecipientCount(null)
+                      }}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    >
+                      <option value="">All opted-in / custom</option>
+                      {segments.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {!segmentId && (
+                    <AudienceConditionsForm
+                      value={conditions}
+                      onChange={(c) => {
+                        setConditions(c)
+                        setRecipientCount(null)
+                      }}
+                      disabled={!canEdit}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={previewAudience}
+                    className="text-xs underline text-gray-600"
+                  >
+                    Preview count
+                  </button>
+                  {recipientCount != null && (
+                    <p className="text-xs text-gray-600">{recipientCount} recipients</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => togglePanel('send')}
+                className="flex w-full items-start gap-2 px-3 py-3 text-left hover:bg-gray-50"
+              >
+                <CheckDot ok={checklist.send} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-gray-900">Send info</span>
+                  <span className="block truncate text-xs text-gray-500">
+                    {subject || 'Subject & from'}
+                  </span>
+                </span>
+              </button>
+              {openPanel === 'send' && (
+                <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-sm">
+                  <label className="block">
+                    <span className="text-xs text-gray-500">From name</span>
+                    <input
+                      type="text"
+                      value={fromName}
+                      disabled={!canEdit}
+                      onChange={(e) => setFromName(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-gray-500">From email</span>
+                    <input
+                      type="email"
+                      value={fromEmail}
+                      disabled={!canEdit}
+                      onChange={(e) => setFromEmail(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Reply-to</span>
+                    <input
+                      type="email"
+                      value={replyTo}
+                      disabled={!canEdit}
+                      onChange={(e) => setReplyTo(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                      placeholder="Optional"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Subject</span>
+                    <input
+                      type="text"
+                      value={subject}
+                      disabled={!canEdit}
+                      onChange={(e) => setSubject(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-xs text-gray-500">Preview text</span>
+                    <input
+                      type="text"
+                      value={previewText}
+                      disabled={!canEdit}
+                      onChange={(e) => {
+                        setPreviewText(e.target.value)
+                        refreshWrappedPreview(htmlContent, e.target.value)
+                      }}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => togglePanel('schedule')}
+                className="flex w-full items-start gap-2 px-3 py-3 text-left hover:bg-gray-50"
+              >
+                <CheckDot ok={checklist.schedule} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-gray-900">Schedule</span>
+                  <span className="block truncate text-xs text-gray-500">
+                    {scheduleMode === 'later' && scheduledAt
+                      ? new Date(scheduledAt).toLocaleString()
+                      : 'Draft / send now'}
+                  </span>
+                </span>
+              </button>
+              {openPanel === 'schedule' && canEdit && (
+                <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-sm">
                   <label className="flex items-center gap-2">
                     <input
                       type="radio"
@@ -773,255 +1001,110 @@ export default function EmailCampaignDetailClient({
                     />
                     Schedule for later
                   </label>
+                  {scheduleMode === 'later' && (
+                    <input
+                      type="datetime-local"
+                      value={scheduledAt}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5"
+                    />
+                  )}
                 </div>
-                {scheduleMode === 'later' && (
-                  <input
-                    type="datetime-local"
-                    value={scheduledAt}
-                    onChange={(e) => setScheduledAt(e.target.value)}
-                    className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-                  />
-                )}
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-gray-200 bg-white p-3 text-sm">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Send a test
+              </p>
+              <div className="flex flex-col gap-2">
+                <input
+                  type="email"
+                  value={testTo}
+                  onChange={(e) => setTestTo(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-lg border border-gray-200 px-2.5 py-1.5"
+                />
+                <button
+                  type="button"
+                  onClick={sendTest}
+                  disabled={sendingTest || !htmlContent}
+                  className="rounded-full border border-gray-200 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {sendingTest ? 'Sending…' : 'Send test'}
+                </button>
               </div>
-            )}
+            </div>
+          </aside>
 
-            {canEdit && (
-              <button
-                type="button"
-                onClick={saveSettings}
-                disabled={saving}
-                className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
-              >
-                {saving ? 'Saving…' : 'Save settings'}
-              </button>
-            )}
-          </div>
-
-          <div className="rounded-lg border border-gray-200 bg-white p-5 text-sm lg:sticky lg:top-4 self-start">
-            <h2 className="text-base font-semibold text-gray-900 mb-3">Inbox preview</h2>
-            <p className="font-medium text-gray-900">{fromName || 'FIBI'}</p>
-            <p className="font-semibold text-gray-800">{subject || 'No subject'}</p>
-            <p className="text-gray-500">{previewText || 'No preview text'}</p>
-            <button
-              type="button"
-              onClick={() => setTab('email')}
-              className="mt-4 text-sm underline text-gray-700"
-            >
-              Edit email →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {tab === 'email' && (
-        <div className="space-y-4">
-          <div className="rounded-lg border border-gray-200 bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          {/* Center: content builder */}
+          <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold text-gray-900">Email content</h2>
-                <p className="text-sm text-gray-600 mt-1">
-                  Build with modules. Saves to this campaign only — the shared template stays unchanged.
+                <h2 className="text-sm font-semibold text-gray-900">Content</h2>
+                <p className="text-xs text-gray-500">
+                  Drag modules to build the email. Saves with this email only.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={saveEmailContent}
-                    disabled={savingEmail || !templateSlug}
-                    className="px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent-hover disabled:opacity-50"
-                  >
-                    {savingEmail ? 'Saving…' : 'Save draft'}
-                  </button>
-                )}
-              </div>
             </div>
-
-            <div className="grid gap-4 lg:grid-cols-[1fr_minmax(280px,360px)]">
-              <div className="space-y-4 min-w-0">
-                <label className="block max-w-lg text-sm">
-                  <span className="text-gray-700 font-medium">Start from template</span>
-                  <select
-                    value={templateSlug}
-                    disabled={!canEdit}
-                    onChange={async (e) => {
-                      const slug = e.target.value
-                      setTemplateSlug(slug)
-                      const t = templates.find((x) => x.slug === slug)
-                      if (t?.subject && !subject.trim()) setSubject(t.subject)
-                      const headers = await getAuthHeaders()
-                      await loadPreview(headers, slug, previewText, null, null)
-                    }}
-                    className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-50"
-                  >
-                    <option value="">Select a template…</option>
-                    {templates.map((t) => (
-                      <option key={t.slug} value={t.slug}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {!templateSlug && !htmlContent ? (
-                  <p className="text-sm text-gray-500">
-                    Choose a template to load content into the builder.
-                  </p>
-                ) : (
-                  <EmailModuleBuilder
-                    key={`${templateSlug}-${campaign.id}`}
-                    modules={modules}
-                    onChange={(next, html) => {
-                      setModules(next)
-                      setHtmlContent(html)
-                      refreshWrappedPreview(html, previewText)
-                    }}
-                    disabled={!canEdit}
-                    showLivePreview={false}
-                  />
-                )}
-
-                <div className="border-t border-gray-100 pt-4 space-y-2">
-                  <p className="text-sm font-medium text-gray-700">Send a test</p>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      type="email"
-                      value={testTo}
-                      onChange={(e) => setTestTo(e.target.value)}
-                      placeholder="you@example.com"
-                      className="rounded border border-gray-300 px-3 py-2 text-sm min-w-[200px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={sendTest}
-                      disabled={sendingTest || !htmlContent}
-                      className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      {sendingTest ? 'Sending…' : 'Send test'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-gray-200 bg-white overflow-hidden lg:sticky lg:top-4 self-start h-fit">
-                <div className="border-b border-gray-100 px-4 py-3 bg-gray-50 text-sm text-gray-600">
-                  Live preview ·{' '}
-                  <span className="text-gray-900 font-medium">
-                    {subject || campaign.subject || '—'}
-                  </span>
-                </div>
-                {htmlPreview ? (
-                  <div
-                    className="p-4 max-h-[70vh] overflow-y-auto bg-[#FAFAFA]"
-                    dangerouslySetInnerHTML={{ __html: sanitized }}
-                  />
-                ) : (
-                  <p className="p-6 text-sm text-gray-500">Nothing to preview yet.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === 'report' && (
-        <div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Sent</p>
-              <p className="text-xl font-semibold text-gray-900">
-                {campaign.sent_count}
-                {campaign.audience_count > 0 ? (
-                  <span className="text-sm font-normal text-gray-400"> / {campaign.audience_count}</span>
-                ) : null}
+            {!templateSlug && !htmlContent ? (
+              <p className="py-16 text-center text-sm text-gray-500">
+                Choose a template in Details to start building.
               </p>
-            </div>
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Open rate</p>
-              <p className="text-xl font-semibold text-gray-900">
-                {pct(campaign.opened_count, campaign.sent_count)}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">{campaign.opened_count} unique</p>
-            </div>
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Click rate</p>
-              <p className="text-xl font-semibold text-gray-900">
-                {pct(campaign.clicked_count, campaign.sent_count)}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">{campaign.clicked_count} unique</p>
-            </div>
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Bounce rate</p>
-              <p className="text-xl font-semibold text-gray-900">
-                {pct(campaign.bounced_count, campaign.sent_count)}
-              </p>
-            </div>
-            <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-xs text-gray-500">Unsubscribe</p>
-              <p className="text-xl font-semibold text-gray-900">
-                {pct(campaign.unsubscribed_count, campaign.sent_count)}
-              </p>
-            </div>
-          </div>
-          <p className="text-sm text-gray-600 mb-6">
-            Failed sends: <strong>{campaign.failed_count}</strong>
-            {campaign.completed_at && (
-              <> · Completed {new Date(campaign.completed_at).toLocaleString()}</>
+            ) : (
+              <EmailModuleBuilder
+                key={`${templateSlug}-${campaign.id}`}
+                modules={modules}
+                onChange={(next, html) => {
+                  setModules(next)
+                  setHtmlContent(html)
+                  refreshWrappedPreview(html, previewText)
+                }}
+                disabled={!canEdit}
+                showLivePreview={false}
+              />
             )}
-          </p>
+          </section>
 
-          {topLinks.length > 0 && (
-            <div className="mb-6 rounded-lg border border-gray-200 bg-white p-4">
-              <h3 className="text-sm font-semibold text-gray-900 mb-3">Top clicked links</h3>
-              <ul className="space-y-2 text-sm">
-                {topLinks.map((l) => (
-                  <li key={l.url} className="flex justify-between gap-4">
-                    <a
-                      href={l.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[#1B80C7] underline truncate"
-                    >
-                      {l.url}
-                    </a>
-                    <span className="text-gray-500 shrink-0">{l.clicks}</span>
-                  </li>
+          {/* Right sticky preview */}
+          <aside className="self-start overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-24">
+            <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-3 py-2">
+              <p className="text-xs font-medium text-gray-600">Preview</p>
+              <div className="flex gap-1">
+                {(['desktop', 'mobile'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setPreviewDevice(mode)}
+                    className={`rounded-full px-2.5 py-1 text-xs capitalize ${
+                      previewDevice === mode
+                        ? 'bg-white font-medium text-gray-900 shadow-sm'
+                        : 'text-gray-500'
+                    }`}
+                  >
+                    {mode}
+                  </button>
                 ))}
-              </ul>
-            </div>
-          )}
-
-          {recentRecipients.length > 0 && (
-            <div className="mb-6 rounded-lg border border-gray-200 bg-white overflow-hidden">
-              <div className="px-4 py-3 border-b border-gray-100 text-sm font-semibold text-gray-900">
-                Recent recipients
               </div>
-              <ul className="divide-y divide-gray-100 max-h-64 overflow-y-auto text-sm">
-                {recentRecipients.map((r, i) => (
-                  <li key={`${r.email}-${i}`} className="px-4 py-2 flex justify-between gap-3">
-                    {r.userId ? (
-                      <Link
-                        href={`/app/admin/people/${r.userId}`}
-                        className="underline text-gray-800 truncate"
-                      >
-                        {r.email}
-                      </Link>
-                    ) : (
-                      <span className="truncate text-gray-800">{r.email}</span>
-                    )}
-                    <span className="text-gray-500 capitalize shrink-0">{r.status}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
-          )}
-
-          <Link
-            href={`/app/admin/emails/activity?campaign_id=${encodeURIComponent(campaign.id)}`}
-            className="inline-block text-sm underline text-gray-700"
-          >
-            Open activity for this campaign
-          </Link>
+            <div className="border-b border-gray-50 px-4 py-3 text-sm">
+              <p className="text-xs text-gray-400">Inbox</p>
+              <p className="font-medium text-gray-900">{fromName || 'FIBI'}</p>
+              <p className="font-semibold text-gray-800">{subject || 'No subject'}</p>
+              <p className="text-gray-500">{previewText || 'Preview text appears here'}</p>
+            </div>
+            <div
+              className={`mx-auto max-h-[65vh] overflow-y-auto bg-[#FAFAFA] p-3 ${
+                previewDevice === 'mobile' ? 'max-w-[340px]' : 'w-full'
+              }`}
+            >
+              {htmlPreview ? (
+                <div dangerouslySetInnerHTML={{ __html: sanitized }} />
+              ) : (
+                <p className="py-10 text-center text-sm text-gray-500">Nothing to preview yet.</p>
+              )}
+            </div>
+          </aside>
         </div>
       )}
     </div>

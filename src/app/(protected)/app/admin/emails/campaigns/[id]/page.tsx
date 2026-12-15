@@ -16,7 +16,7 @@ export default function AdminEmailCampaignDetailPage() {
   if (!campaignId) return null
 
   return (
-    <EmailMarketingShell title="Campaign" subtitle="Edit, preview, and send.">
+    <EmailMarketingShell workspace>
       <EmailCampaignDetailClient campaignId={campaignId} embedded />
     </EmailMarketingShell>
   )

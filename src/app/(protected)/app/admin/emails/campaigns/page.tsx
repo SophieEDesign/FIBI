@@ -10,8 +10,8 @@ const EmailCampaignsClient = dynamic(() => import('@/components/EmailCampaignsCl
 export default function AdminEmailsCampaignsPage() {
   return (
     <EmailMarketingShell
-      title="Campaigns"
-      subtitle="Create and send marketing emails."
+      title="Emails"
+      subtitle="Create, preview, and send marketing emails."
     >
       <EmailCampaignsClient embedded />
     </EmailMarketingShell>

@@ -17,7 +17,7 @@ const TABS: { href: string; label: string; match?: (path: string) => boolean }[]
   },
   {
     href: '/app/admin/emails/campaigns',
-    label: 'Campaigns',
+    label: 'Emails',
     match: (p) => p.startsWith('/app/admin/emails/campaigns'),
   },
   {
@@ -39,10 +39,12 @@ const TABS: { href: string; label: string; match?: (path: string) => boolean }[]
 ]
 
 export interface EmailMarketingShellProps {
-  title: string
+  title?: string
   subtitle?: string
   primaryAction?: ReactNode
   children: ReactNode
+  /** Full-bleed editor chrome (campaign workspace) — slim subnav only, no page title. */
+  workspace?: boolean
 }
 
 /**
@@ -53,13 +55,16 @@ export default function EmailMarketingShell({
   subtitle,
   primaryAction,
   children,
+  workspace = false,
 }: EmailMarketingShellProps) {
   const pathname = usePathname() || ''
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-6 border-b border-[color:var(--border-subtle)]">
+    <div className={workspace ? 'px-3 py-3 sm:px-4' : 'px-4 py-6 sm:px-6 lg:px-8'}>
+      <div className={workspace ? 'mx-auto max-w-[1600px]' : 'mx-auto max-w-7xl'}>
+        <div
+          className={`border-b border-[color:var(--border-subtle)] ${workspace ? 'mb-3' : 'mb-6'}`}
+        >
           <nav className="-mb-px flex flex-wrap gap-1" aria-label="Marketing email">
             {TABS.map((tab) => {
               const active = tab.match ? tab.match(pathname) : pathname.startsWith(tab.href)
@@ -67,7 +72,7 @@ export default function EmailMarketingShell({
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`rounded-t-lg px-3 py-2.5 text-sm transition-colors ${
+                  className={`rounded-t-lg px-3 py-2 text-sm transition-colors ${
                     active
                       ? 'border-b-2 border-[color:var(--accent)] font-medium text-[color:var(--text-primary)]'
                       : 'border-b-2 border-transparent text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]'
@@ -80,17 +85,19 @@ export default function EmailMarketingShell({
           </nav>
         </div>
 
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[color:var(--text-primary)]">
-              {title}
-            </h1>
-            {subtitle ? (
-              <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{subtitle}</p>
-            ) : null}
+        {!workspace && title ? (
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-[color:var(--text-primary)]">
+                {title}
+              </h1>
+              {subtitle ? (
+                <p className="mt-1 text-sm text-[color:var(--text-secondary)]">{subtitle}</p>
+              ) : null}
+            </div>
+            {primaryAction ? <div className="shrink-0">{primaryAction}</div> : null}
           </div>
-          {primaryAction ? <div className="shrink-0">{primaryAction}</div> : null}
-        </div>
+        ) : null}
 
         {children}
       </div>

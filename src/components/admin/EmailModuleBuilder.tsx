@@ -230,7 +230,7 @@ export default function EmailModuleBuilder({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[160px_1fr_280px]">
+    <div className="grid gap-3 lg:grid-cols-[140px_minmax(0,1fr)]">
       {/* Palette */}
       <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -262,8 +262,8 @@ export default function EmailModuleBuilder({
         </button>
       </div>
 
-      {/* Canvas + preview */}
-      <div className="space-y-4 min-w-0">
+      {/* Canvas + inspector (+ optional preview) */}
+      <div className="space-y-3 min-w-0">
         <div className="rounded-lg border border-gray-200 bg-white p-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
             Canvas
@@ -291,24 +291,10 @@ export default function EmailModuleBuilder({
           )}
         </div>
 
-        {showLivePreview ? (
-          <div className="rounded-lg border border-gray-200 overflow-hidden bg-[#FAFAFA]">
-            <div className="border-b border-gray-100 bg-white px-3 py-2 text-xs text-gray-500">
-              Live preview
-            </div>
-            <div
-              className="max-h-[420px] overflow-y-auto p-3"
-              dangerouslySetInnerHTML={{ __html: sanitized }}
-            />
-          </div>
-        ) : null}
-      </div>
-
-      {/* Inspector */}
-      <div className="rounded-lg border border-gray-200 bg-white p-3">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Inspector
-        </p>
+        <div className="rounded-lg border border-gray-200 bg-white p-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Inspector
+          </p>
         {!selected ? (
           <p className="text-sm text-gray-500">Select a module to edit.</p>
         ) : (
@@ -411,6 +397,19 @@ export default function EmailModuleBuilder({
             </button>
           </div>
         )}
+        </div>
+
+        {showLivePreview ? (
+          <div className="overflow-hidden rounded-lg border border-gray-200 bg-[#FAFAFA]">
+            <div className="border-b border-gray-100 bg-white px-3 py-2 text-xs text-gray-500">
+              Live preview
+            </div>
+            <div
+              className="max-h-[420px] overflow-y-auto p-3"
+              dangerouslySetInnerHTML={{ __html: sanitized }}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   )

@@ -17,7 +17,7 @@ const NAV = [
     items: [
       { href: '/app/admin/emails/contacts', label: 'Contacts' },
       { href: '/app/admin/emails/segments', label: 'Segments' },
-      { href: '/app/admin/emails/campaigns', label: 'Campaigns' },
+      { href: '/app/admin/emails/campaigns', label: 'Emails' },
       { href: '/app/admin/emails/templates', label: 'Templates' },
       { href: '/app/admin/emails/automations', label: 'Automations' },
       { href: '/app/admin/emails/activity', label: 'Activity' },
