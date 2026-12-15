@@ -26,10 +26,10 @@ Audited 11 Dec 2026 on project `fibi` (`prj_dZBkfZuM7L7O5t08DXBk01juipLY`), team
 
 Still intentional / optional:
 
-- `GOOGLE_ROUTES_API_KEY`, `ENABLE_GOOGLE_ROUTES` — keep off until billing + preview
+- `GOOGLE_ROUTES_API_KEY` may be present; `ENABLE_GOOGLE_ROUTES` set to `false` on 15 Dec 2026 (was accidentally `true`) — turn on only after billing + preview OK
 - `INSTAGRAM_ACCESS_TOKEN` — Meta tokenless / FB token path may still work
-- `RESEND_WEBHOOK_SECRET` — set in Vercel when Resend webhook is configured (bounce/open tracking)
-- `CRON_KEY` — optional; cron uses `CRON_SECRET`
+- `RESEND_WEBHOOK_SECRET` — **not set** — configure in Resend + Vercel for bounce/open tracking
+- `CRON_KEY` — optional; cron uses `CRON_SECRET` (Vercel Cron injects it; manual curl needs the real secret)
 
 Production Git: tracks `main`. Soft-launch work is merged. Stabilize fixes ship via `fix/go-live-stabilize`. Trip moodboard WIP is on `feature/trip-plan-wip` (not this promote).
 
