@@ -29,9 +29,10 @@ import {
   tripDayKeys,
   type TripDayKey,
 } from '@/lib/trip-days'
-import { movePlaceToDay } from '@/lib/trip-place-writes'
+import { assignPlannedDate, movePlaceToDay } from '@/lib/trip-place-writes'
 import { createClient } from '@/lib/supabase/client'
 import { MAP_STYLE, useGoogleMaps } from '@/components/SharedItineraryView'
+import AssignDayModal from '@/components/CalendarView/AssignDayModal'
 import Link from 'next/link'
 
 type GoogleMapsMap = any
@@ -68,6 +69,8 @@ export default function TripPlanView({
   const [activeDay, setActiveDay] = useState<string>('all')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [assignItemId, setAssignItemId] = useState<string | null>(null)
+  const [assignSaving, setAssignSaving] = useState(false)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -92,6 +95,31 @@ export default function TripPlanView({
   }, [orderedItems, activeDay])
 
   const draggedItem = activeId ? orderedItems.find((i) => i.id === activeId) ?? null : null
+  const assignItem = assignItemId ? orderedItems.find((i) => i.id === assignItemId) ?? null : null
+
+  const handleAssignDay = async (dayKey: TripDayKey) => {
+    if (!assignItem || !canEdit || assignSaving) return
+    const dateStr = dayKey === UNPLANNED_DAY ? null : dayKey
+    if (itemDayKey(assignItem) === dayKey) {
+      setAssignItemId(null)
+      return
+    }
+    setAssignSaving(true)
+    try {
+      await assignPlannedDate({
+        supabase,
+        items: places,
+        setItems,
+        itemId: assignItem.id,
+        dateStr,
+        itineraryId: trip.id,
+        onError: onReload,
+      })
+      setAssignItemId(null)
+    } finally {
+      setAssignSaving(false)
+    }
+  }
 
   const mapsLoaded = useGoogleMaps()
   const mapRef = useRef<HTMLDivElement>(null)
@@ -290,6 +318,10 @@ export default function TripPlanView({
                     const pos = toLatLng(item)
                     if (pos) mapInstanceRef.current?.panTo(pos)
                   }}
+                  onAssignDay={(item) => {
+                    setHighlightId(item.id)
+                    setAssignItemId(item.id)
+                  }}
                 />
               )
             })}
@@ -313,6 +345,10 @@ export default function TripPlanView({
               const pos = toLatLng(item)
               if (pos) mapInstanceRef.current?.panTo(pos)
             }}
+            onAssignDay={(item) => {
+              setHighlightId(item.id)
+              setAssignItemId(item.id)
+            }}
           />
         )}
 
@@ -320,6 +356,20 @@ export default function TripPlanView({
           {draggedItem ? <PlanRowPreview item={draggedItem} number={numberById.get(draggedItem.id)} /> : null}
         </DragOverlay>
       </DndContext>
+
+      {assignItem && canEdit && (
+        <AssignDayModal
+          item={assignItem}
+          dayTabs={dayTabs}
+          currentDay={itemDayKey(assignItem)}
+          onAssign={handleAssignDay}
+          onClose={() => {
+            if (!assignSaving) setAssignItemId(null)
+          }}
+          onRequestEditDates={onRequestEditDates}
+          saving={assignSaving}
+        />
+      )}
 
       {hasAnyPlanned && (
         <div className="pt-2">
@@ -359,6 +409,7 @@ function DayDropSection({
   hideHeading,
   onSelect,
   onFocus,
+  onAssignDay,
 }: {
   dayKey: TripDayKey
   label: string
@@ -370,6 +421,7 @@ function DayDropSection({
   hideHeading?: boolean
   onSelect: (item: SavedItem) => void
   onFocus: (item: SavedItem) => void
+  onAssignDay: (item: SavedItem) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: dayDropId(dayKey),
@@ -393,7 +445,11 @@ function DayDropSection({
         <p className="text-sm text-secondary py-6 text-center">
           {dayKey === UNPLANNED_DAY
             ? 'Everything on this trip has a day.'
-            : 'No places on this day yet. Drag one in from Not planned yet.'}
+            : canEdit
+              ? hideHeading
+                ? 'No places on this day yet. Open All, then tap Add day on a place.'
+                : 'No places on this day yet. Tap Add day on a place below.'
+              : 'No places on this day yet.'}
         </p>
       ) : (
         <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
@@ -408,6 +464,7 @@ function DayDropSection({
                 canEdit={canEdit}
                 onSelect={() => onSelect(item)}
                 onFocus={() => onFocus(item)}
+                onAssignDay={() => onAssignDay(item)}
               />
             ))}
           </ul>
@@ -425,6 +482,7 @@ function PlanPlaceRow({
   canEdit,
   onSelect,
   onFocus,
+  onAssignDay,
 }: {
   item: SavedItem
   number: number
@@ -433,6 +491,7 @@ function PlanPlaceRow({
   canEdit: boolean
   onSelect: () => void
   onFocus: () => void
+  onAssignDay: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: item.id,
@@ -457,39 +516,62 @@ function PlanPlaceRow({
       id={`plan-item-${item.id}`}
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-3 rounded-xl border px-2.5 py-2 bg-white transition-shadow ${
+      className={`flex items-center gap-2 sm:gap-3 rounded-xl border px-2.5 py-2 bg-white transition-shadow ${
         isHighlighted ? 'border-sky-400 shadow-sm' : 'border-gray-100'
-      } ${isDragging ? 'opacity-40' : 'hover:border-gray-200'} ${canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
-      {...(canEdit ? listeners : {})}
-      {...(canEdit ? attributes : {})}
-      onClick={() => {
-        onFocus()
-        onSelect()
-      }}
+      } ${isDragging ? 'opacity-40' : 'hover:border-gray-200'}`}
     >
-      <span className="flex-shrink-0 w-6 h-6 rounded-full bg-night-900 text-white text-xs font-semibold flex items-center justify-center">
-        {number}
-      </span>
-      <div className="w-12 h-12 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-        {imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={getProxiedImageUrl(imageUrl) || imageUrl}
-            alt=""
-            className="w-full h-full object-cover"
-          />
-        ) : null}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-charcoal truncate">{title}</p>
-        {locationStr && <p className="text-xs text-secondary truncate">{locationStr}</p>}
-      </div>
-      {canEdit && (
-        <span className="text-gray-300 flex-shrink-0" aria-hidden>
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
-          </svg>
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 text-left cursor-pointer"
+        onClick={() => {
+          onFocus()
+          onSelect()
+        }}
+      >
+        <span className="flex-shrink-0 w-6 h-6 rounded-full bg-night-900 text-white text-xs font-semibold flex items-center justify-center">
+          {number}
         </span>
+        <div className="w-12 h-12 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+          {imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={getProxiedImageUrl(imageUrl) || imageUrl}
+              alt=""
+              className="w-full h-full object-cover"
+            />
+          ) : null}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-charcoal truncate">{title}</p>
+          {locationStr && <p className="text-xs text-secondary truncate">{locationStr}</p>}
+        </div>
+      </button>
+      {canEdit && (
+        <div className="flex items-center gap-0.5 flex-shrink-0">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onFocus()
+              onAssignDay()
+            }}
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-accent hover:bg-sky-50 transition-colors"
+            aria-label={`Choose a day for ${title}`}
+          >
+            Add day
+          </button>
+          <button
+            type="button"
+            className="p-1.5 text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing touch-none"
+            aria-label={`Drag to reorder ${title}`}
+            {...listeners}
+            {...attributes}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
+            </svg>
+          </button>
+        </div>
       )}
     </li>
   )
