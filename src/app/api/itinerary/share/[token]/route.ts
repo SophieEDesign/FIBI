@@ -50,11 +50,13 @@ export async function GET(
         end_date: itinerary.end_date ?? null,
         cover_image_url: itinerary.cover_image_url ?? null,
         created_at: itinerary.created_at,
+        share_costs_visible: itinerary.share_costs_visible === true,
       },
       items: itemsData,
       share_type: itinerary.share_type || 'copy',
+      share_costs_visible: itinerary.share_costs_visible === true,
     })
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error fetching shared itinerary:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

@@ -51,3 +51,15 @@ These names come from the master brief. None are integrated. None should be call
 | 5 | Affiliate partners | Server-side ids, visible disclosure, no rank-by-commission |
 
 There is no checkout. Do not sell a combined package. UK package-travel rules need a separate legal review before any bundled offer.
+
+## Phase 2 readiness (post soft-launch)
+
+Do **not** turn on live partners until soft launch is stable and terms are signed.
+
+1. Keep `ENABLE_LIVE_PROVIDERS` unset/`false` in production.
+2. Add one adapter under `src/lib/providers/` and register it in `LIVE_ADAPTERS`.
+3. Enable only that kind: `ENABLE_PROVIDER_TICKETS=true` (example).
+4. Cache rules, territory, and affiliate disclosure must be written before the flag goes on.
+5. Prefer events/tickets first; stays; then rail/air/ferry with authorised APIs only.
+
+`LIVE_ADAPTERS` is empty on purpose. Estimated and manual prices remain the soft-launch path.

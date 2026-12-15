@@ -72,6 +72,8 @@ export default function CalendarView({
   const [shareCollaborators, setShareCollaborators] = useState<{ user_id: string | null; invited_email: string | null; full_name: string | null }[]>([])
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
+  const [shareCostsVisible, setShareCostsVisible] = useState(false)
+  const [savingShareCosts, setSavingShareCosts] = useState(false)
   const [loadingShare, setLoadingShare] = useState(false)
   const [publishingBoard, setPublishingBoard] = useState(false)
   const [boardUrl, setBoardUrl] = useState<string | null>(null)
@@ -405,6 +407,8 @@ export default function CalendarView({
     setShareUrl(null)
     setShareToken(null)
     setShareType('copy')
+    const current = itineraries.find((i) => i.id === selectedItineraryId)
+    setShareCostsVisible(current?.share_costs_visible === true)
     setInviteError(null)
     setInviteSent(false)
     setShowShareModal(true)
@@ -2518,6 +2522,50 @@ export default function CalendarView({
                       Shared with: {shareCollaborators.map((c) => c.full_name || c.invited_email || 'Unknown').join(', ')}
                     </p>
                   )}
+                  <label className="mt-4 flex items-start gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
+                    <input
+                      type="checkbox"
+                      className="mt-1 text-gray-900 focus:ring-sky-400"
+                      checked={shareCostsVisible}
+                      disabled={savingShareCosts || !selectedItineraryId}
+                      onChange={async (e) => {
+                        const next = e.target.checked
+                        if (!selectedItineraryId) return
+                        setShareCostsVisible(next)
+                        setSavingShareCosts(true)
+                        try {
+                          const { data: { session } } = await supabase.auth.getSession()
+                          const headers: HeadersInit = { 'Content-Type': 'application/json' }
+                          if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`
+                          const res = await fetch(`/api/itinerary/${selectedItineraryId}/share-costs`, {
+                            method: 'PATCH',
+                            credentials: 'include',
+                            headers,
+                            body: JSON.stringify({ share_costs_visible: next }),
+                          })
+                          if (!res.ok) {
+                            setShareCostsVisible(!next)
+                            return
+                          }
+                          setItineraries((prev) =>
+                            prev.map((it) =>
+                              it.id === selectedItineraryId ? { ...it, share_costs_visible: next } : it
+                            )
+                          )
+                        } catch {
+                          setShareCostsVisible(!next)
+                        } finally {
+                          setSavingShareCosts(false)
+                        }
+                      }}
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-gray-900">Show trip costs on the link</span>
+                      <span className="block text-xs text-gray-600 mt-0.5">
+                        Off by default. When on, viewers see place estimates only — not your home or vehicle.
+                      </span>
+                    </span>
+                  </label>
                 </div>
 
                 {/* Email Invite Section */}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 
 type Subscriber = {
   id: string
@@ -24,11 +24,8 @@ export default function MailingListAdminClient() {
     setLoading(true)
     setError(null)
     try {
-      const supabase = createClient()
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      if (!session?.access_token) {
+      const headers = await getAdminAuthHeaders()
+      if (!headers.Authorization) {
         setError('Sign in again to view the mailing list.')
         setLoading(false)
         return
@@ -39,7 +36,7 @@ export default function MailingListAdminClient() {
       params.set('limit', '200')
 
       const res = await fetch(`/api/admin/emails/mailing-list?${params}`, {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers,
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {

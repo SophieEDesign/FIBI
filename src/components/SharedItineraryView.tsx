@@ -21,9 +21,18 @@ interface SharedItineraryData {
     end_date?: string | null
     cover_image_url?: string | null
     created_at: string
+    share_costs_visible?: boolean
   }
   items: SavedItem[]
   share_type?: 'copy' | 'collaborate'
+  share_costs_visible?: boolean
+}
+
+interface SharedCostSummary {
+  label: string
+  note: string | null
+  assumptions: string[]
+  unpricedCount: number
 }
 
 type GoogleMapsMap = any
@@ -114,6 +123,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
   const [joinCollaboratorError, setJoinCollaboratorError] = useState<string | null>(null)
   const [isMobile, setIsMobile] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [sharedCosts, setSharedCosts] = useState<SharedCostSummary | null>(null)
   const supabase = createClient()
 
   const mapsLoaded = useGoogleMaps()
@@ -122,6 +132,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
   const markersRef = useRef<Map<string, GoogleMapsMarker>>(new Map())
 
   const isCollaborateShare = data?.share_type === 'collaborate'
+  const costsVisible = data?.share_costs_visible === true || data?.itinerary?.share_costs_visible === true
   const sharePath = `/share/itinerary/${shareToken}`
   const signupHref = `/signup?redirect=${encodeURIComponent(sharePath)}`
   const loginHref = `/login?redirect=${encodeURIComponent(sharePath)}`
@@ -129,6 +140,34 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
   useEffect(() => {
     loadSharedItinerary()
   }, [shareToken])
+
+  useEffect(() => {
+    if (!costsVisible || !shareToken) {
+      setSharedCosts(null)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/itinerary/share/${shareToken}/costs`)
+        if (!res.ok || cancelled) return
+        const json = await res.json()
+        if (!cancelled) {
+          setSharedCosts({
+            label: json.label,
+            note: json.note ?? null,
+            assumptions: Array.isArray(json.assumptions) ? json.assumptions : [],
+            unpricedCount: typeof json.unpricedCount === 'number' ? json.unpricedCount : 0,
+          })
+        }
+      } catch {
+        if (!cancelled) setSharedCosts(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [costsVisible, shareToken])
 
   useEffect(() => {
     setIsMobile(isMobileDevice())
@@ -481,6 +520,34 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
         )}
         {(addToAccountError || joinCollaboratorError) && (
           <p className="mt-3 text-sm text-red-700">{addToAccountError || joinCollaboratorError}</p>
+        )}
+
+        {sharedCosts && (
+          <section
+            aria-label="Trip cost"
+            className="mt-5 rounded-2xl border border-gray-200 bg-white p-4"
+          >
+            <h2 className="text-sm font-semibold text-gray-900">Cost for this trip</h2>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-gray-900">{sharedCosts.label}</p>
+            {sharedCosts.note ? <p className="mt-1 text-sm text-gray-600">{sharedCosts.note}</p> : null}
+            {sharedCosts.unpricedCount > 0 ? (
+              <p className="mt-1 text-sm text-gray-600">
+                {sharedCosts.unpricedCount === 1
+                  ? 'One place still needs an estimate.'
+                  : `${sharedCosts.unpricedCount} places still need an estimate.`}
+              </p>
+            ) : null}
+            {sharedCosts.assumptions.length > 0 ? (
+              <details className="mt-3 text-sm text-gray-600">
+                <summary className="cursor-pointer text-gray-700">How this is worked out</summary>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {sharedCosts.assumptions.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </section>
         )}
 
         {/* Day chips */}

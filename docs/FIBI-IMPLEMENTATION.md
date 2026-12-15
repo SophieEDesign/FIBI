@@ -71,9 +71,9 @@ Soft-launch ready on the branch: Discover / Save / Price / Plan with estimated p
 
 ### Outstanding after soft launch
 
-- [ ] Owner toggle for trip totals on shared boards.
+- [x] Owner toggle for trip totals on shared boards (`share_costs_visible`, place figures only).
 - [ ] Live partner providers one at a time behind flags.
-- [ ] Enable leaked-password protection in Supabase Auth (advisors WARN).
+- [ ] Enable leaked-password protection in Supabase Auth (advisors WARN — dashboard).
 - [ ] Package / checkout only after legal review.
 
 ## Environment names

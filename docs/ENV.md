@@ -60,7 +60,7 @@ Optional. When set, `POST /api/webhooks/resend` accepts Resend events and update
 
 ## Cron (email automations + campaigns)
 
-Used by `GET /api/cron/email-automations` (daily) and `GET /api/cron/email-campaigns` (every 15 minutes).
+Used by `GET /api/cron/email-automations` (daily 08:00 UTC) and `GET /api/cron/email-campaigns` (daily 09:00 UTC). Schedules live in `vercel.json`.
 
 | Variable | Required | Notes |
 |----------|----------|--------|
