@@ -79,7 +79,7 @@ describe('trip total', () => {
     expect(twoDays.totalLowPence as number).toBeGreaterThan(sameDay.totalLowPence as number)
   })
 
-  it('counts one return journey and one stay for an overnight trip', () => {
+  it('counts one return journey and one stay for an overnight trip without separate stay days', () => {
     const stay = {
       nights: 2,
       accommodationPencePerNight: 9000,
@@ -87,9 +87,10 @@ describe('trip total', () => {
     }
     const a = priced(durdleDoor, stay)
     const b = priced(lulworth, stay)
+    // Same undated outing: one shared stay + one shared journey.
     const total = tripTotal([
-      place('a', a, { nights: 2, day: '2026-08-01' }),
-      place('b', b, { nights: 2, day: '2026-08-02' }),
+      place('a', a, { nights: 2 }),
+      place('b', b, { nights: 2 }),
     ])
 
     const accommodation = a.lines.find((l) => l.key === 'accommodation')!
@@ -99,6 +100,25 @@ describe('trip total', () => {
     // The stay is in once, not twice.
     expect(naiveLow - (total.totalLowPence as number)).toBeGreaterThanOrEqual(accommodation.lowPence as number)
     expect(total.assumptions.join(' ')).toMatch(/once for the whole trip/i)
+  })
+
+  it('sums stays when overnight places fall on different planned days', () => {
+    const stay = {
+      nights: 1,
+      accommodationPencePerNight: 9000,
+      rooms: 1,
+    }
+    const a = priced(durdleDoor, stay)
+    const b = priced(lulworth, stay)
+    const total = tripTotal([
+      place('a', a, { nights: 1, day: '2026-08-01' }),
+      place('b', b, { nights: 1, day: '2026-08-02' }),
+    ])
+    const accommodation = a.lines.find((l) => l.key === 'accommodation')!
+    const naiveStay = (accommodation.lowPence ?? 0) * 2
+    expect(total.assumptions.join(' ')).toMatch(/own stay/i)
+    // Tickets still de-duplicated travel/food per day; stays are additive.
+    expect(total.knownLowPence).toBeGreaterThanOrEqual(naiveStay)
   })
 
   it('does not give a total when a ticket price is missing, and does not count it as zero', () => {

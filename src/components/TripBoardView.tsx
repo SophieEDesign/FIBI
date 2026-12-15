@@ -5,6 +5,7 @@ import type { SavedItem } from '@/types/database'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import CalculateTripForMe from '@/components/CalculateTripForMe'
 import SiteFooter from '@/components/SiteFooter'
 import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
 import { getHostname } from '@/lib/utils'
@@ -227,6 +228,8 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
             )
           })}
         </ul>
+
+        <CalculateTripForMe places={items} source="public_board" />
 
         <div className="pt-1">
           <ReportOrSuggestEditPanel

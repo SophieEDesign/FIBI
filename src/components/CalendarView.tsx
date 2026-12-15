@@ -16,7 +16,7 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/core'
-import { displayExperienceTitle, getHostname, isMobileDevice } from '@/lib/utils'
+import { cleanDisplayText, displayExperienceTitle, getHostname, isMobileDevice } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import Link from 'next/link'
@@ -1195,24 +1195,6 @@ export default function CalendarView({
     [itineraries, tripBoardFilter, user?.id]
   )
 
-  const featuredItinerary = useMemo(() => {
-    // Prefer an upcoming dated trip; otherwise keep list order (created_at) so the
-    // featured card does not jump when place counts change.
-    const today = new Date()
-    today.setHours(12, 0, 0, 0)
-    const upcoming = filteredItineraries.find((t) => {
-      if (!t.start_date) return false
-      const [y, m, d] = t.start_date.split('-').map(Number)
-      return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0) >= today
-    })
-    return upcoming || filteredItineraries[0] || null
-  }, [filteredItineraries])
-
-  const gridItineraries = useMemo(
-    () => filteredItineraries.filter((t) => t.id !== featuredItinerary?.id),
-    [filteredItineraries, featuredItinerary]
-  )
-
   return (
     <div className="min-h-screen bg-[color:var(--bg-subtle)]">
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12 pb-24 md:pb-12">
@@ -1519,7 +1501,7 @@ export default function CalendarView({
         )}
 
         {!hasPlacesNoTrips && !selectedItineraryId && (
-            /* All trips landing: featured board + visual grid — outside DndContext so taps stay clean */
+            /* All trips landing: visual grid — outside DndContext so taps stay clean */
             <div className="mb-8 space-y-6">
               {filteredItineraries.length === 0 ? (
                 <div className="rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-6 py-12 text-center shadow-soft">
@@ -1540,29 +1522,17 @@ export default function CalendarView({
                 </div>
               ) : (
                 <>
-                  {featuredItinerary && (
-                    <TripBoardCard
-                      itinerary={featuredItinerary}
-                      items={items}
-                      featured
-                      costLabel={tripCostLabels[featuredItinerary.id]}
-                      onOpen={() => setSelectedItineraryId(featuredItinerary.id)}
-                    />
-                  )}
-
-                  {gridItineraries.length > 0 && (
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-                      {gridItineraries.map((itinerary) => (
-                        <TripBoardCard
-                          key={itinerary.id}
-                          itinerary={itinerary}
-                          items={items}
-                          costLabel={tripCostLabels[itinerary.id]}
-                          onOpen={() => setSelectedItineraryId(itinerary.id)}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                    {filteredItineraries.map((itinerary) => (
+                      <TripBoardCard
+                        key={itinerary.id}
+                        itinerary={itinerary}
+                        items={items}
+                        costLabel={tripCostLabels[itinerary.id]}
+                        onOpen={() => setSelectedItineraryId(itinerary.id)}
+                      />
+                    ))}
+                  </div>
 
                   {items.some(
                     (i) =>
@@ -1819,6 +1789,7 @@ export default function CalendarView({
                   profile={costData.profile}
                   profileChecked={costData.profileChecked}
                   scenarios={costData.scenarios}
+                  onScenarioSaved={costData.upsertScenario}
                 />
               )}
 
@@ -3243,6 +3214,7 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
     : undefined
 
   const displayTitle = item.title || getHostname(item.url)
+  const displayDescription = cleanDisplayText(item.description)
   const imageUrl = item.screenshot_url || item.thumbnail_url
 
   // Parse categories and statuses
@@ -3324,9 +3296,9 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
             {displayTitle}
           </h4>
           
-          {item.description && (
+          {displayDescription && (
             <p className="text-xs md:text-sm text-gray-600 mb-2 line-clamp-2">
-              {item.description}
+              {displayDescription}
             </p>
           )}
 

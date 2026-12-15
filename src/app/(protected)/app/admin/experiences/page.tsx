@@ -14,6 +14,9 @@ export default function AdminExperiencesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [fromUrl, setFromUrl] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importNote, setImportNote] = useState<string | null>(null)
 
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [categoryFilter, setCategoryFilter] = useState<string>('')
@@ -68,6 +71,32 @@ export default function AdminExperiencesPage() {
     }
   }
 
+  const importFromUrl = async () => {
+    if (!fromUrl.trim()) return
+    setImporting(true)
+    setError(null)
+    setImportNote(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch('/api/admin/experiences/from-url', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: fromUrl.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to import')
+      const dupCount = Array.isArray(data.potentialDuplicates) ? data.potentialDuplicates.length : 0
+      if (dupCount > 0) {
+        setImportNote(`Draft ready. ${dupCount} possible duplicate${dupCount === 1 ? '' : 's'} to review.`)
+      }
+      router.push(`/app/admin/experiences/${data.experience.id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+      setImporting(false)
+    }
+  }
+
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
@@ -86,6 +115,34 @@ export default function AdminExperiencesPage() {
           >
             {creating ? 'Creating…' : 'New experience'}
           </button>
+        </div>
+
+        <div className="mb-6 rounded-[14px] border border-[#E5E5E5] bg-white p-4">
+          <label htmlFor="from-url" className="block text-sm font-medium text-[#17181A]">
+            Paste an official URL
+          </label>
+          <p className="mt-1 text-sm text-[#5C574C]">
+            We suggest a title, place and details for you to check. Nothing is published until you say so.
+          </p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input
+              id="from-url"
+              type="url"
+              value={fromUrl}
+              onChange={(e) => setFromUrl(e.target.value)}
+              placeholder="https://…"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-[#E5E5E5] px-3 text-sm text-[#17181A] focus:border-[#2E9EE8] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={importFromUrl}
+              disabled={importing || !fromUrl.trim()}
+              className="h-10 shrink-0 rounded-full border border-[#2E9EE8] px-4 text-sm font-medium text-[#2E9EE8] hover:bg-[#2E9EE8]/10 disabled:opacity-60"
+            >
+              {importing ? 'Preparing draft…' : 'Create draft from URL'}
+            </button>
+          </div>
+          {importNote ? <p className="mt-2 text-sm text-[#5C574C]">{importNote}</p> : null}
         </div>
 
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[14px] border border-[#E5E5E5] bg-white p-3.5">

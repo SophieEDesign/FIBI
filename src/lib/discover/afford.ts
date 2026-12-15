@@ -2,16 +2,68 @@ import { calculateCost } from '@/lib/costing/calculate'
 import { estimateRoad } from '@/lib/costing/distance'
 import type { CostEstimateInput, LineKey, PriceStatus, TransportMode } from '@/lib/costing/types'
 import { CATALOGUE } from '@/lib/discover/catalogue'
-import type {
-  CatalogueItem,
-  DiscoverQuery,
-  DiscoverResponse,
-  DiscoverResult,
-  DistanceInfo,
-  ModeEstimate,
-  Verdict,
-  VehicleInput,
+import {
+  CATEGORY_LABELS,
+  type CatalogueItem,
+  type DiscoverQuery,
+  type DiscoverResponse,
+  type DiscoverResult,
+  type DistanceInfo,
+  type ExperienceCategory,
+  type ModeEstimate,
+  type Verdict,
+  type VehicleInput,
 } from '@/lib/discover/types'
+
+/** Extra words people type that should still land on a category or stay type. */
+const CATEGORY_SEARCH_WORDS: Record<ExperienceCategory, string> = {
+  day_out: 'days out day trip day trips',
+  attraction: 'attractions sights',
+  restaurant: 'food drink restaurants café cafe dining',
+  activity: 'activities adventure adventures',
+  event: 'events',
+  festival: 'festivals',
+  concert: 'concerts gigs music',
+  sport: 'sports match matches',
+  weekend_break: 'weekend weekends getaway getaways break breaks overnight',
+  holiday: 'holidays cottage cottages',
+  experience: 'experiences',
+}
+
+function searchHaystack(item: CatalogueItem): string {
+  const stayWords = item.nights > 0 ? 'overnight stay getaway getaways weekend' : 'day trip days out'
+  return [
+    item.title,
+    item.where,
+    item.summary,
+    item.description ?? '',
+    CATEGORY_LABELS[item.category],
+    CATEGORY_SEARCH_WORDS[item.category],
+    stayWords,
+  ]
+    .join(' ')
+    .toLowerCase()
+}
+
+/** Soft plural trim so "festivals" still finds "festival". */
+function searchTokens(raw: string): string[] {
+  return raw
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 2)
+    .map((token) => (token.length > 3 && token.endsWith('s') ? token.slice(0, -1) : token))
+}
+
+/** True when every search word appears somewhere in the experience text or category. */
+export function matchesTextQuery(item: CatalogueItem, textQuery: string): boolean {
+  const needle = textQuery.trim().toLowerCase()
+  if (!needle) return true
+  const haystack = searchHaystack(item)
+  if (haystack.includes(needle)) return true
+  const tokens = searchTokens(needle)
+  if (tokens.length === 0) return true
+  return tokens.every((token) => haystack.includes(token))
+}
 
 /**
  * Assumptions used when a visitor has not told us otherwise.
@@ -195,7 +247,7 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
   let hiddenByDate = 0
   const results: DiscoverResult[] = []
 
-  const needle = query.textQuery?.trim().toLowerCase() || null
+  const needle = query.textQuery?.trim() || null
 
   for (const item of catalogue) {
     if (query.categories.length > 0 && !query.categories.includes(item.category)) continue
@@ -205,10 +257,7 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
       hiddenByDate += 1
       continue
     }
-    if (needle) {
-      const haystack = `${item.title} ${item.where} ${item.summary} ${item.description ?? ''}`.toLowerCase()
-      if (!haystack.includes(needle)) continue
-    }
+    if (needle && !matchesTextQuery(item, needle)) continue
 
     const result = priceItem(item, query)
     if (query.maxMiles != null && result.distance && result.distance.roadMiles > query.maxMiles) continue

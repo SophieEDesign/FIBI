@@ -38,14 +38,35 @@ function formatVerifiedDate(iso: string | null | undefined): string | null {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+function getSiteUrl(): string {
+  if (typeof process !== 'undefined') {
+    if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
+    if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+  }
+  return 'https://fibi.world'
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<SearchParams>
+}): Promise<Metadata> {
   const { id } = await params
+  const sp = await searchParams
   const lookup = await getPublishedExperienceDetail(id)
   if (!lookup) return { title: 'Not found' }
   const { item } = lookup
+  const slug = lookup.canonicalSlug || item.slug || item.id
+  const personalised = Boolean(
+    one(sp.from) || one(sp.budget) || one(sp.mpg) || one(sp.fuel) || one(sp.adults) || one(sp.children)
+  )
   return {
     title: `${item.title} · discover and plan`,
     description: `${item.summary} Save it, plan the visit, and see a personalised estimate when you are ready.`,
+    alternates: { canonical: `${getSiteUrl()}/discover/${slug}` },
+    robots: personalised ? { index: false, follow: true } : { index: true, follow: true },
   }
 }
 

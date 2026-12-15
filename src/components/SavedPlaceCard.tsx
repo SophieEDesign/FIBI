@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
-import { displayExperienceTitle } from '@/lib/utils'
+import { cleanDisplayText, displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import EmbedPreview from '@/components/EmbedPreview'
@@ -73,6 +73,7 @@ export default function SavedPlaceCard({
   price = null,
 }: SavedPlaceCardProps) {
   const displayTitle = displayExperienceTitle(item)
+  const displayDescription = cleanDisplayText(item.description)
   const locationLine =
     [item.location_city, item.location_country].filter(Boolean).join(', ') ||
     item.place_name ||
@@ -160,11 +161,9 @@ export default function SavedPlaceCard({
               {displayTitle}
             </h3>
           </Link>
-          {item.description &&
-            item.description.trim() &&
-            item.description.trim() !== (displayTitle || '').trim() && (
+          {displayDescription && displayDescription !== displayTitle && (
               <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[color:var(--text-tertiary)]">
-                {item.description}
+                {displayDescription}
               </p>
             )}
           {locationLine && (

@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { SavedItem, CATEGORIES, Itinerary } from '@/types/database'
-import { displayExperienceTitle, getHostname } from '@/lib/utils'
+import { cleanDisplayText, displayExperienceTitle, getHostname } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import EmbedPreview from '@/components/EmbedPreview'
@@ -12,7 +12,6 @@ import SavedPlaceCard from '@/components/SavedPlaceCard'
 import TripBoardCard from '@/components/TripBoardCard'
 import { Button } from '@/components/ui/Button'
 import FirstRunCard from '@/components/FirstRunCard'
-import { pickFeaturedTrip } from '@/lib/trip-board-meta'
 import { useIsIos } from '@/lib/useIsIos'
 import {
   applyCostFilters,
@@ -965,33 +964,21 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
               </div>
             ) : (
               (() => {
-                const featured = pickFeaturedTrip(itineraries, items)
-                const rest = itineraries.filter((b) => b.id !== featured?.id)
                 const openBoard = (id: string) => {
                   router.push(`/app/calendar?itinerary_id=${encodeURIComponent(id)}`)
                 }
                 return (
                   <>
-                    {featured && (
-                      <TripBoardCard
-                        itinerary={featured}
-                        items={items}
-                        featured
-                        onOpen={() => openBoard(featured.id)}
-                      />
-                    )}
-                    {rest.length > 0 && (
-                      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-                        {rest.map((board) => (
-                          <TripBoardCard
-                            key={board.id}
-                            itinerary={board}
-                            items={items}
-                            onOpen={() => openBoard(board.id)}
-                          />
-                        ))}
-                      </div>
-                    )}
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                      {itineraries.map((board) => (
+                        <TripBoardCard
+                          key={board.id}
+                          itinerary={board}
+                          items={items}
+                          onOpen={() => openBoard(board.id)}
+                        />
+                      ))}
+                    </div>
                     <p className="text-center">
                       <Link
                         href="/app/calendar"
@@ -1360,7 +1347,7 @@ function AddToTripModal({
     return [field]
   }
   const modalCategories = parseField(item.category)
-  const rawModalSummary = [item.description, item.notes].filter(Boolean).join(' ').trim()
+  const rawModalSummary = cleanDisplayText([item.description, item.notes].filter(Boolean).join(' '))
   const modalSummary = rawModalSummary ? rawModalSummary.slice(0, 160) + (rawModalSummary.length > 160 ? '…' : '') : ''
   const getPlatformStyle = (platform: string) => {
     const styles: Record<string, string> = {

@@ -28,7 +28,7 @@ Still intentional / optional:
 
 - `GOOGLE_ROUTES_API_KEY` may be present; `ENABLE_GOOGLE_ROUTES` set to `false` on 15 Dec 2026 (was accidentally `true`) — turn on only after billing + preview OK
 - `INSTAGRAM_ACCESS_TOKEN` — Meta tokenless / FB token path may still work
-- `RESEND_WEBHOOK_SECRET` — **not set** — Resend free/plan webhook limit is already used by `portal.uppcyx.co.uk` inbound. Upgrade Resend or replace that endpoint, then create `https://www.fibi.world/api/webhooks/resend` and put the `whsec_…` value in Vercel.
+- `RESEND_WEBHOOK_SECRET` — **not set** — Resend free/plan webhook limit is already used by `portal.uppcyx.co.uk` inbound. Upgrade Resend or replace that endpoint, then create `https://www.fibi.world/api/webhooks/resend` and put the `whsec_…` value in Vercel. Until then, campaign opens/clicks stay at zero (route returns 501).
 - `CRON_KEY` — optional; cron uses `CRON_SECRET` (Vercel Cron injects it; manual curl needs the real secret)
 
 Production Git: tracks `main`. Soft-launch work is merged. Stabilize fixes ship via `fix/go-live-stabilize`. Trip moodboard WIP is on `feature/trip-plan-wip` (not this promote).

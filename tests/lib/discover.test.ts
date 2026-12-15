@@ -121,4 +121,25 @@ describe('discover', () => {
     expect(parseMonth('any')).toBeNull()
     expect(parseMonth('13')).toBeNull()
   })
+
+  it('matches free-text search against titles, places and category words', () => {
+    const bare = query({ origin: null, budgetPence: null })
+    const festivals = discover({ ...bare, textQuery: 'festivals' })
+    expect(festivals.results.length).toBeGreaterThan(0)
+    expect(festivals.results.every((r) => r.item.category === 'festival' || /festival/i.test(r.item.title))).toBe(
+      true
+    )
+
+    const daysOut = discover({ ...bare, textQuery: 'days out' })
+    expect(daysOut.results.some((r) => r.item.category === 'day_out')).toBe(true)
+
+    const food = discover({ ...bare, textQuery: 'food' })
+    expect(food.results.some((r) => r.item.category === 'restaurant')).toBe(true)
+
+    const getaways = discover({ ...bare, textQuery: 'getaways' })
+    expect(getaways.results.every((r) => r.item.nights > 0)).toBe(true)
+
+    const bath = discover({ ...bare, textQuery: 'bath' })
+    expect(bath.results.some((r) => /bath/i.test(r.item.title))).toBe(true)
+  })
 })

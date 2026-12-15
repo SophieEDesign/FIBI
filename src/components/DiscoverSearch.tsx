@@ -66,6 +66,7 @@ export default function DiscoverSearch({
   const [stay, setStay] = useState(defaults.stay)
   const [miles, setMiles] = useState(defaults.miles)
   const [hours, setHours] = useState(defaults.hours)
+  const [q, setQ] = useState(defaults.q)
   const [profileNote, setProfileNote] = useState<string | null>(null)
   const months = useMemo(upcomingMonths, [])
 
@@ -109,6 +110,20 @@ export default function DiscoverSearch({
   return (
     <form action={action} method="get" className="text-left" aria-label="Discover experiences">
       <div className={`grid gap-4 sm:grid-cols-2 ${stacked ? '' : 'lg:grid-cols-6'}`}>
+        <div className={`sm:col-span-2 ${lg2}`}>
+          <label htmlFor={`${idPrefix}-q`} className={label}>
+            What would you love to do?
+          </label>
+          <input
+            id={`${idPrefix}-q`}
+            name="q"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Days out, festivals, food, getaways…"
+            className={field}
+          />
+        </div>
+
         {compact ? null : (
           <div className={lg2}>
             <label htmlFor={`${idPrefix}-category`} className={label}>

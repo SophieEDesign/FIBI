@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import type { CostEstimateInput } from '@/lib/costing/types'
 import type { StoredScenarioLike } from '@/lib/costing/saved-item'
 import type { TravelProfile } from '@/lib/travel-profile'
 
@@ -50,5 +51,9 @@ export function useCostData(userId: string | null | undefined) {
     }
   }, [userId])
 
-  return { profile, profileChecked, scenarios }
+  function upsertScenario(savedItemId: string, inputs: CostEstimateInput) {
+    setScenarios((previous) => ({ ...previous, [savedItemId]: { inputs } }))
+  }
+
+  return { profile, profileChecked, scenarios, upsertScenario }
 }

@@ -3,13 +3,12 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import CostBreakdownDemo from '@/components/CostBreakdownDemo'
-import HeroCostForm from '@/components/HeroCostForm'
+import HeroDiscoverSearch from '@/components/HeroDiscoverSearch'
 import HeroPhoneCard from '@/components/HeroPhoneCard'
 import { AdventurePanel, InspirationRail, MoodTile } from '@/components/InspirationRail'
 import UpdatesSignupPopup from '@/components/UpdatesSignupPopup'
 import { coverForExperience, ADVENTURE_PANELS, MOOD_TILES, SEASON_TILES } from '@/lib/discover/editorial-images'
-import { getCatalogueItem } from '@/lib/discover/catalogue'
-import { CATEGORY_LABELS } from '@/lib/discover/types'
+import { CATEGORY_LABELS, type CatalogueItem } from '@/lib/discover/types'
 import type { GuideCard } from '@/lib/travel-guides-shared'
 
 const JOURNEY = [
@@ -25,8 +24,6 @@ const NAV_LINKS = [
   { href: '/#how', label: 'How it works' },
 ]
 
-const TEASER_IDS = ['durdle-door', 'longleat', 'bath-weekend', 'borough-market', 'edinburgh-fringe', 'newquay-surf-lesson']
-
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="FIBI home">
@@ -38,14 +35,15 @@ function Logo() {
 
 export default function LandingPage({
   guides = [],
+  teasers = [],
   signedIn = false,
 }: {
   guides?: GuideCard[]
+  teasers?: CatalogueItem[]
   signedIn?: boolean
 }) {
   const [mapImageFailed, setMapImageFailed] = useState(false)
   const [updatesOpenSignal, setUpdatesOpenSignal] = useState(0)
-  const teasers = TEASER_IDS.map((id) => getCatalogueItem(id)).filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   return (
     <div className="min-h-screen bg-night-950 text-mist">
@@ -114,8 +112,8 @@ export default function LandingPage({
               <p className="max-w-[520px] text-[16px] sm:text-xl leading-[1.5] text-mist-muted">
                 Discover new experiences, save what inspires you and turn your ideas into real-life plans.
               </p>
-              <div id="search" className="max-w-[600px] scroll-mt-24 rounded-[22px] border border-night-700 bg-night-800/70 backdrop-blur p-4 sm:p-5 shadow-soft-xl">
-                <HeroCostForm />
+              <div id="search" className="max-w-[560px] scroll-mt-24 rounded-[22px] border border-night-700/80 bg-night-800/50 backdrop-blur p-3.5 sm:p-4">
+                <HeroDiscoverSearch />
               </div>
               <p className="text-[13px] text-mist-muted">
                 Free. No account needed to explore.{' '}

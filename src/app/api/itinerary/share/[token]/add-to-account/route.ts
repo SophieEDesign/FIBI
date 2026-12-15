@@ -74,7 +74,8 @@ export async function POST(
       return NextResponse.json({ error: 'Failed to create itinerary' }, { status: 500 })
     }
 
-    // Copy each item into saved_items for the current user
+    // Copy places for the new owner. Do not copy personal notes or cost scenarios —
+    // costs should be recalculated from the new owner's travel profile.
     if (sharedItems.length > 0) {
       const rows = sharedItems.map((item: Record<string, unknown>) => ({
         user_id: user!.id,
@@ -94,8 +95,10 @@ export async function POST(
         formatted_address: item.formatted_address ?? null,
         category: item.category ?? null,
         status: item.status ?? null,
-        notes: item.notes ?? null,
+        notes: null,
         planned_date: item.planned_date ?? null,
+        experience_id: item.experience_id ?? null,
+        experience_kind: item.experience_kind ?? null,
       }))
 
       const { data: insertedItems, error: insertItemsError } = await supabase

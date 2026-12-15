@@ -4,13 +4,10 @@
  * Facebook, Instagram, and other platforms.
  */
 
+import { decodeHtmlEntities } from '@/lib/utils'
+
 export function decodeMetaContent(s: string): string {
-  return s
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+  return decodeHtmlEntities(s)
 }
 
 /**

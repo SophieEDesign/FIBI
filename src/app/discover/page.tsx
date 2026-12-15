@@ -1,9 +1,22 @@
 import Link from 'next/link'
+import type { Metadata } from 'next'
 import DiscoverSearch from '@/components/DiscoverSearch'
 import ExperienceCard from '@/components/ExperienceCard'
 import { InspirationRail, MoodTile } from '@/components/InspirationRail'
 import { formatGbpWhole } from '@/lib/costing/currency'
 import { MOOD_TILES } from '@/lib/discover/editorial-images'
+import {
+  markUsed,
+  pickEvents,
+  pickFibiPicks,
+  pickFoodDrink,
+  pickForKids,
+  pickFreeThings,
+  pickNearOrPopular,
+  pickRecentlyAdded,
+  pickWorthTheJourney,
+  withoutIds,
+} from '@/lib/discover/rails'
 import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 import { runDiscover } from '@/lib/discover/parse'
 import type { DiscoverResult } from '@/lib/discover/types'
@@ -15,6 +28,32 @@ type SearchParams = Record<string, string | string[] | undefined>
 
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? ''
+}
+
+function getSiteUrl(): string {
+  if (typeof process !== 'undefined') {
+    if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
+    if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+  }
+  return 'https://fibi.world'
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>
+}): Promise<Metadata> {
+  const sp = await searchParams
+  const personalised = Boolean(
+    one(sp.from) || one(sp.budget) || one(sp.mpg) || one(sp.fuel) || one(sp.adults) || one(sp.children)
+  )
+  const siteUrl = getSiteUrl()
+  return {
+    title: 'Discover experiences',
+    description: 'Browse days out, events, hidden gems and weekends worth doing. Filters are optional.',
+    alternates: { canonical: `${siteUrl}/discover` },
+    robots: personalised ? { index: false, follow: true } : { index: true, follow: true },
+  }
 }
 
 function carryParams(sp: SearchParams): string {
@@ -32,11 +71,6 @@ function partyText(adults: number, childAges: number[]): string {
   if (childAges.length === 0) return adults === 0 ? 'No one yet' : a
   const c = childAges.length === 1 ? '1 child' : `${childAges.length} children`
   return adults === 0 ? c : `${a}, ${c}`
-}
-
-function take(results: DiscoverResult[], ids: string[]): DiscoverResult[] {
-  const map = new Map(results.map((r) => [r.item.id, r]))
-  return ids.map((id) => map.get(id)).filter((r): r is DiscoverResult => Boolean(r))
 }
 
 function Section({
@@ -83,28 +117,31 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const featuredBoards = approvedBoards.slice(0, 3)
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
+  const stayFilter = one(sp.stay)
+  const whenFilter = one(sp.when)
   const hasFilters = Boolean(
     one(sp.from) ||
       one(sp.budget) ||
       one(sp.category) ||
-      one(sp.stay) ||
+      (stayFilter && stayFilter !== 'any') ||
       one(sp.miles) ||
       one(sp.hours) ||
       one(sp.q) ||
-      (one(sp.when) && one(sp.when) !== 'any')
+      (whenFilter && whenFilter !== 'any')
   )
 
   const defaults: DiscoverSearchDefaults = {
     ...EMPTY_DEFAULTS,
     from: one(sp.from),
-    when: one(sp.when) || 'any',
+    when: whenFilter || 'any',
     adults: query.adults,
     children: query.childAges.join(','),
     budget: one(sp.budget),
     category: one(sp.category),
-    stay: one(sp.stay) || 'any',
+    stay: stayFilter || 'any',
     miles: one(sp.miles),
     hours: one(sp.hours),
+    q: one(sp.q),
   }
 
   const budgetSet = query.budgetPence != null
@@ -114,15 +151,22 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const might = results.filter((r) => r.verdict === 'might_fit')
   const over = results.filter((r) => r.verdict === 'over')
 
-  const trending = take(results, ['edinburgh-fringe', 'newquay-surf-lesson', 'borough-market', 'bath-weekend', 'longleat', 'winter-wonderland'])
-  const nearOrPopular = located
-    ? [...results].sort((a, b) => (a.distance?.roadMiles ?? 9999) - (b.distance?.roadMiles ?? 9999)).slice(0, 6)
-    : take(results, ['new-forest', 'durdle-door', 'brighton-seafront', 'cotswolds-village', 'stonehenge', 'whitby-fish-and-chips'])
-  const worthJourney = take(results, ['snowdonia-walk', 'lake-district-weekend', 'pembrokeshire-camping', 'cornwall-week', 'edinburgh-weekend'])
-  const freeThings = results.filter((r) => r.item.adultTicketPence === 0).slice(0, 6)
-  const forKids = take(results, ['longleat', 'warner-studio-tour', 'eden-project', 'winter-wonderland', 'disneyland-paris'])
-  const foodDrink = results.filter((r) => r.item.category === 'restaurant').slice(0, 6)
-  const events = results.filter((r) => ['festival', 'event', 'concert', 'sport'].includes(r.item.category)).slice(0, 6)
+  const used = new Set<string>()
+  const fibiPicks = pickFibiPicks(results, 6)
+  markUsed(used, fibiPicks)
+  const recentlyAdded = withoutIds(pickRecentlyAdded(results, 6), used)
+  markUsed(used, recentlyAdded)
+  const nearOrPopular = withoutIds(pickNearOrPopular(results, located, 6), used)
+  markUsed(used, nearOrPopular)
+  const events = withoutIds(pickEvents(results, 6), used)
+  markUsed(used, events)
+  const worthJourney = withoutIds(pickWorthTheJourney(results, 6), used)
+  markUsed(used, worthJourney)
+  const foodDrink = withoutIds(pickFoodDrink(results, 6), used)
+  markUsed(used, foodDrink)
+  const forKids = withoutIds(pickForKids(results, 6), used)
+  markUsed(used, forKids)
+  const freeThings = withoutIds(pickFreeThings(results, 6), used)
 
   return (
     <div className="bg-night-950 min-h-screen">
@@ -222,19 +266,43 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             {results.length === 0 ? <p className="mt-10 text-mist-muted">Nothing matches those filters yet. Try a wider browse.</p> : null}
           </>
         ) : hasFilters ? (
-          <Section
-            title={located ? 'Experiences for you' : 'Matching experiences'}
-            results={results}
-            hrefFor={hrefFor}
-            hasOrigin={located}
-            featuredFirst
-          />
+          results.length > 0 ? (
+            <Section
+              title={located ? 'Experiences for you' : 'Matching experiences'}
+              results={results}
+              hrefFor={hrefFor}
+              hasOrigin={located}
+              featuredFirst
+            />
+          ) : (
+            <p className="mt-10 text-mist-muted">
+              Nothing matches that search yet. Try a wider word, or browse by mood above.
+            </p>
+          )
         ) : (
           <>
-            <Section title="Trending experiences" subtitle="Things people are saving and talking about." results={trending} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
+            <Section
+              title="FIBI Picks"
+              subtitle="A calm shortlist of experiences we love right now."
+              results={fibiPicks}
+              hrefFor={hrefFor}
+              hasOrigin={located}
+              featuredFirst
+            />
+            <Section
+              title="Recently added"
+              subtitle="Fresh finds as they land in the directory."
+              results={recentlyAdded}
+              hrefFor={hrefFor}
+              hasOrigin={located}
+            />
             <Section
               title={located ? 'Closer to you' : 'Popular near home'}
-              subtitle={located ? 'Sorted by journey from your starting point.' : 'Easy inspiration for a day out.'}
+              subtitle={
+                located
+                  ? 'Sorted by journey from your starting point.'
+                  : 'Easy inspiration for a day out. Add a starting point only if you want travel estimates.'
+              }
               results={nearOrPopular}
               hrefFor={hrefFor}
               hasOrigin={located}

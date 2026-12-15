@@ -14,6 +14,8 @@ export interface DiscoverSearchDefaults {
   stay: string
   miles: string
   hours: string
+  /** Free-text search from the homepage explorer. */
+  q: string
 }
 
 export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
@@ -26,4 +28,5 @@ export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
   stay: 'any',
   miles: '',
   hours: '',
+  q: '',
 }

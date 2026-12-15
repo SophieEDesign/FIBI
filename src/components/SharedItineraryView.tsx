@@ -5,6 +5,7 @@ import { SavedItem } from '@/types/database'
 import { getHostname, isMobileDevice } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
+import CalculateTripForMe from '@/components/CalculateTripForMe'
 import LinkPreview from '@/components/LinkPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import { createClient } from '@/lib/supabase/client'
@@ -549,6 +550,12 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
             ) : null}
           </section>
         )}
+
+        {data?.items?.length ? (
+          <div className="mt-5">
+            <CalculateTripForMe places={data.items} source="share" />
+          </div>
+        ) : null}
 
         {/* Day chips */}
         {days.length > 1 && (

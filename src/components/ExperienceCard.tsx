@@ -99,9 +99,21 @@ export default function ExperienceCard({
             <span className="text-mist-muted"> estimated for your party</span>
           </p>
         ) : item.adultTicketPence === 0 ? (
-          <p className="text-sm text-mist-muted">Free to enter</p>
+          <p className="text-sm text-mist-muted">
+            Free to enter
+            {hasOrigin && missing.includes('Road distance')
+              ? ' · travel priced when we can'
+              : !item.roadEstimateReliable
+                ? ' · travel priced when we can'
+                : ''}
+          </p>
         ) : item.adultTicketPence != null ? (
-          <p className="text-sm text-mist-muted">Adult ticket around {formatGbp(item.adultTicketPence)}</p>
+          <p className="text-sm text-mist-muted">
+            Adult ticket around {formatGbp(item.adultTicketPence)}
+            {!item.roadEstimateReliable || (hasOrigin && missing.includes('Road distance'))
+              ? ' · ticket shown; travel priced when we can'
+              : ''}
+          </p>
         ) : item.priceNote ? (
           <p className="text-sm text-mist-muted line-clamp-2">{item.priceNote}</p>
         ) : (

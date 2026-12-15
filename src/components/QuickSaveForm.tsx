@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/client'
 import {
   detectPlatform,
   getHostname,
+  cleanDisplayText,
   cleanOGTitle,
   generateHostnameTitle,
   isGenericOgTitle,
@@ -192,42 +193,55 @@ export default function QuickSaveForm() {
           domain: getHostname(urlToEnrich) || null,
           platform: detectPlatform(urlToEnrich) || null,
           scrapedContent: scrapedContent || caption || null,
+          multiPlace: true,
         }),
       })
       if (!response.ok) return null
       const data = await response.json()
       if (data.error && !data.suggestedPlaceName && !data.suggestedCity) return null
 
+      // Prefer the first of multiple extracted places when present.
+      const primary =
+        Array.isArray(data.places) && data.places.length > 0
+          ? {
+              suggestedTitle: data.places[0].title ?? data.suggestedTitle,
+              suggestedPlaceName: data.places[0].placeName ?? data.suggestedPlaceName,
+              suggestedCity: data.places[0].city ?? data.suggestedCity,
+              suggestedCountry: data.places[0].country ?? data.suggestedCountry,
+              suggestedCategory: data.places[0].category ?? data.suggestedCategory,
+            }
+          : data
+
       // Geocode whenever AI found a place or city — pins need lat/lng, not only high confidence
       const searchQuery = buildLocationSearchQuery({
-        placeName: data.suggestedPlaceName,
-        city: data.suggestedCity,
-        country: data.suggestedCountry,
+        placeName: primary.suggestedPlaceName,
+        city: primary.suggestedCity,
+        country: primary.suggestedCountry,
       })
       const place = searchQuery
         ? await geocodePlaceQuery(searchQuery, {
-            city: data.suggestedCity,
-            country: data.suggestedCountry,
+            city: primary.suggestedCity,
+            country: primary.suggestedCountry,
           })
         : null
 
       const result: EnrichResult = {
-        title: data.suggestedTitle,
-        placeName: data.suggestedPlaceName,
-        city: data.suggestedCity,
-        country: data.suggestedCountry,
-        category: data.suggestedCategory,
+        title: primary.suggestedTitle,
+        placeName: primary.suggestedPlaceName,
+        city: primary.suggestedCity,
+        country: primary.suggestedCountry,
+        category: primary.suggestedCategory,
         place,
         confidence: data.confidence,
       }
       setEnrichBoth(result)
 
       if (
-        data.suggestedTitle &&
+        primary.suggestedTitle &&
         (data.confidence?.title === 'high' || data.confidence?.title === 'medium') &&
         (!currentTitle.trim() || isGenericOgTitle(currentTitle) || /^place from\s+/i.test(currentTitle) || /^experience from\s+/i.test(currentTitle))
       ) {
-        setTitle(data.suggestedTitle)
+        setTitle(primary.suggestedTitle)
       }
       return result
     } catch {
@@ -263,8 +277,9 @@ export default function QuickSaveForm() {
           }
         }
         // Caption → description (TikTok oEmbed title is the caption)
-        const caption =
+        const caption = cleanDisplayText(
           metadata.description || metadata.scrapedContent || null
+        )
         if (caption) {
           nextDesc = caption
           setDescription(caption)
@@ -361,7 +376,9 @@ export default function QuickSaveForm() {
             if (cleaned && !isGenericOgTitle(cleaned)) setTitle(cleaned)
           }
         }
-        const caption = metadata?.description || metadata?.scrapedContent || null
+        const caption = cleanDisplayText(
+          metadata?.description || metadata?.scrapedContent || null
+        )
         if (caption) {
           saveDescription = caption
           setDescription(caption)

@@ -47,6 +47,16 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid destination link.' }, { status: 400 })
     }
 
+    // Best-effort click log for affiliate reporting (never blocks redirect).
+    try {
+      await admin.from('affiliate_link_clicks').insert({
+        affiliate_link_id: linkRow.id,
+        experience_id: linkRow.experience_id,
+      })
+    } catch {
+      // Table may not exist yet; redirect still proceeds.
+    }
+
     const target = new URL(linkRow.destination_url)
     if (linkRow.tracking_param_template) {
       const extraParams = new URLSearchParams(

@@ -78,6 +78,21 @@ export function decodeHtmlEntities(text: string): string {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&apos;/gi, "'")
+    .replace(/&raquo;/gi, '\u00BB')
+    .replace(/&laquo;/gi, '\u00AB')
+    .replace(/&mdash;/gi, '\u2014')
+    .replace(/&ndash;/gi, '\u2013')
+    .replace(/&hellip;/gi, '\u2026')
+    .replace(/&rsquo;/gi, '\u2019')
+    .replace(/&lsquo;/gi, '\u2018')
+    .replace(/&rdquo;/gi, '\u201D')
+    .replace(/&ldquo;/gi, '\u201C')
+    .replace(/&bull;/gi, '\u2022')
+    .replace(/&middot;/gi, '\u00B7')
+    .replace(/&times;/gi, '\u00D7')
+    .replace(/&deg;/gi, '\u00B0')
+    .replace(/&euro;/gi, '\u20AC')
+    .replace(/&pound;/gi, '\u00A3')
     .replace(/&#39;/g, "'")
     .replace(/&#x27;/gi, "'")
     .replace(/&#8216;/g, '\u2018')
@@ -92,6 +107,12 @@ export function decodeHtmlEntities(text: string): string {
       const n = Number.parseInt(hex, 16)
       return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : _
     })
+}
+
+/** Decode entities and collapse whitespace for user-facing scraped text. */
+export function cleanDisplayText(text: string | null | undefined): string {
+  if (!text) return ''
+  return decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()
 }
 
 /**

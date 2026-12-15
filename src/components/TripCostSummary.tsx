@@ -1,8 +1,10 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import EstimateVisitModal from '@/components/EstimateVisitModal'
 import { formatPriceRange } from '@/lib/costing/currency'
+import type { CostEstimateInput } from '@/lib/costing/types'
 import type { StoredScenarioLike } from '@/lib/costing/saved-item'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel, tripTotalNote } from '@/lib/costing/trip-total'
@@ -14,6 +16,8 @@ interface TripCostSummaryProps {
   profile: TravelProfile | null
   profileChecked: boolean
   scenarios: Record<string, StoredScenarioLike>
+  /** Keep the trip total in sync when an estimate is saved in the modal. */
+  onScenarioSaved?: (itemId: string, input: CostEstimateInput) => void
 }
 
 function titleOf(item: SavedItem): string {
@@ -24,7 +28,15 @@ function titleOf(item: SavedItem): string {
  * What the trip would cost for everyone, built from its places.
  * Shared costs are counted once, and nothing unknown is counted as zero.
  */
-export default function TripCostSummary({ places, profile, profileChecked, scenarios }: TripCostSummaryProps) {
+export default function TripCostSummary({
+  places,
+  profile,
+  profileChecked,
+  scenarios,
+  onScenarioSaved,
+}: TripCostSummaryProps) {
+  const [estimating, setEstimating] = useState<SavedItem | null>(null)
+
   const { total, byId } = useMemo(
     () => ({ total: totalForTrip(places, profile, scenarios), byId: new Map(places.map((p) => [p.id, p])) }),
     [places, profile, scenarios]
@@ -76,9 +88,13 @@ export default function TripCostSummary({ places, profile, profileChecked, scena
           {unpriced.slice(0, 5).map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
               <span className="min-w-0 truncate text-gray-800">{titleOf(item)}</span>
-              <Link href={`/item/${item.id}#cost`} className="shrink-0 font-medium text-accent hover:underline">
+              <button
+                type="button"
+                onClick={() => setEstimating(item)}
+                className="shrink-0 font-medium text-accent hover:underline"
+              >
                 Estimate my visit
-              </Link>
+              </button>
             </li>
           ))}
           {unpriced.length > 5 ? (
@@ -100,6 +116,16 @@ export default function TripCostSummary({ places, profile, profileChecked, scena
       ) : (
         <p className="mt-3 text-xs text-gray-500">Prices are estimates, not live quotes.</p>
       )}
+
+      {estimating ? (
+        <EstimateVisitModal
+          item={estimating}
+          onClose={() => setEstimating(null)}
+          onSaved={(itemId, input) => {
+            onScenarioSaved?.(itemId, input)
+          }}
+        />
+      ) : null}
     </section>
   )
 }

@@ -24,10 +24,13 @@ export default function SavedItemCostPanel({
   itemId,
   title,
   source,
+  onSaved,
 }: {
   itemId: string
   title: string
   source: SavedItemCostSource
+  /** Called after a successful save so the host can refresh trip totals without leaving the page. */
+  onSaved?: (input: CostEstimateInput) => void
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
 
@@ -144,7 +147,10 @@ export default function SavedItemCostPanel({
     })
     const body = await response.json().catch(() => ({}))
     if (!response.ok) return typeof body.error === 'string' ? body.error : "That didn't work. Try again."
-    if (body.scenarioId) return 'Saved with this place.'
+    if (body.scenarioId) {
+      onSaved?.(input)
+      return 'Saved with this place.'
+    }
     return typeof body.warning === 'string' ? body.warning : 'The estimate is shown here. It is not saved yet.'
   }
 
