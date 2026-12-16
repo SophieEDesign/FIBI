@@ -41,12 +41,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Experience not found.' }, { status: 404 })
   }
 
+  // Prefer licensed primary media only — never social CDN candidates.
   const { data: media } = await admin
     .from('experience_media')
-    .select('image_url, alt_text')
+    .select('image_url, alt_text, license_type')
     .eq('experience_id', experienceId)
     .order('display_order', { ascending: true })
     .limit(3)
+
+  const licensedMedia = (media || []).filter(
+    (m: { image_url?: string | null; license_type?: string | null }) =>
+      Boolean(m.image_url && m.license_type)
+  )
+
+  if (exp.status !== 'published' && exp.status !== 'draft') {
+    return NextResponse.json(
+      { error: 'Generate marketing from a draft or published experience.' },
+      { status: 400 }
+    )
+  }
 
   const marketingExp: MarketingExperience = {
     id: exp.id,
@@ -63,7 +76,10 @@ export async function POST(request: NextRequest) {
     seo_title: exp.seo_title ?? null,
     seo_description: exp.seo_description ?? null,
     image_alt_candidate: exp.image_alt_candidate ?? null,
-    media: media || [],
+    media: licensedMedia.map((m: { image_url: string; alt_text: string | null }) => ({
+      image_url: m.image_url,
+      alt_text: m.alt_text,
+    })),
   }
 
   let artifactBody: Record<string, unknown> = {}

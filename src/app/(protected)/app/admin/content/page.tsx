@@ -395,6 +395,30 @@ export default function ContentStudioPage() {
         </section>
 
         <section className={cardCls}>
+          <h2 className="text-base font-semibold text-[#17181A]">Event occurrences</h2>
+          <p className="text-sm text-[#5C574C]">
+            Import dated runs on an experience editor (JSON bulk import). Dates must be verified with a
+            source. Paid event feeds stay off until terms are reviewed.
+          </p>
+          <Link href="/app/admin/experiences?missing=dates" className="inline-block text-sm text-[#2E9EE8] hover:underline">
+            Experiences missing dates
+          </Link>
+        </section>
+
+        <section className={cardCls}>
+          <h2 className="text-base font-semibold text-[#17181A]">Publish readiness</h2>
+          <p className="text-sm text-[#5C574C]">
+            See which drafts still need facts before publish. Unknown prices are fine once marked checked.
+          </p>
+          <Link
+            href="/app/admin/experiences?status=draft&missing=readiness"
+            className="inline-block text-sm text-[#2E9EE8] hover:underline"
+          >
+            Drafts not ready to publish
+          </Link>
+        </section>
+
+        <section className={cardCls}>
           <h2 className="text-base font-semibold text-[#17181A]">Marketing content</h2>
           <p className="text-sm text-[#5C574C]">
             Create a draft email campaign, SEO travel guide, or Instagram / Pinterest copy pack from one

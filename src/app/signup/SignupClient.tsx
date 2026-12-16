@@ -7,6 +7,7 @@ import Link from 'next/link'
 import SocialAuthButtons from '@/components/SocialAuthButtons'
 import { getGuideAttributionFromCookie } from '@/lib/guide-attribution'
 import { safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
+import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 
 // Explicit render URL: safe to load with defer/async; do not use turnstile.ready() with async load
 const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -221,6 +222,7 @@ export default function SignupClient() {
           } catch {
             // non-blocking
           }
+          trackEvent(AnalyticsEvents.registration, { method: 'upgrade_anonymous' })
           setSuccessMessage('Account ready. Check your email if we ask you to confirm.')
           setLoading(false)
           setTimeout(() => {
@@ -275,6 +277,7 @@ export default function SignupClient() {
           password,
         })
         if (!signInError) {
+          trackEvent(AnalyticsEvents.registration, { method: 'email' })
           router.replace(redirectParam || '/app')
           router.refresh()
           return

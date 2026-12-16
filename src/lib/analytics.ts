@@ -34,7 +34,10 @@ export const AnalyticsEvents = {
   experienceSave: 'experience_save',
   costCalculate: 'cost_calculate',
   tripCreate: 'trip_create',
+  planComplete: 'plan_complete',
   shareOpen: 'share_open',
+  registration: 'registration',
   calculateTripForMe: 'calculate_trip_for_me',
   affiliateClick: 'affiliate_click',
+  bookingClick: 'booking_click',
 } as const

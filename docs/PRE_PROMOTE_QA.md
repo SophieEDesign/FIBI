@@ -31,8 +31,18 @@ Run on production once the stabilize deploy is READY:
 2. [ ] iOS Safari: Add to Home Screen; paste-save flow
 3. [ ] Desktop install (optional)
 
+## Content / destinations phase (manual)
+
+1. [ ] Content Studio: import draft → bulk enrich → validate URL → verify price (unknown OK) → publish blocked until readiness
+2. [ ] Places to stay appear under Discover filter / rail; stay costing on a multi-day trip does not double-count undated overnight
+3. [ ] `/discover/in/[slug]` only for hubs with enough published content; thin slugs 404
+4. [ ] For you: signed-out shows editorial shortlist; signed-in with saves shows Chosen for you
+5. [ ] Share link with costs off stays private; costs on strips journey/fuel
+6. [ ] Marketing generate uses licensed media only
+
 ## Notes
 
 - Trip-planning moodboard WIP lives on branch `feature/trip-plan-wip` — not in this promote.
 - Google Routes stays off until billing + preview (`ENABLE_GOOGLE_ROUTES`).
 - Leaked-password protection and Maps HTTP referrers are dashboard steps (see `docs/GO_LIVE_SOFT_LAUNCH.md`).
+- Content destinations phase: see `docs/CONTENT_DESTINATIONS_PHASE.md`.

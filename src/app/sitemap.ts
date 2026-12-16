@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next'
+import { listExperienceDestinationHubs } from '@/lib/discover/destinations'
 import { listPublishedExperienceSlugs } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/server'
 import { destinationSlug, guideDestinationKey } from '@/lib/travel-guides'
@@ -71,6 +72,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (err) {
     console.error('Sitemap experiences fetch failed:', err)
+  }
+
+  try {
+    const hubs = await listExperienceDestinationHubs()
+    for (const hub of hubs) {
+      entries.push({
+        url: `${baseUrl}/discover/in/${hub.slug}`,
+        lastModified: new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.75,
+      })
+    }
+  } catch (err) {
+    console.error('Sitemap destination hubs fetch failed:', err)
   }
 
   try {

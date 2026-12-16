@@ -26,6 +26,7 @@ import { isTikTokUrl } from '@/lib/tiktok-url'
 import { buildLocationSearchQuery, geocodePlaceQuery } from '@/lib/geocode-place'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 
 type EnrichResult = {
   title: string | null
@@ -474,6 +475,11 @@ export default function QuickSaveForm() {
       if (count === 0 && typeof window !== 'undefined') {
         sessionStorage.setItem('firstPlaceAdded', '1')
       }
+
+      trackEvent(AnalyticsEvents.experienceSave, {
+        platform: payload.platform || 'unknown',
+        has_experience_id: Boolean(payload.experience_id),
+      })
 
       setSavedToast(true)
       setTimeout(() => {

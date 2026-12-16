@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAdminSupabase } from '@/lib/admin'
+import { stripJourneyForShare } from '@/lib/costing/share-privacy'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel, tripTotalNote } from '@/lib/costing/trip-total'
 import type { CostEstimateInput } from '@/lib/costing/types'
@@ -8,23 +9,6 @@ import type { StoredScenarioLike } from '@/lib/costing/saved-item'
 import type { SavedItem } from '@/types/database'
 
 export const dynamic = 'force-dynamic'
-
-/**
- * Drop journey fields so shared totals never encode the owner's home or vehicle.
- * Place tickets, parking, food, stay and extras still count.
- */
-function stripJourney(inputs: CostEstimateInput | null): CostEstimateInput | null {
-  if (!inputs) return null
-  return {
-    ...inputs,
-    distanceMiles: null,
-    routeSource: 'manual',
-    imperialMpg: null,
-    kwhPer100km: null,
-    fuelPricePencePerLitre: null,
-    electricityPricePencePerKwh: null,
-  }
-}
 
 /**
  * GET /api/itinerary/share/[token]/costs
@@ -81,7 +65,7 @@ export async function GET(
         for (const row of rows || []) {
           const id = row.saved_item_id as string | null
           if (!id || scenarios[id]) continue
-          scenarios[id] = { inputs: stripJourney(row.inputs as CostEstimateInput | null) }
+          scenarios[id] = { inputs: stripJourneyForShare(row.inputs as CostEstimateInput | null) }
         }
       }
     }

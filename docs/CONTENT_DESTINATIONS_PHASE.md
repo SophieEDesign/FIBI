@@ -38,11 +38,17 @@ Tracked in implementation; update when each ships.
 
 | WS | Focus | Status |
 |---|---|---|
-| 0 | Baseline doc + migration confirm | Done |
-| 1 | Content readiness + publish gates | In progress |
-| 2 | Accommodation | Pending |
-| 3 | Destination pages | Pending |
-| 4 | For You | Pending |
-| 5 | Events architecture | Pending |
-| 6 | Marketing / analytics | Pending |
-| 7 | Integration tests | Pending |
+| 0 | Baseline doc + migration confirm | Done (084/088 live; 089 applied) |
+| 1 | Content readiness + publish gates | Done |
+| 2 | Accommodation | Done (editor fields, Discover rail, stay costing tests) |
+| 3 | Destination pages | Done (`/discover/in/[slug]` + sitemap) |
+| 4 | For You | Done (personalised rail + cold start) |
+| 5 | Events architecture | Done (ingest DTO, import API, expiry cron) |
+| 6 | Marketing / analytics | Done (licensed media packs + event wiring) |
+| 7 | Integration tests | In progress |
+
+### Accommodation import note
+
+Bundled CSV: `data/FIBI-accommodation-catalogue.csv`. Admin Content Studio
+“Import places to stay” dry-run then import as drafts (`places_to_stay`). Never auto-publishes.
+Mapper covered by `tests/lib/catalogue-import.test.ts`.

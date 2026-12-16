@@ -1,3 +1,4 @@
+import { ShareOpenBeacon } from '@/components/AnalyticsBeacon'
 import SharedItineraryView from '@/components/SharedItineraryView'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
@@ -95,6 +96,11 @@ export default async function SharedItineraryPage({
   params: Promise<{ token: string }>
 }) {
   const { token } = await params
-  return <SharedItineraryView shareToken={token} />
+  return (
+    <>
+      <ShareOpenBeacon shareType="itinerary_token" />
+      <SharedItineraryView shareToken={token} />
+    </>
+  )
 }
 

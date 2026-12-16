@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
 import DiscoverHeroMontage from '@/components/DiscoverHeroMontage'
 import DiscoverSearch from '@/components/DiscoverSearch'
 import ExperienceCard from '@/components/ExperienceCard'
@@ -14,10 +15,12 @@ import {
   pickForKids,
   pickFreeThings,
   pickNearOrPopular,
+  pickPlacesToStay,
   pickRecentlyAdded,
   pickWorthTheJourney,
   withoutIds,
 } from '@/lib/discover/rails'
+import { listExperienceDestinationHubs } from '@/lib/discover/destinations'
 import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 import { runDiscover } from '@/lib/discover/parse'
 import type { DiscoverResult } from '@/lib/discover/types'
@@ -113,9 +116,14 @@ function Section({
 
 export default async function DiscoverPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams
-  const [response, approvedBoards] = await Promise.all([runDiscover(sp), listApprovedDirectoryBoards()])
+  const [response, approvedBoards, destinationHubs] = await Promise.all([
+    runDiscover(sp),
+    listApprovedDirectoryBoards(),
+    listExperienceDestinationHubs().catch(() => []),
+  ])
   const { query, results, located, hiddenByDate } = response
   const featuredBoards = approvedBoards.slice(0, 3)
+  const browsePlaces = destinationHubs.slice(0, 10)
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
   const stayFilter = one(sp.stay)
@@ -165,12 +173,15 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   markUsed(used, worthJourney)
   const foodDrink = withoutIds(pickFoodDrink(results, 6), used)
   markUsed(used, foodDrink)
+  const placesToStay = withoutIds(pickPlacesToStay(results, 6), used)
+  markUsed(used, placesToStay)
   const forKids = withoutIds(pickForKids(results, 6), used)
   markUsed(used, forKids)
   const freeThings = withoutIds(pickFreeThings(results, 6), used)
 
   return (
     <div className="bg-night-950 min-h-screen">
+      <DiscoverViewBeacon />
       <section className="relative overflow-hidden">
         <div className="relative min-h-[340px] sm:min-h-[420px]">
           <DiscoverHeroMontage />
@@ -188,6 +199,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 { href: '/discover?category=festival', label: 'Festivals' },
                 { href: '/discover?category=restaurant', label: 'Food & drink' },
                 { href: '/discover?stay=overnight', label: 'Getaways' },
+                { href: '/discover?category=places_to_stay', label: 'Places to stay' },
                 { href: '/discover?category=activity', label: 'Adventure' },
                 { href: '/travel-guides', label: 'Hidden gems' },
               ].map((chip) => (
@@ -316,11 +328,30 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             />
             <Section title="Make some memories" subtitle="Festivals, concerts and events worth planning around." results={events} hrefFor={hrefFor} hasOrigin={located} />
             <Section title="Worth the journey" subtitle="Weekends and escapes that repay the miles." results={worthJourney} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Places to stay" subtitle="Calm bases near the experiences you love." results={placesToStay} hrefFor={hrefFor} hasOrigin={located} />
             <Section title="Food & drink" subtitle="Markets, meals and places worth tasting." results={foodDrink} hrefFor={hrefFor} hasOrigin={located} />
             <Section title="Something for the kids" subtitle="Days out that work for mixed ages." results={forKids} hrefFor={hrefFor} hasOrigin={located} />
             <Section title="Free things to do" subtitle="The experience is the point. Entry costs little or nothing." results={freeThings} hrefFor={hrefFor} hasOrigin={located} />
           </>
         )}
+
+        {browsePlaces.length > 0 && !hasFilters ? (
+          <section className="mt-14" aria-label="Browse by place">
+            <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Browse by place</h2>
+            <p className="mt-1.5 text-mist-muted">Countries, regions and towns with enough published experiences.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {browsePlaces.map((h) => (
+                <Link
+                  key={h.slug}
+                  href={`/discover/in/${h.slug}`}
+                  className="inline-flex h-9 items-center rounded-full border border-night-600 px-3.5 text-sm text-mist hover:border-sky-400/50"
+                >
+                  {h.label}
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {hiddenByDate > 0 ? (
           <p className="mt-8 text-sm text-mist-faint">

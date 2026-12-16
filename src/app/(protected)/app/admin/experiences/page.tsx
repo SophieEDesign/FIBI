@@ -6,11 +6,17 @@ import { useRouter } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/discover/types'
 import { formatGbp } from '@/lib/costing/currency'
+import { readinessLabel, type ContentReadiness } from '@/lib/experiences/content-readiness'
 import type { Experience } from '@/types/database'
+
+type ExperienceRow = Experience & { readiness?: ContentReadiness }
 
 export default function AdminExperiencesPage() {
   const router = useRouter()
-  const [experiences, setExperiences] = useState<Experience[]>([])
+  const [experiences, setExperiences] = useState<ExperienceRow[]>([])
+  const [readinessSummary, setReadinessSummary] = useState<{ ready: number; needs_work: number } | null>(
+    null
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -49,6 +55,7 @@ export default function AdminExperiencesPage() {
       if (!res.ok) throw new Error('Failed to load experiences')
       const data = await res.json()
       setExperiences(data.experiences || [])
+      setReadinessSummary(data.readiness_summary ?? null)
       setSelected(new Set())
     } catch {
       setError("That didn't work. Try again.")
@@ -275,6 +282,7 @@ export default function AdminExperiencesPage() {
             <option value="dates">Missing dates</option>
             <option value="coords">Missing coordinates</option>
             <option value="booking">Missing booking/URL</option>
+            <option value="readiness">Not ready to publish</option>
           </select>
           <label className="inline-flex items-center gap-2 text-xs text-[#5C574C]">
             <input
@@ -297,6 +305,12 @@ export default function AdminExperiencesPage() {
 
         {error && <p className="mb-4 text-sm text-[#9C3226]">{error}</p>}
 
+        {readinessSummary ? (
+          <p className="mb-4 text-sm text-[#5C574C]">
+            Ready to publish: {readinessSummary.ready} · Needs work: {readinessSummary.needs_work}
+          </p>
+        ) : null}
+
         {loading ? (
           <p className="text-[#8A857A]">Loading…</p>
         ) : experiences.length === 0 ? (
@@ -318,6 +332,7 @@ export default function AdminExperiencesPage() {
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Experience</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Category &amp; type</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Status</th>
+                  <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Readiness</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Adult ticket</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Price checked</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Where</th>
@@ -359,6 +374,19 @@ export default function AdminExperiencesPage() {
                     </td>
                     <td className="px-4 py-3 capitalize text-[#5C574C]">
                       {exp.status.replace('_', ' ')}
+                    </td>
+                    <td className="px-4 py-3 text-[#5C574C]">
+                      {exp.readiness ? (
+                        <span
+                          className={
+                            exp.readiness.ready ? 'text-emerald-700' : 'text-[#8C6500]'
+                          }
+                        >
+                          {readinessLabel(exp.readiness)} ({exp.readiness.score}%)
+                        </span>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[#5C574C]">
                       {exp.adult_ticket_pence == null

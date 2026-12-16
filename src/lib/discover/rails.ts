@@ -69,6 +69,16 @@ export function pickFoodDrink(results: DiscoverResult[], limit = 6): DiscoverRes
   return results.filter((r) => r.item.category === 'restaurant').slice(0, limit)
 }
 
+export function pickPlacesToStay(results: DiscoverResult[], limit = 6): DiscoverResult[] {
+  const stays = results.filter(
+    (r) =>
+      r.item.category === 'places_to_stay' ||
+      r.item.nights > 0 ||
+      r.item.stayPencePerNight != null
+  )
+  return pickFeaturedThenRest(stays.length > 0 ? stays : [], limit)
+}
+
 export function pickEvents(results: DiscoverResult[], limit = 6): DiscoverResult[] {
   return results
     .filter((r) => ['festival', 'event', 'concert', 'sport'].includes(r.item.category))

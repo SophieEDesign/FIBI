@@ -147,13 +147,16 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
   const multiDayPlan = overnight && datedDays.size > 1
   const staysWithNights = places.filter((p) => (p.nights ?? 0) > 0)
   /**
-   * Separate stays when overnight places are planned on different days.
-   * Same undated overnight outing still shares one stay (highest figure).
+   * Separate stays when overnight places are planned on different days,
+   * or when more than one overnight place has an explicit day assignment.
+   * Same undated overnight outing still shares one stay (highest figure)
+   * so a day-out + stay on an unplanned board is not double-counted.
    */
   const stayDayKeys = new Set(
     staysWithNights.map((p) => p.day ?? 'undated-stay')
   )
-  const multipleStays = stayDayKeys.size > 1
+  const datedStayCount = staysWithNights.filter((p) => Boolean(p.day)).length
+  const multipleStays = stayDayKeys.size > 1 || datedStayCount > 1
   const folded = withEstimate.map((place) => ({ place, lines: fold(place.estimate as CostEstimate) }))
   for (const { place } of folded) partySize = Math.max(partySize, (place.estimate as CostEstimate).partySize)
 

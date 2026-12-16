@@ -563,6 +563,50 @@ export default function AdminExperienceEditorPage() {
         {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
         {error ? <p className="text-sm text-[#9C3226]">{error}</p> : null}
 
+        {(() => {
+          const live = assessContentReadiness({
+            ...exp,
+            hasLicensedMedia: media.length > 0,
+            hasOccurrence: occurrences.some((o) => o.status !== 'past'),
+          })
+          const shown = readiness ?? live
+          return (
+            <section className={cardCls}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[#17181A]">Content readiness</h2>
+                  <p className="text-xs text-[#8A857A]">
+                    Publish needs the facts below. Unknown prices are fine once marked checked.
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    shown.ready
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-[#FEF6DF] text-[#8C6500]'
+                  }`}
+                >
+                  {readinessLabel(shown)} · {shown.score}%
+                </span>
+              </div>
+              {shown.blockers.length > 0 ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#9C3226]">
+                  {shown.blockers.map((b) => (
+                    <li key={b}>{b}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {shown.warnings.length > 0 ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#8C6500]">
+                  {shown.warnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          )
+        })()}
+
         {/* 1. Core Identity & Taxonomy */}
         <section className={cardCls}>
           <h2 className="text-base font-semibold text-[#17181A]">Details &amp; category</h2>
@@ -660,6 +704,16 @@ export default function AdminExperienceEditorPage() {
               onChange={(e) => updateField('description', e.target.value)}
             />
           </div>
+          <div>
+            <label className={labelCls}>Source verification (required to publish)</label>
+            <textarea
+              rows={2}
+              className={inputCls}
+              value={exp.source_verification || ''}
+              onChange={(e) => updateField('source_verification', e.target.value || null)}
+              placeholder="How you checked the facts — e.g. Official site Dec 2026"
+            />
+          </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className={labelCls}>Official website URL</label>
@@ -669,6 +723,33 @@ export default function AdminExperienceEditorPage() {
                 onChange={(e) => updateField('official_url', e.target.value)}
                 placeholder="https://…"
               />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => validateOfficialUrl(false)}
+                  disabled={validatingUrl || !exp.official_url}
+                  className="rounded-full border border-[#E5E5E5] px-3 py-1 text-xs font-medium text-[#17181A] hover:bg-[#F5F2EC] disabled:opacity-60"
+                >
+                  {validatingUrl ? 'Checking…' : 'Validate URL'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => validateOfficialUrl(true)}
+                  disabled={validatingUrl}
+                  className="rounded-full border border-[#E5E5E5] px-3 py-1 text-xs text-[#5C574C] hover:bg-[#F5F2EC] disabled:opacity-60"
+                >
+                  Override URL check
+                </button>
+              </div>
+              {exp.official_url_check_status ? (
+                <p className="mt-1 text-xs text-[#8A857A]">
+                  Last check: {exp.official_url_check_status}
+                  {exp.official_url_checked_at
+                    ? ` · ${new Date(exp.official_url_checked_at).toLocaleDateString('en-GB')}`
+                    : ''}
+                  {exp.official_url_override ? ' · override on' : ''}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className={labelCls}>Direct booking URL (optional)</label>
@@ -871,6 +952,24 @@ export default function AdminExperienceEditorPage() {
               </div>
             </div>
           ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={verifyDatesToday}
+              disabled={verifyingDates}
+              className="rounded-full border border-[#E5E5E5] px-3 py-1.5 text-xs font-medium text-[#17181A] hover:bg-[#F5F2EC] disabled:opacity-60"
+            >
+              {verifyingDates ? 'Checking dates…' : 'Mark dates checked today'}
+            </button>
+            {exp.dates_verified_at ? (
+              <span className="text-xs text-[#8A857A]">
+                Dates checked {new Date(exp.dates_verified_at).toLocaleDateString('en-GB')}
+              </span>
+            ) : (
+              <span className="text-xs text-[#8A857A]">Needed for dated or event experiences before publish.</span>
+            )}
+          </div>
 
           <div className="border-t border-[#E5E5E5] pt-4">
             <p className="text-sm font-medium text-[#17181A]">Dated occurrences (shows, weekends or editions)</p>
@@ -1239,6 +1338,66 @@ export default function AdminExperienceEditorPage() {
                   }
                 />
               </div>
+              <div>
+                <label className={labelCls}>Rate source URL</label>
+                <input
+                  className={inputCls}
+                  value={exp.rate_source_url || ''}
+                  onChange={(e) => updateField('rate_source_url', e.target.value || null)}
+                  placeholder="https://…"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Rate checked on</label>
+                <input
+                  type="date"
+                  className={inputCls}
+                  value={exp.rate_checked_on || ''}
+                  onChange={(e) => updateField('rate_checked_on', e.target.value || null)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Facilities (comma-separated)</label>
+                <input
+                  className={inputCls}
+                  value={(exp.facilities || []).join(', ')}
+                  onChange={(e) =>
+                    updateField(
+                      'facilities',
+                      e.target.value
+                        .split(',')
+                        .map((s) => s.trim().toLowerCase())
+                        .filter(Boolean)
+                    )
+                  }
+                  placeholder="wifi, parking, pool"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Additional fees (comma-separated)</label>
+                <input
+                  className={inputCls}
+                  value={(exp.additional_fees || []).join(', ')}
+                  onChange={(e) =>
+                    updateField(
+                      'additional_fees',
+                      e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean)
+                    )
+                  }
+                  placeholder="Tourist tax, pet fee"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Breakfast note</label>
+                <input
+                  className={inputCls}
+                  value={exp.breakfast_note || ''}
+                  onChange={(e) => updateField('breakfast_note', e.target.value || null)}
+                />
+              </div>
               <div className="sm:col-span-2">
                 <label className={labelCls}>Booking checks</label>
                 <textarea
@@ -1253,14 +1412,6 @@ export default function AdminExperienceEditorPage() {
                   className={`${inputCls} min-h-[72px]`}
                   value={exp.accessibility_note || ''}
                   onChange={(e) => updateField('accessibility_note', e.target.value || null)}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={labelCls}>Source verification</label>
-                <textarea
-                  className={`${inputCls} min-h-[72px]`}
-                  value={exp.source_verification || ''}
-                  onChange={(e) => updateField('source_verification', e.target.value || null)}
                 />
               </div>
             </div>
@@ -1293,6 +1444,38 @@ export default function AdminExperienceEditorPage() {
               </p>
             ) : null}
           </div>
+
+          {mediaCandidates.filter((c) => c.media_status !== 'promoted' && c.media_status !== 'rejected').length >
+          0 ? (
+            <div className="rounded-xl border border-dashed border-[#E5E5E5] bg-[#FAF8F3] p-3">
+              <p className="text-sm font-medium text-[#17181A]">Image candidates</p>
+              <p className="mb-2 text-xs text-[#8A857A]">
+                Promote one after you confirm the licence. Choose the licence in the form below first.
+              </p>
+              <ul className="space-y-2 text-sm">
+                {mediaCandidates
+                  .filter((c) => c.media_status !== 'promoted' && c.media_status !== 'rejected')
+                  .map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 truncate text-[#5C574C]">
+                        {c.image_url || c.image_search_url || 'Candidate without URL yet'}
+                        {c.image_alt_text ? (
+                          <span className="block truncate text-xs text-[#8A857A]">{c.image_alt_text}</span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!c.image_url}
+                        onClick={() => promoteCandidate(c.id)}
+                        className="shrink-0 rounded-full border border-[#2E9EE8] px-3 py-1 text-xs font-medium text-[#2E9EE8] hover:bg-[#2E9EE8]/10 disabled:opacity-50"
+                      >
+                        Promote
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ) : null}
 
           {media.length > 0 ? (
             <ul className="divide-y divide-[#E5E5E5] text-sm">

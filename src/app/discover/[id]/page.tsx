@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
+import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
 import DiscoverSearch from '@/components/DiscoverSearch'
+import TrackedOutboundLink from '@/components/TrackedOutboundLink'
 import { EMPTY_DEFAULTS } from '@/lib/discover/search-defaults'
 import ExperienceCostPanel from '@/components/ExperienceCostPanel'
 import ExperienceMediaGallery from '@/components/ExperienceMediaGallery'
@@ -243,6 +245,7 @@ export default async function ExperiencePage({
 
   return (
     <div className="bg-aurora">
+      <DiscoverViewBeacon experienceId={item.id} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
@@ -349,23 +352,23 @@ export default async function ExperiencePage({
               </a>
             ) : null}
             {item.affiliateGoHref ? (
-              <a
+              <TrackedOutboundLink
                 href={item.affiliateGoHref}
-                target="_blank"
-                rel="sponsored noopener noreferrer"
+                kind="affiliate"
+                experienceId={item.id}
                 className="inline-flex items-center h-11 px-5 rounded-full bg-night-800 border border-sky-400/40 text-sm font-medium text-sky-300 hover:bg-night-700 transition-colors"
               >
                 Book with partner
-              </a>
+              </TrackedOutboundLink>
             ) : item.bookingUrl && item.bookingUrl !== item.officialUrl ? (
-              <a
+              <TrackedOutboundLink
                 href={item.bookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                kind="booking"
+                experienceId={item.id}
                 className="inline-flex items-center h-11 px-5 rounded-full border border-night-600 text-sm font-medium text-mist hover:bg-night-700 transition-colors"
               >
                 Booking page
-              </a>
+              </TrackedOutboundLink>
             ) : null}
           </div>
 

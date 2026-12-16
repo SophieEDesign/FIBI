@@ -52,6 +52,16 @@ These names come from the master brief. None are integrated. None should be call
 
 There is no checkout. Do not sell a combined package. UK package-travel rules need a separate legal review before any bundled offer.
 
+## Event import architecture (provider-independent)
+
+Editorial bulk import uses `src/lib/events/ingest.ts` and
+`POST /api/admin/experiences/[id]/occurrences/import`. Occurrences require
+verified dates, source attribution, and a stable `occurrenceKey` for dedup.
+Expiry: `GET /api/cron/expire-occurrences` (Bearer `CRON_KEY`) marks past dates.
+
+Do **not** wire Ticketmaster/Skiddle adapters until terms and costs are reviewed.
+`LIVE_ADAPTERS` stays empty; `ENABLE_LIVE_PROVIDERS` stays off.
+
 ## Phase 2 readiness (post soft-launch)
 
 Do **not** turn on live partners until soft launch is stable and terms are signed.
