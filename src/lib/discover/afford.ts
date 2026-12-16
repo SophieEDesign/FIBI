@@ -28,6 +28,7 @@ const CATEGORY_SEARCH_WORDS: Record<ExperienceCategory, string> = {
   weekend_break: 'weekend weekends getaway getaways break breaks overnight',
   holiday: 'holidays cottage cottages',
   experience: 'experiences',
+  places_to_stay: 'hotel hotels stay stays accommodation lodging place to stay places to stay',
 }
 
 function searchHaystack(item: CatalogueItem): string {

@@ -29,7 +29,7 @@ export default function HowToUse() {
             <p className="text-gray-600 mb-5 max-w-2xl">
               From TikTok, Instagram, or Maps — share a place into Fibi and it lands in your list.
             </p>
-            <HowToShareGuide variant="video" />
+            <HowToShareGuide variant="steps" />
           </section>
 
           {/* Introduction */}

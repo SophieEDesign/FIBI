@@ -20,6 +20,7 @@ export type ExperienceCategory =
   | 'weekend_break'
   | 'holiday'
   | 'experience'
+  | 'places_to_stay'
 
 export const CATEGORY_LABELS: Record<ExperienceCategory, string> = {
   day_out: 'Days out',
@@ -33,6 +34,7 @@ export const CATEGORY_LABELS: Record<ExperienceCategory, string> = {
   weekend_break: 'Weekend breaks',
   holiday: 'Holidays',
   experience: 'Experiences',
+  places_to_stay: 'Places to stay',
 }
 
 export const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as ExperienceCategory[]

@@ -12,6 +12,8 @@ export interface CanonicalExperienceCostBaseline {
   experienceId: string
   occurrenceId: string | null
   name: string
+  category: string
+  experienceType: string
   defaultNights: number
   adultTicketPence: number | null
   childTicketPence: number | null
@@ -75,26 +77,36 @@ export function mapExperienceToBaselinePricing(
   row: Experience,
   occurrence?: ExperienceOccurrence | null
 ): CanonicalExperienceCostBaseline {
+  const isStay = row.experience_type === 'stay' || row.category === 'places_to_stay'
+  const defaultNights = Math.max(
+    0,
+    Number(row.default_nights ?? (isStay ? 2 : 0))
+  )
   return {
     experienceId: row.id,
     occurrenceId: occurrence?.id ?? null,
     name: occurrence?.label ? `${row.name} (${occurrence.label})` : row.name,
-    defaultNights: Math.max(0, Number(row.default_nights ?? 0)),
-    adultTicketPence:
-      occurrence?.adult_ticket_pence !== undefined && occurrence?.adult_ticket_pence !== null
+    category: row.category,
+    experienceType: row.experience_type,
+    defaultNights,
+    // Stay records never expose admission tickets.
+    adultTicketPence: isStay
+      ? null
+      : occurrence?.adult_ticket_pence !== undefined && occurrence?.adult_ticket_pence !== null
         ? Number(occurrence.adult_ticket_pence)
         : row.adult_ticket_pence != null
           ? Number(row.adult_ticket_pence)
           : null,
-    childTicketPence:
-      occurrence?.child_ticket_pence !== undefined && occurrence?.child_ticket_pence !== null
+    childTicketPence: isStay
+      ? null
+      : occurrence?.child_ticket_pence !== undefined && occurrence?.child_ticket_pence !== null
         ? Number(occurrence.child_ticket_pence)
         : row.child_ticket_pence != null
           ? Number(row.child_ticket_pence)
           : null,
     ageRules: {
-      freeUnderAge: row.age_free_under != null ? Number(row.age_free_under) : null,
-      adultFromAge: row.age_adult_from != null ? Number(row.age_adult_from) : null,
+      freeUnderAge: isStay ? null : row.age_free_under != null ? Number(row.age_free_under) : null,
+      adultFromAge: isStay ? null : row.age_adult_from != null ? Number(row.age_adult_from) : null,
     },
     parkingPence: row.parking_pence != null ? Number(row.parking_pence) : null,
     foodPencePerPersonPerDay:

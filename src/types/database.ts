@@ -250,6 +250,30 @@ export interface Experience {
   seo_description: string | null
   image_search_url: string | null
   image_alt_candidate: string | null
+  /** Property type label, e.g. Hotel / distinctive stay. */
+  accommodation_type: string | null
+  facilities: string[]
+  family_friendly: boolean | null
+  adults_only: boolean | null
+  pets_allowed: boolean | null
+  max_occupancy: number | null
+  min_nights: number | null
+  seasonal_availability: string | null
+  breakfast_included: boolean | null
+  breakfast_note: string | null
+  additional_fees: string[]
+  accessibility_note: string | null
+  rate_basis: string | null
+  rate_source_url: string | null
+  rate_checked_on: string | null
+  source_verification: string | null
+  image_permission_status: string | null
+  booking_checks: string | null
+  official_url_checked_at: string | null
+  official_url_check_status: 'ok' | 'unreachable' | 'blocked' | 'invalid' | null
+  official_url_check_http_status: number | null
+  official_url_override: boolean
+  dates_verified_at: string | null
   published_at: string | null
   created_at: string
   updated_at: string

@@ -200,6 +200,64 @@ describe('mapCatalogueRow', () => {
     expect(result.mapped.currency).toBe('EUR')
     expect(result.mapped.adult_ticket_pence).toBe(2600)
   })
+
+  it('maps accommodation stay rows as places_to_stay without admission tickets', () => {
+    const result = mapCatalogueRow(
+      row({
+        slug: 'chewton-glen',
+        name: 'Chewton Glen',
+        category: 'weekend_break',
+        experience_type: 'stay',
+        adult_ticket_minor: '9999',
+        child_ticket_minor: '5000',
+        stay_per_night_minor: '',
+        price_status: 'Unknown',
+        price_note: 'Date-specific room or unit rate required; do not use admission fields.',
+        default_nights: '2',
+        accommodation_type: 'Hotel / distinctive stay',
+        rate_basis: 'Room/unit per night; confirm occupancy and tax',
+        booking_checks: 'Check dates, occupancy, child policy',
+        image_permission_status: 'Not obtained; request hotel press assets or verify licence',
+        source_verification: 'Property supported by retrieved source; verify booking terms',
+      })
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.mapped.category).toBe('places_to_stay')
+    expect(result.mapped.experience_type).toBe('stay')
+    expect(result.mapped.adult_ticket_pence).toBeNull()
+    expect(result.mapped.child_ticket_pence).toBeNull()
+    expect(result.mapped.stay_per_night_pence).toBeNull()
+    expect(result.mapped.price_status).toBe('unknown')
+    expect(result.mapped.default_nights).toBe(2)
+    expect(result.mapped.accommodation_type).toBe('Hotel / distinctive stay')
+    expect(result.mapped.booking_checks).toContain('occupancy')
+    expect(result.mapped.occurrence).toBeNull()
+  })
+
+  it('maps verified stay rates onto stay_per_night_pence only', () => {
+    const result = mapCatalogueRow(
+      row({
+        slug: 'lime-wood',
+        name: 'Lime Wood',
+        category: 'places_to_stay',
+        experience_type: 'stay',
+        adult_ticket_minor: '',
+        child_ticket_minor: '',
+        stay_per_night_minor: '45000',
+        price_status: 'Published from rate',
+        rate_source_url: 'https://www.limewoodhotel.co.uk/',
+        rate_checked_on: '2026-12-15',
+        default_nights: '2',
+      })
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.mapped.stay_per_night_pence).toBe(45000)
+    expect(result.mapped.adult_ticket_pence).toBeNull()
+    expect(result.mapped.price_status).toBe('estimated')
+    expect(result.mapped.price_source_url).toContain('limewood')
+  })
 })
 
 describe('parseCatalogueCsv', () => {

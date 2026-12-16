@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
 import { isExperienceCategory } from '@/lib/discover/types'
+import { assessContentReadiness } from '@/lib/experiences/content-readiness'
 import { normalizeOfficialUrl } from '@/lib/experiences/normalize-url'
 import { slugify } from '@/lib/slugify'
 
@@ -59,7 +60,7 @@ export async function GET(
     return NextResponse.json({ error: 'Experience not found.' }, { status: 404 })
   }
 
-  const [occRes, mediaRes, extRes, priceRes, affRes, venuesRes] = await Promise.all([
+  const [occRes, mediaRes, candidatesRes, extRes, priceRes, affRes, venuesRes] = await Promise.all([
     admin
       .from('experience_occurrences')
       .select('*')
@@ -70,6 +71,11 @@ export async function GET(
       .select('*')
       .eq('experience_id', id)
       .order('display_order', { ascending: true }),
+    admin
+      .from('experience_media_candidates')
+      .select('*')
+      .eq('experience_id', id)
+      .order('created_at', { ascending: false }),
     admin
       .from('experience_external_ids')
       .select('*')
@@ -95,14 +101,22 @@ export async function GET(
       .limit(200),
   ])
 
+  const readiness = assessContentReadiness({
+    ...experience,
+    hasLicensedMedia: (mediaRes.data ?? []).length > 0,
+    hasOccurrence: (occRes.data ?? []).some((o: { status?: string }) => o.status !== 'past'),
+  })
+
   return NextResponse.json({
     experience,
     occurrences: occRes.data ?? [],
     media: mediaRes.data ?? [],
+    media_candidates: candidatesRes.data ?? [],
     external_ids: extRes.data ?? [],
     price_sources: priceRes.data ?? [],
     affiliate_links: affRes.data ?? [],
     venues: venuesRes.data ?? [],
+    readiness,
   })
 }
 
@@ -205,8 +219,27 @@ export async function PATCH(
     const offUrl = nullableText(body.official_url)
     patch.official_url = offUrl
     patch.normalized_official_url = normalizeOfficialUrl(offUrl)
+    // Changing the URL invalidates a previous check.
+    if (offUrl !== existing.official_url) {
+      patch.official_url_checked_at = null
+      patch.official_url_check_status = null
+      patch.official_url_check_http_status = null
+    }
   }
   if ('booking_url' in body) patch.booking_url = nullableText(body.booking_url)
+  if ('official_url_override' in body) {
+    patch.official_url_override = Boolean(body.official_url_override)
+  }
+  if ('start_date' in body || 'end_date' in body || 'schedule_type' in body) {
+    // Date edits clear verification so admins re-confirm before publish.
+    if (
+      ('start_date' in body && nullableText(body.start_date) !== existing.start_date) ||
+      ('end_date' in body && nullableText(body.end_date) !== existing.end_date) ||
+      (typeof body.schedule_type === 'string' && body.schedule_type !== existing.schedule_type)
+    ) {
+      patch.dates_verified_at = null
+    }
+  }
 
   if ('adult_ticket_pence' in body) patch.adult_ticket_pence = nullableInt(body.adult_ticket_pence)
   if ('child_ticket_pence' in body) patch.child_ticket_pence = nullableInt(body.child_ticket_pence)
@@ -250,6 +283,47 @@ export async function PATCH(
   if ('seo_description' in body) patch.seo_description = nullableText(body.seo_description)
   if ('image_search_url' in body) patch.image_search_url = nullableText(body.image_search_url)
   if ('image_alt_candidate' in body) patch.image_alt_candidate = nullableText(body.image_alt_candidate)
+  if ('accommodation_type' in body) patch.accommodation_type = nullableText(body.accommodation_type)
+  if (Array.isArray(body.facilities)) {
+    patch.facilities = body.facilities
+      .map((t: unknown) => (typeof t === 'string' ? t.trim().toLowerCase() : ''))
+      .filter(Boolean)
+  }
+  if ('family_friendly' in body) {
+    patch.family_friendly = typeof body.family_friendly === 'boolean' ? body.family_friendly : null
+  }
+  if ('adults_only' in body) {
+    patch.adults_only = typeof body.adults_only === 'boolean' ? body.adults_only : null
+  }
+  if ('pets_allowed' in body) {
+    patch.pets_allowed = typeof body.pets_allowed === 'boolean' ? body.pets_allowed : null
+  }
+  if ('max_occupancy' in body) patch.max_occupancy = nullableInt(body.max_occupancy)
+  if ('min_nights' in body) patch.min_nights = nullableInt(body.min_nights)
+  if ('seasonal_availability' in body) {
+    patch.seasonal_availability = nullableText(body.seasonal_availability)
+  }
+  if ('breakfast_included' in body) {
+    patch.breakfast_included =
+      typeof body.breakfast_included === 'boolean' ? body.breakfast_included : null
+  }
+  if ('breakfast_note' in body) patch.breakfast_note = nullableText(body.breakfast_note)
+  if (Array.isArray(body.additional_fees)) {
+    patch.additional_fees = body.additional_fees
+      .map((t: unknown) => (typeof t === 'string' ? t.trim() : ''))
+      .filter(Boolean)
+  }
+  if ('accessibility_note' in body) patch.accessibility_note = nullableText(body.accessibility_note)
+  if ('rate_basis' in body) patch.rate_basis = nullableText(body.rate_basis)
+  if ('rate_source_url' in body) patch.rate_source_url = nullableText(body.rate_source_url)
+  if ('rate_checked_on' in body) patch.rate_checked_on = nullableText(body.rate_checked_on)
+  if ('source_verification' in body) {
+    patch.source_verification = nullableText(body.source_verification)
+  }
+  if ('image_permission_status' in body) {
+    patch.image_permission_status = nullableText(body.image_permission_status)
+  }
+  if ('booking_checks' in body) patch.booking_checks = nullableText(body.booking_checks)
   if (typeof body.status === 'string' && VALID_STATUSES.has(body.status)) {
     patch.status = body.status
   }

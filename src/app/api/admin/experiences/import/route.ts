@@ -52,6 +52,7 @@ function experienceInsertPayload(mapped: MappedCatalogueExperience) {
     age_free_under: mapped.age_free_under,
     age_adult_from: mapped.age_adult_from,
     parking_pence: mapped.parking_pence,
+    stay_per_night_pence: mapped.stay_per_night_pence,
     default_nights: mapped.default_nights,
     extra_unknown: mapped.extra_unknown,
     price_note: mapped.price_note,
@@ -60,6 +61,24 @@ function experienceInsertPayload(mapped: MappedCatalogueExperience) {
     price_source_url: mapped.price_source_url,
     image_search_url: mapped.image_search_url,
     image_alt_candidate: mapped.image_alt_candidate,
+    accommodation_type: mapped.accommodation_type,
+    facilities: mapped.facilities,
+    family_friendly: mapped.family_friendly,
+    adults_only: mapped.adults_only,
+    pets_allowed: mapped.pets_allowed,
+    max_occupancy: mapped.max_occupancy,
+    min_nights: mapped.min_nights,
+    seasonal_availability: mapped.seasonal_availability,
+    breakfast_included: mapped.breakfast_included,
+    breakfast_note: mapped.breakfast_note,
+    additional_fees: mapped.additional_fees,
+    accessibility_note: mapped.accessibility_note,
+    rate_basis: mapped.rate_basis,
+    rate_source_url: mapped.rate_source_url,
+    rate_checked_on: mapped.rate_checked_on,
+    source_verification: mapped.source_verification,
+    image_permission_status: mapped.image_permission_status,
+    booking_checks: mapped.booking_checks,
     status: 'draft' as const,
     origin_source: 'catalogue_import' as const,
     source_attribution: mapped.source_attribution,
@@ -103,6 +122,7 @@ function findDuplicates(
  * Body JSON:
  * - csvText?: string
  * - useBundledCatalogue?: boolean (reads data/FIBI-experience-catalogue.csv)
+ * - useBundledAccommodationCatalogue?: boolean (reads data/FIBI-accommodation-catalogue.csv)
  * - dryRun?: boolean (default false)
  * - limit?: number (default 5; use 0 or null for all after dry-run confirmation)
  * - geocode?: boolean (default true)
@@ -125,6 +145,18 @@ export async function POST(request: NextRequest) {
         : 5
 
   let csvText = typeof body.csvText === 'string' ? body.csvText : ''
+  if (!csvText && body.useBundledAccommodationCatalogue === true) {
+    try {
+      const filePath = path.join(process.cwd(), 'data', 'FIBI-accommodation-catalogue.csv')
+      csvText = await readFile(filePath, 'utf8')
+    } catch (err) {
+      console.error('[catalogue-import] bundled accommodation CSV missing', err)
+      return NextResponse.json(
+        { error: 'Bundled accommodation catalogue CSV not found.' },
+        { status: 500 }
+      )
+    }
+  }
   if (!csvText && body.useBundledCatalogue === true) {
     try {
       const filePath = path.join(process.cwd(), 'data', 'FIBI-experience-catalogue.csv')
@@ -137,7 +169,10 @@ export async function POST(request: NextRequest) {
 
   if (!csvText.trim()) {
     return NextResponse.json(
-      { error: 'Provide csvText or set useBundledCatalogue: true.' },
+      {
+        error:
+          'Provide csvText, or set useBundledCatalogue / useBundledAccommodationCatalogue.',
+      },
       { status: 400 }
     )
   }

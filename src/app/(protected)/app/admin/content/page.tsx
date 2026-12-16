@@ -124,9 +124,13 @@ export default function ContentStudioPage() {
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
-  const runImport = async (dryRun: boolean, opts?: { useBundledCatalogue?: boolean }) => {
+  const runImport = async (
+    dryRun: boolean,
+    opts?: { useBundledCatalogue?: boolean; useBundledAccommodationCatalogue?: boolean }
+  ) => {
     const useBundled = opts?.useBundledCatalogue === true
-    if (!useBundled && !csvText.trim()) {
+    const useBundledStay = opts?.useBundledAccommodationCatalogue === true
+    if (!useBundled && !useBundledStay && !csvText.trim()) {
       setError('Choose a CSV file first.')
       return
     }
@@ -140,7 +144,11 @@ export default function ContentStudioPage() {
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(useBundled ? { useBundledCatalogue: true } : { csvText }),
+          ...(useBundledStay
+            ? { useBundledAccommodationCatalogue: true }
+            : useBundled
+              ? { useBundledCatalogue: true }
+              : { csvText }),
           dryRun,
           limit: null,
           geocode: !dryRun,
@@ -228,8 +236,8 @@ export default function ContentStudioPage() {
         <section className={cardCls}>
           <h2 className="text-base font-semibold text-[#17181A]">Upload experiences</h2>
           <p className="text-sm text-[#5C574C]">
-            Choose a CSV of places or experiences. They import as drafts only — nothing goes live until
-            you publish.
+            Choose a CSV of places, experiences, or places to stay. They import as drafts only —
+            nothing goes live until you publish. Stay rates never use admission ticket fields.
           </p>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -305,11 +313,12 @@ export default function ContentStudioPage() {
 
           <details className="rounded-lg border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3">
             <summary className="cursor-pointer text-sm font-medium text-[#5C574C]">
-              One-time starter catalogue
+              One-time starter catalogues
             </summary>
             <p className="mt-2 text-sm text-[#5C574C]">
-              Load the bundled FIBI catalogue already in the project (about 118 experiences). Use this
-              once to get started — for new lists, upload a CSV above.
+              Load bundled lists already in the project. Use once to get started — for new lists,
+              upload a CSV above. Accommodation imports as Places to stay drafts (room rates, not
+              tickets).
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
               <button
@@ -318,7 +327,7 @@ export default function ContentStudioPage() {
                 className={btnSecondary}
                 onClick={() => void runImport(true, { useBundledCatalogue: true })}
               >
-                Check starter catalogue
+                Check experiences catalogue
               </button>
               <button
                 type="button"
@@ -327,14 +336,38 @@ export default function ContentStudioPage() {
                 onClick={() => {
                   if (
                     window.confirm(
-                      'Import the starter catalogue as drafts? This will not publish.'
+                      'Import the experiences catalogue as drafts? This will not publish.'
                     )
                   ) {
                     void runImport(false, { useBundledCatalogue: true })
                   }
                 }}
               >
-                Import starter catalogue
+                Import experiences catalogue
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className={btnSecondary}
+                onClick={() => void runImport(true, { useBundledAccommodationCatalogue: true })}
+              >
+                Check places to stay
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className={btnSecondary}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Import places to stay as drafts? Rates stay blank until verified. Nothing will publish.'
+                    )
+                  ) {
+                    void runImport(false, { useBundledAccommodationCatalogue: true })
+                  }
+                }}
+              >
+                Import places to stay
               </button>
             </div>
           </details>

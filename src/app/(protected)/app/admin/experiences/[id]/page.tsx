@@ -1034,6 +1034,147 @@ export default function AdminExperienceEditorPage() {
           ) : null}
         </section>
 
+        {exp.experience_type === 'stay' || exp.category === 'places_to_stay' ? (
+          <section className={cardCls}>
+            <div>
+              <h2 className="text-base font-semibold text-[#17181A]">Places to stay</h2>
+              <p className="text-xs text-[#8A857A]">
+                Room or unit rates only — not admission tickets. Keep rates blank until verified.
+                Indicative rates are not live availability.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>Property type</label>
+                <input
+                  className={inputCls}
+                  value={exp.accommodation_type || ''}
+                  onChange={(e) => updateField('accommodation_type', e.target.value || null)}
+                  placeholder="Hotel / distinctive stay"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Rate basis</label>
+                <input
+                  className={inputCls}
+                  value={exp.rate_basis || ''}
+                  onChange={(e) => updateField('rate_basis', e.target.value || null)}
+                  placeholder="Room/unit per night"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Min nights</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  className={inputCls}
+                  value={exp.min_nights ?? ''}
+                  onChange={(e) =>
+                    updateField('min_nights', e.target.value === '' ? null : Number(e.target.value))
+                  }
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Max occupancy</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  className={inputCls}
+                  value={exp.max_occupancy ?? ''}
+                  onChange={(e) =>
+                    updateField(
+                      'max_occupancy',
+                      e.target.value === '' ? null : Number(e.target.value)
+                    )
+                  }
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-4 text-sm text-[#5C574C]">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={exp.family_friendly === true}
+                  onChange={(e) => updateField('family_friendly', e.target.checked ? true : null)}
+                />
+                Family friendly
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={exp.adults_only === true}
+                  onChange={(e) => updateField('adults_only', e.target.checked ? true : null)}
+                />
+                Adults only
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={exp.pets_allowed === true}
+                  onChange={(e) => updateField('pets_allowed', e.target.checked ? true : null)}
+                />
+                Pets allowed
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={exp.breakfast_included === true}
+                  onChange={(e) =>
+                    updateField('breakfast_included', e.target.checked ? true : null)
+                  }
+                />
+                Breakfast included
+              </label>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>Seasonal availability</label>
+                <input
+                  className={inputCls}
+                  value={exp.seasonal_availability || ''}
+                  onChange={(e) => updateField('seasonal_availability', e.target.value || null)}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Image permission status</label>
+                <input
+                  className={inputCls}
+                  value={exp.image_permission_status || ''}
+                  onChange={(e) =>
+                    updateField('image_permission_status', e.target.value || null)
+                  }
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Booking checks</label>
+                <textarea
+                  className={`${inputCls} min-h-[72px]`}
+                  value={exp.booking_checks || ''}
+                  onChange={(e) => updateField('booking_checks', e.target.value || null)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Accessibility</label>
+                <textarea
+                  className={`${inputCls} min-h-[72px]`}
+                  value={exp.accessibility_note || ''}
+                  onChange={(e) => updateField('accessibility_note', e.target.value || null)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Source verification</label>
+                <textarea
+                  className={`${inputCls} min-h-[72px]`}
+                  value={exp.source_verification || ''}
+                  onChange={(e) => updateField('source_verification', e.target.value || null)}
+                />
+              </div>
+            </div>
+          </section>
+        ) : null}
+
         {/* 5. Licensed Media */}
         <section className={cardCls}>
           <div>

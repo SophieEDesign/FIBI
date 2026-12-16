@@ -28,9 +28,15 @@ export interface SavedItemSeed {
 /** Nights are only guessed for kinds that are normally overnight. The person can change it. */
 export function defaultNights(kind: string | null | undefined, canonicalDefaultNights?: number | null): number {
   if (canonicalDefaultNights != null && canonicalDefaultNights >= 0) return canonicalDefaultNights
+  if (kind === 'places_to_stay' || kind === 'stay') return 2
   if (kind === 'weekend_break') return 2
   if (kind === 'holiday') return 7
   return 0
+}
+
+/** Stay directory records use room/night rates, never admission tickets. */
+export function isStayCostKind(kind: string | null | undefined, experienceType?: string | null): boolean {
+  return experienceType === 'stay' || kind === 'places_to_stay' || kind === 'stay'
 }
 
 /**
@@ -64,7 +70,11 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
   }
 
   const baseline = item.canonicalBaseline ?? null
-  const nights = defaultNights(item.experience_kind, baseline?.defaultNights)
+  const stayKind = isStayCostKind(item.experience_kind, baseline?.experienceType ?? null)
+  const nights = defaultNights(
+    stayKind ? item.experience_kind ?? 'places_to_stay' : item.experience_kind,
+    baseline?.defaultNights ?? (stayKind ? 2 : null)
+  )
   const adults = profile?.adults ?? 2
   const childAges = profile?.childAges ?? []
   const partySize = adults + childAges.length
@@ -78,7 +88,10 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
   if (assumedVehicle) fieldStatus.travel = 'estimated'
   if (baseline) {
     if (baseline.parkingPence != null) fieldStatus.parking = 'estimated'
-    if (baseline.adultTicketPence != null || baseline.childTicketPence != null) {
+    if (
+      !stayKind &&
+      (baseline.adultTicketPence != null || baseline.childTicketPence != null)
+    ) {
       fieldStatus.tickets = 'estimated'
     }
     if (foodFromProfile == null && foodFromBaseline != null) {
@@ -109,9 +122,10 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
     vehicles: profile?.vehicleCount ?? 1,
     parkingPence: baseline ? baseline.parkingPence : null,
     tollsPence: null,
-    adultTicketPence: baseline ? baseline.adultTicketPence : null,
-    childTicketPence: baseline ? baseline.childTicketPence : null,
-    ageRules: baseline ? baseline.ageRules : undefined,
+    // Stay records: room/night rates only — never admission tickets.
+    adultTicketPence: stayKind ? null : baseline ? baseline.adultTicketPence : null,
+    childTicketPence: stayKind ? null : baseline ? baseline.childTicketPence : null,
+    ageRules: stayKind ? undefined : baseline ? baseline.ageRules : undefined,
     extraSpendPence: baseline?.extraSpendPence ?? null,
     foodMode: 'allowance',
     foodPencePerPersonPerDay: foodFromProfile ?? foodFromBaseline ?? null,
@@ -133,7 +147,11 @@ export function seedForSavedItem(item: SavedItemCostSource, profile: TravelProfi
     parts.push('No travel profile yet, so this assumes 2 adults and a typical car.')
   }
   if (baseline) {
-    parts.push('Ticket and venue figures come from the FIBI directory as estimates.')
+    parts.push(
+      stayKind
+        ? 'Stay rates from the FIBI directory are indicative only — not live availability.'
+        : 'Ticket and venue figures come from the FIBI directory as estimates.'
+    )
     if (baseline.priceNote) parts.push(baseline.priceNote)
   }
   if (roadMiles != null) {

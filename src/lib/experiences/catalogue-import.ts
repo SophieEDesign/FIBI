@@ -73,6 +73,25 @@ export type MappedCatalogueExperience = {
   price_source_url: string | null
   image_search_url: string | null
   image_alt_candidate: string | null
+  stay_per_night_pence: number | null
+  accommodation_type: string | null
+  facilities: string[]
+  family_friendly: boolean | null
+  adults_only: boolean | null
+  pets_allowed: boolean | null
+  max_occupancy: number | null
+  min_nights: number | null
+  seasonal_availability: string | null
+  breakfast_included: boolean | null
+  breakfast_note: string | null
+  additional_fees: string[]
+  accessibility_note: string | null
+  rate_basis: string | null
+  rate_source_url: string | null
+  rate_checked_on: string | null
+  source_verification: string | null
+  image_permission_status: string | null
+  booking_checks: string | null
   status: 'draft'
   origin_source: ExperienceOriginSource
   source_attribution: string | null
@@ -137,6 +156,31 @@ export function parseMinorUnits(raw: string): number | null {
   return Math.round(n)
 }
 
+/** Parse yes/no/true/false style flags; blank → null. */
+export function parseOptionalBool(raw: string): boolean | null {
+  const v = raw.trim().toLowerCase()
+  if (!v) return null
+  if (['yes', 'y', 'true', '1'].includes(v)) return true
+  if (['no', 'n', 'false', '0'].includes(v)) return false
+  return null
+}
+
+/**
+ * Stay catalogue rows often use weekend_break in the CSV.
+ * Canonical Discover category for accommodation is places_to_stay.
+ */
+export function resolveCatalogueCategory(
+  categoryRaw: string,
+  experienceType: ExperienceType
+): string {
+  if (experienceType === 'stay') return 'places_to_stay'
+  return categoryRaw
+}
+
+export function isStayCatalogueRow(experienceType: ExperienceType, category: string): boolean {
+  return experienceType === 'stay' || category === 'places_to_stay'
+}
+
 export function parseOptionalInt(raw: string, min: number, max: number): number | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
@@ -199,15 +243,18 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
   slug = slugify(slug)
   if (!slug) return { ok: false, error: 'Invalid slug', slug: cell(row, 'slug') }
 
-  const categoryRaw = cell(row, 'category')
-  if (!isExperienceCategory(categoryRaw)) {
-    return { ok: false, error: `Invalid category: ${categoryRaw || '(blank)'}`, slug }
-  }
-
   const typeRaw = cell(row, 'experience_type') || 'place'
   if (!VALID_TYPES.has(typeRaw as ExperienceType)) {
     return { ok: false, error: `Invalid experience_type: ${typeRaw}`, slug }
   }
+  const experience_type = typeRaw as ExperienceType
+
+  const categoryRaw = cell(row, 'category')
+  const categoryResolved = resolveCatalogueCategory(categoryRaw, experience_type)
+  if (!isExperienceCategory(categoryResolved)) {
+    return { ok: false, error: `Invalid category: ${categoryRaw || '(blank)'}`, slug }
+  }
+  const isStay = isStayCatalogueRow(experience_type, categoryResolved)
 
   const scheduleRaw = cell(row, 'schedule_type') || 'permanent'
   if (!VALID_SCHEDULES.has(scheduleRaw as ExperienceScheduleType)) {
@@ -221,9 +268,19 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
   let price_status = mapPriceStatus(priceStatusRaw)
   let adult_ticket_pence = parseMinorUnits(cell(row, 'adult_ticket_minor'))
   let child_ticket_pence = parseMinorUnits(cell(row, 'child_ticket_minor'))
+  let stay_per_night_pence = parseMinorUnits(cell(row, 'stay_per_night_minor'))
 
-  // Blank prices are unknown, never free — unless explicitly free admission
-  if (price_status === 'free') {
+  // Accommodation rates are never admission tickets.
+  if (isStay) {
+    adult_ticket_pence = null
+    child_ticket_pence = null
+    if (stay_per_night_pence == null) {
+      price_status = 'unknown'
+    } else if (price_status === 'unknown') {
+      price_status = 'estimated'
+    }
+  } else if (price_status === 'free') {
+    // Blank prices are unknown, never free — unless explicitly free admission
     adult_ticket_pence = adult_ticket_pence ?? 0
     child_ticket_pence = child_ticket_pence ?? 0
   } else if (adult_ticket_pence == null && child_ticket_pence == null) {
@@ -266,13 +323,19 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
     recurrence_note = dateStatus
   }
 
-  const hasSourcedPrice =
-    price_status === 'estimated' ||
-    price_status === 'exact' ||
-    (price_status === 'free' && cell(row, 'price_checked_on'))
+  const rate_source_url = cell(row, 'rate_source_url') || null
+  const rate_checked_on = parseIsoDate(cell(row, 'rate_checked_on'))
+  const hasSourcedPrice = isStay
+    ? stay_per_night_pence != null &&
+      (price_status === 'estimated' || price_status === 'exact')
+    : price_status === 'estimated' ||
+      price_status === 'exact' ||
+      (price_status === 'free' && !!cell(row, 'price_checked_on'))
 
   const price_source: ExperiencePriceSourceType | null = hasSourcedPrice ? 'editorial' : null
-  const price_source_url = bookingOrPrice || null
+  const price_source_url = isStay
+    ? rate_source_url || bookingOrPrice || null
+    : bookingOrPrice || null
 
   const image_search_url = cell(row, 'image_search_url') || null
   const image_alt = cell(row, 'image_alt_text') || null
@@ -314,13 +377,16 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
   const country = cell(row, 'country') || 'United Kingdom'
   const country_code = cell(row, 'country_code') || null
 
-  const defaultNights = parseOptionalInt(cell(row, 'default_nights'), 0, 60) ?? 0
+  const defaultNightsRaw = parseOptionalInt(cell(row, 'default_nights'), 0, 60)
+  const default_nights = isStay
+    ? defaultNightsRaw ?? 2
+    : defaultNightsRaw ?? 0
 
   const mapped: MappedCatalogueExperience = {
     slug,
     name: name.slice(0, 200),
-    category: categoryRaw,
-    experience_type: typeRaw as ExperienceType,
+    category: categoryResolved,
+    experience_type,
     region,
     city,
     country,
@@ -340,10 +406,10 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
     currency,
     adult_ticket_pence,
     child_ticket_pence,
-    age_free_under: parseOptionalInt(cell(row, 'age_free_under'), 0, 18),
-    age_adult_from: parseOptionalInt(cell(row, 'age_adult_from'), 1, 25),
+    age_free_under: isStay ? null : parseOptionalInt(cell(row, 'age_free_under'), 0, 18),
+    age_adult_from: isStay ? null : parseOptionalInt(cell(row, 'age_adult_from'), 1, 25),
     parking_pence: parseMinorUnits(cell(row, 'parking_minor')),
-    default_nights: defaultNights,
+    default_nights,
     extra_unknown: splitOtherCosts(cell(row, 'other_costs_to_check')),
     price_note: cell(row, 'price_note') || null,
     price_status,
@@ -351,10 +417,29 @@ export function mapCatalogueRow(row: CatalogueCsvRow): MapCatalogueRowResult {
     price_source_url,
     image_search_url,
     image_alt_candidate: image_alt,
+    stay_per_night_pence: isStay ? stay_per_night_pence : null,
+    accommodation_type: cell(row, 'accommodation_type') || null,
+    facilities: parseTags(cell(row, 'facilities')),
+    family_friendly: parseOptionalBool(cell(row, 'family_friendly')),
+    adults_only: parseOptionalBool(cell(row, 'adults_only')),
+    pets_allowed: parseOptionalBool(cell(row, 'pets_allowed')),
+    max_occupancy: parseOptionalInt(cell(row, 'max_occupancy'), 1, 100),
+    min_nights: parseOptionalInt(cell(row, 'min_nights'), 1, 60),
+    seasonal_availability: cell(row, 'seasonal_availability') || cell(row, 'date_status') || null,
+    breakfast_included: parseOptionalBool(cell(row, 'breakfast_included')),
+    breakfast_note: cell(row, 'breakfast_note') || null,
+    additional_fees: splitOtherCosts(cell(row, 'additional_fees')),
+    accessibility_note: cell(row, 'accessibility_note') || null,
+    rate_basis: cell(row, 'rate_basis') || null,
+    rate_source_url,
+    rate_checked_on,
+    source_verification: cell(row, 'source_verification') || null,
+    image_permission_status: cell(row, 'image_permission_status') || null,
+    booking_checks: cell(row, 'booking_checks') || null,
     status: 'draft',
     origin_source: 'catalogue_import',
     source_attribution: cell(row, 'date_source_url') || bookingOrPrice || officialRaw,
-    occurrence,
+    occurrence: isStay ? null : occurrence,
     media_candidate,
     licensed_media,
   }

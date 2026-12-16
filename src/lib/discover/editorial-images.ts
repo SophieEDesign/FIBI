@@ -23,6 +23,7 @@ const CATEGORY_FALLBACK: Record<ExperienceCategory, EditorialImage> = {
   weekend_break: { src: '/editorial/weekend.jpg', alt: 'A calm weekend stay', credit: 'Unsplash' },
   holiday: { src: '/editorial/places/cornwall-coast.jpg', alt: 'A holiday stretch of coastline', credit: 'Wikimedia Commons' },
   experience: { src: '/editorial/adventure.jpg', alt: 'An outdoor adventure', credit: 'Unsplash' },
+  places_to_stay: { src: '/editorial/weekend.jpg', alt: 'A calm place to stay', credit: 'Unsplash' },
 }
 
 const BY_ID: Record<string, EditorialImage> = {
