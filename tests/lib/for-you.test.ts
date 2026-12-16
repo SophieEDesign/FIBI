@@ -17,7 +17,7 @@ function item(overrides: Partial<CatalogueItem> = {}): CatalogueItem {
     roadEstimateReliable: true,
     adultTicketPence: 0,
     childTicketPence: 0,
-    ageRules: { freeUnder: 3, adultFrom: 16 },
+    ageRules: { freeUnderAge: 3, adultFromAge: 16 },
     parkingPence: null,
     foodPencePerPersonPerDay: 1500,
     stayPencePerNight: null,

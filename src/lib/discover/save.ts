@@ -18,6 +18,7 @@ const LEGACY_CATEGORY: Record<ExperienceCategory, string> = {
   weekend_break: 'City',
   holiday: 'Stay',
   experience: 'Activity',
+  places_to_stay: 'Stay',
 }
 
 export function legacyCategory(category: ExperienceCategory): string {

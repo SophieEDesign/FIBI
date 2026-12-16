@@ -45,7 +45,7 @@ Tracked in implementation; update when each ships.
 | 4 | For You | Done (personalised rail + cold start) |
 | 5 | Events architecture | Done (ingest DTO, import API, expiry cron) |
 | 6 | Marketing / analytics | Done (licensed media packs + event wiring) |
-| 7 | Integration tests | In progress |
+| 7 | Integration tests | Done — 200 tests; see PRE_PROMOTE_QA content checklist |
 
 ### Accommodation import note
 

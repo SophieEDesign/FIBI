@@ -478,7 +478,6 @@ export default function QuickSaveForm() {
 
       trackEvent(AnalyticsEvents.experienceSave, {
         platform: payload.platform || 'unknown',
-        has_experience_id: Boolean(payload.experience_id),
       })
 
       setSavedToast(true)
