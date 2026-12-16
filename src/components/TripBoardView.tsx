@@ -6,7 +6,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import CalculateTripForMe from '@/components/CalculateTripForMe'
-import SiteFooter from '@/components/SiteFooter'
 import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
 import { getHostname } from '@/lib/utils'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
@@ -142,128 +141,135 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
   }, [userId, slug])
 
   const placeCount = Number(board.place_count) || items.length
+  const description =
+    board.public_description?.trim() ||
+    'A ready-made board of places worth keeping. Browse what is inside, then add it to your own plans.'
 
   return (
-    <div className="min-h-screen bg-fibi-bg-light flex flex-col">
-      <header className="bg-white/90 border-b border-gray-100 sticky top-0 z-10 backdrop-blur-sm">
-        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
-          <Link href="/" className="text-xl font-semibold text-fibi-text-primary">
-            FIBI
-          </Link>
-          <Link
-            href="/add"
-            className="text-sm font-medium text-fibi-muted hover:text-fibi-text-primary"
-          >
-            Try a save
-          </Link>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8 space-y-6">
+    <div className="bg-aurora">
+      <main className="max-w-[720px] mx-auto w-full px-5 sm:px-8 pt-10 sm:pt-14 pb-16 space-y-8">
         <div>
-          <p className="text-xs font-medium text-fibi-muted uppercase tracking-wide">
-            Travel board
-          </p>
-          <h1 className="text-3xl font-semibold text-fibi-text-primary mt-1">{board.name}</h1>
-          <p className="text-sm text-fibi-muted mt-2">
+          <nav className="text-xs text-mist-faint mb-4" aria-label="Breadcrumb">
+            <Link href="/collections" className="hover:text-mist">
+              Collections
+            </Link>
+            <span aria-hidden> / </span>
+            <span className="text-mist">{board.name}</span>
+          </nav>
+
+          <p className="text-sm font-medium text-sky-300">Ready-made board</p>
+          <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight text-mist">
+            {board.name}
+          </h1>
+          <p className="mt-2 text-sm text-mist-faint">
             {placeCount} place{placeCount === 1 ? '' : 's'}
             {cityHint ? ` in ${cityHint}` : ''}
             {' · '}
             By {board.author_name}
           </p>
-          {board.public_description && (
-            <p className="text-fibi-muted mt-3 leading-relaxed">{board.public_description}</p>
-          )}
+          <p className="mt-4 text-base text-mist-muted leading-relaxed">{description}</p>
+          <p className="mt-3 text-sm text-mist-faint leading-relaxed">
+            This is a collection — a trip board you can adopt. Browse the places below, then keep
+            them in your own plans.
+          </p>
         </div>
 
         {mapped.length > 0 && (
-          <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm bg-white">
+          <div className="rounded-2xl overflow-hidden border border-night-700 bg-night-800">
             <div ref={mapRef} className="w-full h-56 sm:h-72" />
           </div>
         )}
 
-        <ul className="space-y-2">
-          {items.map((item) => {
-            const title = item.title || item.place_name || getHostname(item.url)
-            const loc =
-              item.place_name ||
-              [item.location_city, item.location_country].filter(Boolean).join(', ')
-            return (
-              <li
-                key={item.id}
-                className="bg-white rounded-xl border border-gray-100 p-4 flex gap-3 items-center"
-              >
-                {(item.screenshot_url || item.thumbnail_url) ? (
-                  <img
-                    src={item.screenshot_url || item.thumbnail_url || ''}
-                    alt=""
-                    className="w-14 h-14 rounded-lg object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-lg bg-fibi-blue-light/30 shrink-0" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-fibi-text-primary truncate">{title}</p>
-                  {loc && <p className="text-xs text-fibi-muted truncate mt-0.5">{loc}</p>}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  {item.experience_slug ? (
-                    <Link
-                      href={`/discover/${item.experience_slug}`}
-                      className="text-xs font-medium text-sky-700 hover:underline"
-                    >
-                      Cost & details
-                    </Link>
-                  ) : null}
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-fibi-primary hover:underline"
+        <section className="space-y-3" aria-labelledby="board-places">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="board-places" className="text-lg font-semibold text-mist">
+              Places in this board
+            </h2>
+            <p className="text-xs text-mist-faint">
+              {placeCount} {placeCount === 1 ? 'place' : 'places'}
+            </p>
+          </div>
+
+          {items.length === 0 ? (
+            <p className="text-sm text-mist-muted">No places on this board yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {items.map((item) => {
+                const title = item.title || item.place_name || getHostname(item.url)
+                const loc =
+                  item.place_name ||
+                  [item.location_city, item.location_country].filter(Boolean).join(', ')
+                return (
+                  <li
+                    key={item.id}
+                    className="rounded-xl border border-night-700 bg-night-800/80 p-4 flex gap-3 items-center"
                   >
-                    Open
-                  </a>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+                    {item.screenshot_url || item.thumbnail_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.screenshot_url || item.thumbnail_url || ''}
+                        alt=""
+                        className="w-14 h-14 rounded-lg object-cover shrink-0"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-lg bg-night-700 shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-mist truncate">{title}</p>
+                      {loc ? (
+                        <p className="text-xs text-mist-faint truncate mt-0.5">{loc}</p>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      {item.experience_slug ? (
+                        <Link
+                          href={`/discover/${item.experience_slug}`}
+                          className="text-xs font-medium text-sky-300 hover:text-sky-200"
+                        >
+                          Cost & details
+                        </Link>
+                      ) : null}
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-sky-300 hover:text-sky-200"
+                      >
+                        Open
+                      </a>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
 
         <CalculateTripForMe places={items} source="public_board" />
 
         <div className="pt-1">
-          <ReportOrSuggestEditPanel
-            targetType="board"
-            targetId={board.id}
-            variant="light"
-          />
+          <ReportOrSuggestEditPanel targetType="board" targetId={board.id} variant="dark" />
         </div>
 
-        {error && (
-          <p className="text-sm text-red-600 text-center">{error}</p>
-        )}
+        {error ? <p className="text-sm text-red-300 text-center">{error}</p> : null}
 
-        <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center space-y-3 sticky bottom-4 shadow-md">
-          <p className="text-sm text-fibi-muted">
-            Keep these places in your own plans.
-          </p>
+        <div className="rounded-2xl border border-night-700 bg-night-800/80 p-6 text-center space-y-3 sticky bottom-4">
+          <p className="text-sm text-mist-muted">Keep these places in your own plans.</p>
           <button
             type="button"
             onClick={handleSaveBoard}
             disabled={saving}
-            className="w-full sm:w-auto bg-accent text-white px-8 py-3.5 rounded-full font-medium hover:opacity-95 disabled:opacity-50"
+            className="w-full sm:w-auto inline-flex items-center justify-center h-12 px-8 rounded-full bg-sky-400 text-night-950 text-sm font-medium hover:bg-sky-300 disabled:opacity-50 transition-colors"
           >
             {saving ? 'Adding…' : 'Add this board to my plans'}
           </button>
-          {!userId && (
-            <p className="text-xs text-fibi-muted">
+          {!userId ? (
+            <p className="text-xs text-mist-faint">
               You&apos;ll create an account — it only takes a moment.
             </p>
-          )}
+          ) : null}
         </div>
       </main>
-
-      <SiteFooter showSignIn />
     </div>
   )
 }

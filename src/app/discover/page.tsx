@@ -329,7 +329,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             <div className="flex items-baseline justify-between gap-3 flex-wrap mb-5">
               <div>
                 <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Planned for you</h2>
-                <p className="text-sm text-mist-muted mt-1">Ready-made boards you can add to your own plans.</p>
+                <p className="text-sm text-mist-muted mt-1 max-w-xl">
+                  Ready-made boards — not guides. Open one, then add it to your own plans.
+                </p>
               </div>
               <Link href="/collections" className="text-sm text-sky-300 hover:text-sky-200">
                 See all →
@@ -340,19 +342,25 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 <Link
                   key={board.id}
                   href={`/board/${board.public_slug}`}
-                  className="rounded-[22px] border border-night-700 bg-night-800 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3 min-h-[160px]"
+                  className="rounded-[22px] border border-night-700 bg-night-800 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3 min-h-[180px]"
                 >
                   <div>
-                    <p className="text-xs text-mist-faint">
-                      {board.place_count} {board.place_count === 1 ? 'experience' : 'experiences'}
-                      {board.primary_city ? ` · ${board.primary_city}` : ''}
+                    <p className="text-xs font-medium text-sky-300">Ready-made board</p>
+                    <h3 className="mt-1.5 text-base font-semibold text-mist">{board.name}</h3>
+                    <p className="mt-1.5 text-sm text-mist-muted line-clamp-3 leading-relaxed">
+                      {board.public_description?.trim() ||
+                        'A curated set of places you can add straight into your own plans.'}
                     </p>
-                    <h3 className="mt-1 text-base font-semibold text-mist">{board.name}</h3>
-                    {board.public_description ? (
-                      <p className="mt-1 text-xs text-mist-muted line-clamp-2">{board.public_description}</p>
-                    ) : null}
                   </div>
-                  <p className="text-xs text-mist-faint">By {board.author_name}</p>
+                  <div className="space-y-1">
+                    <p className="text-xs text-mist-faint">
+                      {board.place_count} {board.place_count === 1 ? 'place' : 'places'}
+                      {board.primary_city ? ` · ${board.primary_city}` : ''}
+                      {' · '}
+                      By {board.author_name}
+                    </p>
+                    <p className="text-xs font-medium text-sky-300">Open board →</p>
+                  </div>
                 </Link>
               ))}
             </div>
