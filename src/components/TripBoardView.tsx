@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import CalculateTripForMe from '@/components/CalculateTripForMe'
 import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
+import { boardPlaceImageSrc } from '@/lib/board-place-image'
 import { getHostname } from '@/lib/utils'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
@@ -199,21 +200,18 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                 const loc =
                   item.place_name ||
                   [item.location_city, item.location_country].filter(Boolean).join(', ')
+                const imageSrc = boardPlaceImageSrc(item)
                 return (
                   <li
                     key={item.id}
                     className="rounded-xl border border-night-700 bg-night-800/80 p-4 flex gap-3 items-center"
                   >
-                    {item.screenshot_url || item.thumbnail_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.screenshot_url || item.thumbnail_url || ''}
-                        alt=""
-                        className="w-14 h-14 rounded-lg object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className="w-14 h-14 rounded-lg bg-night-700 shrink-0" />
-                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageSrc}
+                      alt=""
+                      className="w-14 h-14 rounded-lg object-cover shrink-0 bg-night-700"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-mist truncate">{title}</p>
                       {loc ? (

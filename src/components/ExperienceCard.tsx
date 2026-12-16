@@ -1,14 +1,22 @@
 import Link from 'next/link'
 import { formatDuration } from '@/lib/costing/distance'
-import { formatGbp, formatPriceRange } from '@/lib/costing/currency'
+import { formatPriceRange } from '@/lib/costing/currency'
 import { coverForExperience } from '@/lib/discover/editorial-images'
 import { CATEGORY_LABELS, type CatalogueItem, type DiscoverResult, type Verdict } from '@/lib/discover/types'
 import SaveExperienceButton from '@/components/SaveExperienceButton'
 
+function formatScheduleDate(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export function describeSchedule(item: CatalogueItem): string {
   if (item.schedule.type === 'permanent') return 'Any day'
   if (item.schedule.type === 'recurring') return item.schedule.note
-  return item.schedule.end ? `${item.schedule.start} to ${item.schedule.end}` : item.schedule.start
+  const start = formatScheduleDate(item.schedule.start)
+  if (!item.schedule.end || item.schedule.end === item.schedule.start) return start
+  return `${start} – ${formatScheduleDate(item.schedule.end)}`
 }
 
 const VERDICT_COPY: Record<Verdict, { text: string; classes: string } | null> = {
@@ -99,23 +107,7 @@ export default function ExperienceCard({
             <span className="text-mist-muted"> estimated for your party</span>
           </p>
         ) : item.adultTicketPence === 0 ? (
-          <p className="text-sm text-mist-muted">
-            Free to enter
-            {hasOrigin && missing.includes('Road distance')
-              ? ' · travel priced when we can'
-              : !item.roadEstimateReliable
-                ? ' · travel priced when we can'
-                : ''}
-          </p>
-        ) : item.adultTicketPence != null ? (
-          <p className="text-sm text-mist-muted">
-            Adult ticket around {formatGbp(item.adultTicketPence)}
-            {!item.roadEstimateReliable || (hasOrigin && missing.includes('Road distance'))
-              ? ' · ticket shown; travel priced when we can'
-              : ''}
-          </p>
-        ) : item.priceNote ? (
-          <p className="text-sm text-mist-muted line-clamp-2">{item.priceNote}</p>
+          <p className="text-sm text-mist-muted">Free to enter</p>
         ) : (
           <p className="text-sm text-mist-faint">Plan when you&apos;re ready</p>
         )}

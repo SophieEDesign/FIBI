@@ -9,7 +9,7 @@ import {
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Explore guides | FIBI',
+  title: 'Explore guides',
   description: 'Destination guides from FIBI. Save experiences you love into your plans.',
 }
 

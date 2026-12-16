@@ -6,7 +6,7 @@ import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Collections | FIBI',
+  title: 'Collections',
   description:
     'Ready-made trip boards planned for you. Open one and add it to your own plans.',
 }

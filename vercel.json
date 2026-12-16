@@ -8,5 +8,13 @@
       "path": "/api/cron/email-campaigns",
       "schedule": "0 9 * * *"
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "fibi.world" }],
+      "destination": "https://www.fibi.world/:path*",
+      "permanent": true
+    }
   ]
 }

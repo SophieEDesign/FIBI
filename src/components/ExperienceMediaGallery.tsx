@@ -1,4 +1,5 @@
 import type { ExperienceMedia, ExperienceMediaLicense } from '@/types/database'
+import type { EditorialImage } from '@/lib/discover/editorial-images'
 
 const LICENSE_LABELS: Record<ExperienceMediaLicense, string> = {
   fibi_owned: 'FIBI photo',
@@ -21,57 +22,66 @@ function formatCreditLine(media: ExperienceMedia) {
 export default function ExperienceMediaGallery({
   media,
   title,
+  fallback,
 }: {
   media?: ExperienceMedia[]
   title: string
+  /** Used when no licensed experience_media exists yet. */
+  fallback?: EditorialImage | null
 }) {
-  if (!media || media.length === 0) return null
-  const primary = media[0]
+  const primary = media?.[0]
+  const src = primary?.image_url || fallback?.src
+  if (!src) return null
+
+  const alt = primary?.alt_text || fallback?.alt || title
+  const credit = primary ? formatCreditLine(primary) : fallback?.credit || null
+  const licenseLabel = primary
+    ? LICENSE_LABELS[primary.license_type] ?? primary.license_type
+    : null
 
   return (
-    <figure className="mt-6 overflow-hidden rounded-2xl border border-night-700 bg-night-800">
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-night-900">
+    <figure className="overflow-hidden rounded-2xl border border-night-700 bg-night-800">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-night-900 sm:aspect-[21/9]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={primary.image_url}
-          alt={primary.alt_text || title}
-          className="h-full w-full object-cover"
-          loading="eager"
-        />
+        <img src={src} alt={alt} className="h-full w-full object-cover" loading="eager" />
       </div>
-      <figcaption className="px-4 py-2.5 text-xs text-mist-faint flex flex-wrap items-center gap-x-2 gap-y-1">
-        {formatCreditLine(primary) ? (
-          <span>
-            {primary.source_url ? (
-              <a
-                href={primary.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-mist underline-offset-2 hover:underline"
-              >
-                {formatCreditLine(primary)}
-              </a>
-            ) : (
-              formatCreditLine(primary)
-            )}
-          </span>
-        ) : null}
-        <span>
-          {primary.license_url ? (
-            <a
-              href={primary.license_url}
-              target="_blank"
-              rel="license noopener noreferrer"
-              className="hover:text-mist underline-offset-2 hover:underline"
-            >
-              {LICENSE_LABELS[primary.license_type] ?? primary.license_type}
-            </a>
-          ) : (
-            LICENSE_LABELS[primary.license_type] ?? primary.license_type
-          )}
-        </span>
-        {primary.altered_note ? <span>· {primary.altered_note}</span> : null}
-      </figcaption>
+      {(credit || licenseLabel) && (
+        <figcaption className="px-4 py-2.5 text-xs text-mist-faint flex flex-wrap items-center gap-x-2 gap-y-1">
+          {credit ? (
+            <span>
+              {primary?.source_url ? (
+                <a
+                  href={primary.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-mist underline-offset-2 hover:underline"
+                >
+                  {credit}
+                </a>
+              ) : (
+                credit
+              )}
+            </span>
+          ) : null}
+          {licenseLabel ? (
+            <span>
+              {primary?.license_url ? (
+                <a
+                  href={primary.license_url}
+                  target="_blank"
+                  rel="license noopener noreferrer"
+                  className="hover:text-mist underline-offset-2 hover:underline"
+                >
+                  {licenseLabel}
+                </a>
+              ) : (
+                licenseLabel
+              )}
+            </span>
+          ) : null}
+          {primary?.altered_note ? <span>· {primary.altered_note}</span> : null}
+        </figcaption>
+      )}
     </figure>
   )
 }

@@ -1,8 +1,9 @@
 import type { CatalogueItem, ExperienceCategory } from '@/lib/discover/types'
 
 /**
- * Curated, locally hosted Unsplash photography for editorial discovery.
- * Prefer experience_media when present. These are fallbacks / marketing rails only.
+ * Curated photography for editorial discovery.
+ * Prefer experience_media when present. Place-accurate Wikimedia photos where we have them;
+ * category fallbacks are last resort only.
  */
 export type EditorialImage = {
   src: string
@@ -18,14 +19,14 @@ const CATEGORY_FALLBACK: Record<ExperienceCategory, EditorialImage> = {
   event: { src: '/editorial/festival.jpg', alt: 'A lively outdoor event', credit: 'Unsplash' },
   festival: { src: '/editorial/festival.jpg', alt: 'Festival lights and a crowd', credit: 'Unsplash' },
   concert: { src: '/editorial/concert.jpg', alt: 'A concert under stage lights', credit: 'Unsplash' },
-  sport: { src: '/editorial/adventure.jpg', alt: 'An outdoor sporting moment', credit: 'Unsplash' },
+  sport: { src: '/editorial/places/fratton-park.jpg', alt: 'A match-day stadium', credit: 'Wikimedia Commons' },
   weekend_break: { src: '/editorial/weekend.jpg', alt: 'A calm weekend stay', credit: 'Unsplash' },
-  holiday: { src: '/editorial/summer.jpg', alt: 'A holiday stretch of coastline', credit: 'Unsplash' },
+  holiday: { src: '/editorial/places/cornwall-coast.jpg', alt: 'A holiday stretch of coastline', credit: 'Wikimedia Commons' },
   experience: { src: '/editorial/adventure.jpg', alt: 'An outdoor adventure', credit: 'Unsplash' },
 }
 
 const BY_ID: Record<string, EditorialImage> = {
-  // Homepage teasers + hero: place-accurate Wikimedia photos (not generic Unsplash stand-ins).
+  // Place-accurate Wikimedia photos
   'durdle-door': {
     src: '/editorial/places/durdle-door.jpg',
     alt: 'Durdle Door limestone arch on the Dorset coast',
@@ -56,23 +57,63 @@ const BY_ID: Record<string, EditorialImage> = {
     alt: 'Surfers on Fistral Beach in Newquay',
     credit: 'Brian Deegan / Wikimedia Commons (CC BY-SA 2.0)',
   },
+  'brighton-seafront': {
+    src: '/editorial/places/brighton-pier.jpg',
+    alt: 'Brighton Palace Pier on the Sussex coast',
+    credit: 'Arild Vågen / Wikimedia Commons (CC BY-SA 4.0)',
+  },
+  'whitby-fish-and-chips': {
+    src: '/editorial/places/whitby-harbour.jpg',
+    alt: 'Whitby harbour on the North Yorkshire coast',
+    credit: 'derek dye / Wikimedia Commons (CC BY-SA 2.0)',
+  },
+  'cotswolds-village': {
+    src: '/editorial/places/cotswolds-bibury.jpg',
+    alt: 'Arlington Row cottages in Bibury, Cotswolds',
+    credit: 'Saffron Blaze / Wikimedia Commons (CC BY-SA 3.0)',
+  },
+  'warner-studio-tour': {
+    src: '/editorial/places/leavesden-studio.jpg',
+    alt: 'A set piece from the Warner Bros. Studio Tour London',
+    credit: 'Wikimedia Commons (CC licensed)',
+  },
+  'cornwall-week': {
+    src: '/editorial/places/cornwall-coast.jpg',
+    alt: 'Kynance Cove on the Cornish coast',
+    credit: 'Wikimedia Commons (CC licensed)',
+  },
+  'winter-wonderland': {
+    src: '/editorial/places/hyde-park-winter.jpg',
+    alt: 'Festive lights at Hyde Park Winter Wonderland',
+    credit: 'Garry Knight / Wikimedia Commons (CC BY-SA 2.0)',
+  },
+  'notting-hill-carnival': {
+    src: '/editorial/places/notting-hill-carnival.jpg',
+    alt: 'Costumes and colour at Notting Hill Carnival',
+    credit: 'David Sedlecký / Wikimedia Commons (CC BY-SA 4.0)',
+  },
+  'fratton-park-match': {
+    src: '/editorial/places/fratton-park.jpg',
+    alt: 'Fratton Park football ground in Portsmouth',
+    credit: 'Wikimedia Commons / Geograph (CC BY-SA)',
+  },
+  'disneyland-paris': {
+    src: '/editorial/places/disneyland-paris.jpg',
+    alt: 'Disneyland Park in Paris',
+    credit: 'flightlog / Wikimedia Commons (CC BY 2.0)',
+  },
+  'edinburgh-weekend': {
+    src: '/editorial/places/edinburgh-fringe.jpg',
+    alt: "Edinburgh's Old Town during festival season",
+    credit: 'Brad Fergie / Wikimedia Commons (CC BY-SA 3.0)',
+  },
   'new-forest': { src: '/editorial/forest.jpg', alt: 'Sunlight through ancient woodland', credit: 'Unsplash' },
-  'brighton-seafront': { src: '/editorial/pier.jpg', alt: 'A bright pier by the sea', credit: 'Unsplash' },
-  'cotswolds-village': { src: '/editorial/village.jpg', alt: 'Honey-stone village streets', credit: 'Unsplash' },
   stonehenge: { src: '/editorial/stones.jpg', alt: 'Standing stones in open countryside', credit: 'Unsplash' },
-  'warner-studio-tour': { src: '/editorial/city.jpg', alt: 'A day out with a cinematic feel', credit: 'Unsplash' },
-  'whitby-fish-and-chips': { src: '/editorial/pier.jpg', alt: 'A harbour town by the sea', credit: 'Unsplash' },
-  'edinburgh-weekend': { src: '/editorial/places/edinburgh-fringe.jpg', alt: 'Edinburgh’s Old Town during festival season', credit: 'Brad Fergie / Wikimedia Commons (CC BY-SA 3.0)' },
   'lake-district-weekend': { src: '/editorial/lakes.jpg', alt: 'A still lake among mountains', credit: 'Unsplash' },
   'pembrokeshire-camping': { src: '/editorial/camping.jpg', alt: 'Camping under open skies', credit: 'Unsplash' },
   'snowdonia-walk': { src: '/editorial/adventure.jpg', alt: 'A mountain path above the clouds', credit: 'Unsplash' },
   'eden-project': { src: '/editorial/forest.jpg', alt: 'Lush planted biomes and gardens', credit: 'Unsplash' },
-  'cornwall-week': { src: '/editorial/summer.jpg', alt: 'A Cornish week by the sea', credit: 'Unsplash' },
-  'winter-wonderland': { src: '/editorial/winter.jpg', alt: 'Festive lights on a winter evening', credit: 'Unsplash' },
-  'notting-hill-carnival': { src: '/editorial/celebrate.jpg', alt: 'Colourful carnival celebrations', credit: 'Unsplash' },
-  'fratton-park-match': { src: '/editorial/celebrate.jpg', alt: 'Match-day atmosphere', credit: 'Unsplash' },
   'o2-concert': { src: '/editorial/concert.jpg', alt: 'A big arena concert', credit: 'Unsplash' },
-  'disneyland-paris': { src: '/editorial/family.jpg', alt: 'A family day out full of wonder', credit: 'Unsplash' },
 }
 
 export function coverForExperience(item: Pick<CatalogueItem, 'id' | 'category' | 'title' | 'media'>): EditorialImage {
@@ -115,7 +156,7 @@ export const MOOD_TILES: Array<{
     id: 'celebrate',
     title: 'Celebrate',
     href: '/discover?category=festival',
-    image: { src: '/editorial/celebrate.jpg', alt: 'A celebration with lights', credit: 'Unsplash' },
+    image: { src: '/editorial/festival.jpg', alt: 'A celebration with lights', credit: 'Unsplash' },
   },
   {
     id: 'escape',
@@ -135,7 +176,11 @@ export const SEASON_TILES: Array<{
     id: 'winter',
     title: 'Winter experiences',
     href: '/discover?category=event',
-    image: { src: '/editorial/winter.jpg', alt: 'A winter city evening', credit: 'Unsplash' },
+    image: {
+      src: '/editorial/places/hyde-park-winter.jpg',
+      alt: 'Festive lights on a winter evening',
+      credit: 'Garry Knight / Wikimedia Commons (CC BY-SA 2.0)',
+    },
   },
   {
     id: 'festival',
@@ -153,7 +198,11 @@ export const SEASON_TILES: Array<{
     id: 'summer',
     title: 'Summer dreaming',
     href: '/discover?category=day_out',
-    image: { src: '/editorial/summer.jpg', alt: 'Long summer days by the water', credit: 'Unsplash' },
+    image: {
+      src: '/editorial/places/cornwall-coast.jpg',
+      alt: 'Long summer days by the water',
+      credit: 'Wikimedia Commons (CC licensed)',
+    },
   },
 ]
 
@@ -169,7 +218,11 @@ export const ADVENTURE_PANELS: Array<{
     title: 'Discover hidden gems',
     body: 'Somewhere you never knew existed.',
     href: '/travel-guides',
-    image: { src: '/editorial/village.jpg', alt: 'A quiet village waiting to be found', credit: 'Unsplash' },
+    image: {
+      src: '/editorial/places/hidden-gems-village.jpg',
+      alt: 'A quiet Cotswolds village waiting to be found',
+      credit: 'Saffron Blaze / Wikimedia Commons (CC BY-SA 3.0)',
+    },
   },
   {
     id: 'memories',

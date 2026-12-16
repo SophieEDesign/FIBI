@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl()
-  const title = 'Explore guides | FIBI'
+  const title = 'Explore guides'
   const description =
     'Destination guides from FIBI. Save the experiences you love straight into your own plans.'
 

@@ -28,23 +28,21 @@ export default function CookieConsentBar() {
     <div
       role="dialog"
       aria-label="Cookie consent"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-indigo-900 text-white px-4 py-4 shadow-soft-md"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-night-700 bg-night-950/95 backdrop-blur-md text-mist px-4 py-2.5 shadow-soft-md"
     >
-      <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <p className="text-sm text-white/80">
-          We use cookies and local storage to keep you signed in and to remember your preferences.
-          We do not use advertising or tracking cookies. See our{' '}
-          <Link href="/privacy" className="underline hover:no-underline text-white font-medium">
-            Privacy Policy
-          </Link>{' '}
-          for details.
+      <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+        <p className="text-[12px] sm:text-sm text-mist-muted leading-snug">
+          We use cookies to keep you signed in. No ads or tracking.{' '}
+          <Link href="/privacy" className="underline hover:no-underline text-mist font-medium">
+            Privacy
+          </Link>
         </p>
         <button
           type="button"
           onClick={accept}
-          className="shrink-0 px-5 py-2.5 bg-accent text-white text-sm font-medium rounded-full hover:bg-accent-hover transition-colors duration-fast focus:outline-none focus:shadow-[var(--focus-ring)]"
+          className="shrink-0 h-8 px-3.5 bg-sky-400 text-night-950 text-xs font-medium rounded-full hover:bg-sky-300 transition-colors"
         >
-          Accept
+          OK
         </button>
       </div>
     </div>

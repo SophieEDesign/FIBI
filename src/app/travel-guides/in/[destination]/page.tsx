@@ -17,12 +17,12 @@ export async function generateMetadata({
 
   if (!hub) {
     return {
-      title: 'Explore guides | FIBI',
+      title: 'Explore guides',
       robots: { index: false },
     }
   }
 
-  const title = `Explore guides: ${hub.label} | FIBI`
+  const title = `Explore guides: ${hub.label}`
   const description = `FIBI travel guides for ${hub.label}. Save places into your own plans.`
   const url = `${siteUrl}/travel-guides/in/${hub.slug}`
 

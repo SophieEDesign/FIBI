@@ -114,7 +114,15 @@ export default function LandingPage({
                 Discover new experiences, save what inspires you and turn your ideas into real-life plans.
               </p>
             </div>
-            <div id="search" className="mt-6 sm:mt-8 max-w-[560px] scroll-mt-24 rounded-[22px] border border-night-700/80 bg-night-800/50 backdrop-blur p-3.5 sm:p-4">
+          </div>
+          <div className="mt-8 sm:mt-10">
+            <HeroExperienceCarousel />
+          </div>
+          <div className="max-w-[1180px] mx-auto px-5 sm:px-8 mt-8 sm:mt-10 pb-14 sm:pb-24">
+            <div
+              id="search"
+              className="max-w-[560px] scroll-mt-24 rounded-[22px] border border-night-700/80 bg-night-800/50 backdrop-blur p-3.5 sm:p-4"
+            >
               <HeroDiscoverSearch />
               <p className="mt-3 text-[13px] text-mist-muted">
                 Free. No account needed to explore.{' '}
@@ -123,9 +131,6 @@ export default function LandingPage({
                 </Link>
               </p>
             </div>
-          </div>
-          <div className="mt-10 sm:mt-14 pb-14 sm:pb-24">
-            <HeroExperienceCarousel />
           </div>
         </section>
 
@@ -307,7 +312,7 @@ export default function LandingPage({
                     />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/editorial/village.jpg" alt={g.title} className="absolute inset-0 h-full w-full object-cover" />
+                    <img src="/editorial/places/cotswolds-bibury.jpg" alt={g.title} className="absolute inset-0 h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/40 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-5">
@@ -324,7 +329,7 @@ export default function LandingPage({
               className="block overflow-hidden rounded-[22px] border border-night-700 min-h-[220px] relative"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/editorial/village.jpg" alt="A quiet village street for travel inspiration" className="absolute inset-0 h-full w-full object-cover" />
+              <img src="/editorial/places/cotswolds-bibury.jpg" alt="A quiet Cotswolds village for travel inspiration" className="absolute inset-0 h-full w-full object-cover" />
               <div className="absolute inset-0 bg-night-950/55" />
               <div className="absolute inset-x-0 bottom-0 p-6">
                 <h3 className="text-lg font-semibold">Browse the FIBI guides</h3>
@@ -396,11 +401,7 @@ export default function LandingPage({
               </Link>
             </div>
           </div>
-          <p>
-            Featured place photos are from Wikimedia Commons (credited per image). Other editorial shots may still use
-            licensed Unsplash placeholders until FIBI-owned images are uploaded in admin. Prices are estimates, not live
-            quotes.
-          </p>
+          <p>Featured place photos are from Wikimedia Commons (credited per image). Prices are estimates, not live quotes.</p>
         </div>
       </footer>
 
