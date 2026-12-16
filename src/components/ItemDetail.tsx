@@ -497,9 +497,14 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
         .maybeSingle()
       tripPosition = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
     }
+    const tripChanged = itineraryId !== (item.itinerary_id || null)
     const { error } = await supabase
       .from('saved_items')
-      .update({ itinerary_id: itineraryId, trip_position: tripPosition })
+      .update({
+        itinerary_id: itineraryId,
+        trip_position: tripPosition,
+        ...(tripChanged ? { planned_date: null } : {}),
+      })
       .eq('id', item.id)
     if (error) {
       console.error('Error updating trip:', error)

@@ -4,6 +4,35 @@ import { UNPLANNED_DAY, itemDayKey, sortTripPlacesByDay, type TripDayKey } from 
 
 type SetItems = (updater: (prev: SavedItem[]) => SavedItem[]) => void
 
+/**
+ * Remove a place from its trip. Keeps the saved place; clears trip, board order, and day.
+ * Pass remainingOrdered (other places still on the trip) to renumber trip_position.
+ */
+export async function removePlaceFromTrip(opts: {
+  supabase: SupabaseClient
+  itemId: string
+  remainingOrdered?: SavedItem[]
+}): Promise<{ error: Error | null }> {
+  const { supabase, itemId, remainingOrdered } = opts
+  try {
+    const { error } = await supabase
+      .from('saved_items')
+      .update({ itinerary_id: null, trip_position: null, planned_date: null })
+      .eq('id', itemId)
+    if (error) {
+      return { error: new Error(error.message) }
+    }
+
+    if (remainingOrdered && remainingOrdered.length > 0) {
+      const { error: posError } = await persistTripPositions(supabase, remainingOrdered)
+      if (posError) return { error: posError }
+    }
+    return { error: null }
+  } catch (err) {
+    return { error: err instanceof Error ? err : new Error('Failed to remove from trip') }
+  }
+}
+
 /** Persist trip_position for a full ordered list of trip places. Batched with Promise.all. */
 export async function persistTripPositions(
   supabase: SupabaseClient,

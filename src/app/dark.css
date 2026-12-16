@@ -83,7 +83,8 @@
 [data-theme="dark"] .shadow-soft-md,
 [data-theme="dark"] .shadow-md { box-shadow: 0 4px 16px -4px rgba(0, 0, 0, .45); }
 
-[data-theme="dark"] .bg-brand-soft {
+[data-theme="dark"] .bg-brand-soft,
+[data-theme="dark"] .bg-fibi-brand-soft {
   background-image: linear-gradient(135deg, #1A1A38 0%, #26264C 55%, #393964 100%);
 }
 

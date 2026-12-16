@@ -7,11 +7,14 @@ import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
 import { createClient } from '@/lib/supabase/client'
+import { removePlaceFromTrip } from '@/lib/trip-place-writes'
 
 interface PlaceDetailDrawerProps {
   item: SavedItem
   onClose: () => void
   onItemUpdate?: (item: SavedItem) => void
+  /** Other places still on this trip, in board order — used to renumber after remove. */
+  tripPlacesRemaining?: SavedItem[]
   isMobile: boolean
   readOnly?: boolean
 }
@@ -20,12 +23,14 @@ export default function PlaceDetailDrawer({
   item,
   onClose,
   onItemUpdate,
+  tripPlacesRemaining,
   isMobile,
   readOnly = false,
 }: PlaceDetailDrawerProps) {
   const [notesValue, setNotesValue] = useState(item.notes ?? '')
   const [visited, setVisited] = useState(Boolean(item.visited))
   const [savingNotes, setSavingNotes] = useState(false)
+  const [removingFromTrip, setRemovingFromTrip] = useState(false)
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const visitedRef = useRef(visited)
   visitedRef.current = visited
@@ -39,6 +44,7 @@ export default function PlaceDetailDrawer({
       : item.location_city || item.location_country) ||
     null
   const canEdit = !readOnly && !!onItemUpdate
+  const onTrip = Boolean(item.itinerary_id)
 
   useEffect(() => {
     setNotesValue(item.notes ?? '')
@@ -93,6 +99,36 @@ export default function PlaceDetailDrawer({
       console.error('Error saving visited:', err)
       setVisited(!next)
     }
+  }
+
+  const handleRemoveFromTrip = async () => {
+    if (!canEdit || !onTrip || removingFromTrip) return
+    if (!confirm('Remove from this trip? It stays in your saved places.')) return
+
+    setRemovingFromTrip(true)
+    const remaining =
+      tripPlacesRemaining?.filter((p) => p.id !== item.id) ??
+      undefined
+    const { error } = await removePlaceFromTrip({
+      supabase,
+      itemId: item.id,
+      remainingOrdered: remaining,
+    })
+    setRemovingFromTrip(false)
+
+    if (error) {
+      console.error('Error removing from trip:', error)
+      alert("That didn't work. Try again.")
+      return
+    }
+
+    onItemUpdate?.({
+      ...item,
+      itinerary_id: null,
+      trip_position: null,
+      planned_date: null,
+    })
+    onClose()
   }
 
   const hasPlatformName = item.platform && item.platform !== 'Other'
@@ -261,6 +297,16 @@ export default function PlaceDetailDrawer({
           >
             View full details
           </Link>
+          {canEdit && onTrip ? (
+            <button
+              type="button"
+              onClick={handleRemoveFromTrip}
+              disabled={removingFromTrip}
+              className="block w-full text-center text-sm font-medium text-gray-500 hover:text-gray-800 disabled:opacity-50"
+            >
+              {removingFromTrip ? 'Removing…' : 'Remove from trip'}
+            </button>
+          ) : null}
         </div>
       </div>
     </>

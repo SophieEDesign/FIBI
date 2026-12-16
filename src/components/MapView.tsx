@@ -218,9 +218,11 @@ export default function MapView() {
 
     setSavingCalendar(true)
     try {
+      const tripChanged = calendarModalItineraryId !== (selectedItem.itinerary_id || null)
       const updateData: {
         itinerary_id: string | null
         trip_position: number | null
+        planned_date?: string | null
       } = {
         itinerary_id: calendarModalItineraryId,
         trip_position: null,
@@ -237,6 +239,10 @@ export default function MapView() {
         updateData.trip_position = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
       }
 
+      if (tripChanged) {
+        updateData.planned_date = null
+      }
+
       const { error } = await supabase
         .from('saved_items')
         .update(updateData)
@@ -251,6 +257,7 @@ export default function MapView() {
                 ...item,
                 itinerary_id: calendarModalItineraryId || null,
                 trip_position: updateData.trip_position ?? null,
+                ...(tripChanged ? { planned_date: null } : {}),
               }
             : item
         )
@@ -260,13 +267,14 @@ export default function MapView() {
         ...selectedItem,
         itinerary_id: calendarModalItineraryId || null,
         trip_position: updateData.trip_position ?? null,
+        ...(tripChanged ? { planned_date: null } : {}),
       })
 
       setShowCalendarModal(false)
       setCalendarModalItineraryId(null)
     } catch (error) {
       console.error('Error saving trip assignment:', error)
-      alert('Failed to save trip assignment. Please try again.')
+      alert("That didn't work. Try again.")
     } finally {
       setSavingCalendar(false)
     }
@@ -1010,6 +1018,10 @@ function MapAddToTripModal({
   onClose,
   saving,
 }: MapAddToTripModalProps) {
+  const alreadyOnTrip = Boolean(item.itinerary_id)
+  const removingFromTrip = alreadyOnTrip && !selectedItineraryId
+  const modalTitle = alreadyOnTrip ? 'Change trip' : 'Add to trip'
+  const saveLabel = removingFromTrip ? 'Remove from trip' : 'Save'
   const [showCreateItinerary, setShowCreateItinerary] = useState(false)
   const [newItineraryName, setNewItineraryName] = useState('')
   const [creatingItinerary, setCreatingItinerary] = useState(false)
@@ -1070,7 +1082,7 @@ function MapAddToTripModal({
       <div className="bg-white rounded-t-2xl md:rounded-2xl max-w-md w-full max-h-[90vh] overflow-hidden shadow-xl flex flex-col">
         <div className="p-5 border-b border-gray-200 flex items-center justify-between">
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-gray-900">Add to Trip</h2>
+            <h2 className="text-lg font-semibold text-gray-900">{modalTitle}</h2>
             <p className="text-sm text-gray-600 mt-1 line-clamp-1">{displayTitle}</p>
           </div>
           <button
@@ -1157,7 +1169,7 @@ function MapAddToTripModal({
               disabled={saving}
               className="flex-1 bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? (removingFromTrip ? 'Removing…' : 'Saving…') : saveLabel}
             </button>
           </div>
         </div>

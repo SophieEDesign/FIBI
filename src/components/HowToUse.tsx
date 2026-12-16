@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import HowToShareGuide from '@/components/HowToShareGuide'
 import { useIsIos } from '@/lib/useIsIos'
 
 export default function HowToUse() {
@@ -20,6 +21,17 @@ export default function HowToUse() {
 
         {/* Main Content */}
         <div className="space-y-12">
+          {/* Visual guide */}
+          <section>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">
+              See how sharing works
+            </h2>
+            <p className="text-gray-600 mb-5 max-w-2xl">
+              From TikTok, Instagram, or Maps — share a place into Fibi and it lands in your list.
+            </p>
+            <HowToShareGuide variant="video" />
+          </section>
+
           {/* Introduction */}
           <section>
             <p className="text-gray-700 leading-relaxed mb-6">

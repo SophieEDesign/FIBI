@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import HowToShareGuide from '@/components/HowToShareGuide'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
 import { FIBI_WELCOME_DISMISSED_EVENT } from '@/components/InstallNudge'
 import { useIsIos } from '@/lib/useIsIos'
@@ -87,6 +88,8 @@ export default function SharingTutorial() {
           <p className="text-secondary">
             Save places from TikTok or Instagram, then organise them into trips when you&apos;re ready.
           </p>
+
+          <HowToShareGuide variant="gif" />
 
           <div className="space-y-4">
             <h3 className="text-lg font-medium text-charcoal">Save a place</h3>

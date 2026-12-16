@@ -37,6 +37,7 @@ import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
 import { validateTripDates } from '@/lib/trip-days'
+import { removePlaceFromTrip } from '@/lib/trip-place-writes'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 
@@ -261,6 +262,35 @@ export default function CalendarView({
     } catch (err) {
       console.error('Error toggling', field, err)
     }
+  }
+
+  const handleRemovePlaceFromTrip = async (item: SavedItem) => {
+    if (!confirm('Remove from this trip? It stays in your saved places.')) return
+
+    const remaining = tripPlacesOrdered.filter((p) => p.id !== item.id)
+    const { error } = await removePlaceFromTrip({
+      supabase,
+      itemId: item.id,
+      remainingOrdered: remaining,
+    })
+    if (error) {
+      console.error('Error removing from trip:', error)
+      alert("That didn't work. Try again.")
+      return
+    }
+
+    setItems((prev) => {
+      const next = prev.map((i) =>
+        i.id === item.id
+          ? { ...i, itinerary_id: null, trip_position: null, planned_date: null }
+          : i
+      )
+      return next.map((i) => {
+        const pos = remaining.findIndex((r) => r.id === i.id)
+        return pos === -1 ? i : { ...i, trip_position: pos }
+      })
+    })
+    setSelectedItem((prev) => (prev?.id === item.id ? null : prev))
   }
 
   const loadCollaboratorsForItineraries = async (itineraryIds: string[]) => {
@@ -2096,6 +2126,7 @@ export default function CalendarView({
                         draggedItem={draggedItem}
                         onSelect={(item) => setSelectedItem(item)}
                         onToggleIcon={handleToggleIcon}
+                        onRemoveFromTrip={handleRemovePlaceFromTrip}
                         onThumbnailPersisted={(itemId, thumbnailUrl) => {
                           setItems((prev) =>
                             prev.map((it) =>
@@ -2446,8 +2477,22 @@ export default function CalendarView({
           <PlaceDetailDrawer
             item={selectedItem}
             onClose={() => setSelectedItem(null)}
+            tripPlacesRemaining={tripPlacesOrdered.filter((p) => p.id !== selectedItem.id)}
             onItemUpdate={(updated) => {
-              setItems((prev) => prev.map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
+              setItems((prev) => {
+                const next = prev.map((i) => (i.id === updated.id ? { ...i, ...updated } : i))
+                // After leaving a trip, keep remaining board order contiguous.
+                if (updated.itinerary_id == null && selectedItem.itinerary_id) {
+                  const remaining = next
+                    .filter((i) => i.itinerary_id === selectedItem.itinerary_id)
+                    .sort((a, b) => (a.trip_position ?? 1e9) - (b.trip_position ?? 1e9))
+                  return next.map((i) => {
+                    const pos = remaining.findIndex((r) => r.id === i.id)
+                    return pos === -1 ? i : { ...i, trip_position: pos }
+                  })
+                }
+                return next
+              })
               setSelectedItem((prev) => (prev?.id === updated.id ? { ...prev, ...updated } : prev))
             }}
             isMobile={isMobile}
@@ -2914,6 +2959,7 @@ interface MoodboardGridProps {
   draggedItem: SavedItem | null
   onSelect: (item: SavedItem) => void
   onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
+  onRemoveFromTrip: (item: SavedItem) => void
   onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
   isMobile: boolean
 }
@@ -2929,6 +2975,7 @@ function MoodboardGrid({
   draggedItem,
   onSelect,
   onToggleIcon,
+  onRemoveFromTrip,
   onThumbnailPersisted,
   isMobile,
 }: MoodboardGridProps) {
@@ -2947,6 +2994,7 @@ function MoodboardGrid({
               isDragging={activeId === item.id}
               onSelect={() => onSelect(item)}
               onToggleIcon={onToggleIcon}
+              onRemoveFromTrip={() => onRemoveFromTrip(item)}
               onThumbnailPersisted={onThumbnailPersisted}
               isMobile={isMobile}
             />
@@ -2972,6 +3020,7 @@ function MoodboardGrid({
                   isDragging={activeId === item.id}
                   onSelect={() => onSelect(item)}
                   onToggleIcon={onToggleIcon}
+                  onRemoveFromTrip={() => onRemoveFromTrip(item)}
                   onThumbnailPersisted={onThumbnailPersisted}
                   isMobile={isMobile}
                 />
@@ -2998,6 +3047,7 @@ interface MoodboardCardProps {
   isDragging: boolean
   onSelect: () => void
   onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
+  onRemoveFromTrip: () => void
   onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
   isMobile: boolean
 }
@@ -3007,6 +3057,7 @@ function MoodboardCard({
   isDragging,
   onSelect,
   onToggleIcon,
+  onRemoveFromTrip,
   onThumbnailPersisted,
   isMobile,
 }: MoodboardCardProps) {
@@ -3075,6 +3126,21 @@ function MoodboardCard({
             />
           </div>
         )}
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onRemoveFromTrip()
+          }}
+          className="absolute top-2 left-2 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-black/40 text-white hover:bg-black/55 transition-colors duration-200"
+          aria-label="Remove from trip"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
         {/* Card state icons: planned (tick) and liked (heart) - always visible, subtle when off */}
         <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
           <button

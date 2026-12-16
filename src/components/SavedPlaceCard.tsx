@@ -257,7 +257,7 @@ export default function SavedPlaceCard({
               type="button"
               onClick={onAddToTrip}
               className="rounded-full p-1.5 text-[color:var(--text-tertiary)] transition-colors duration-fast hover:text-[color:var(--text-secondary)]"
-              aria-label="Add to trip"
+              aria-label={item.itinerary_id ? 'Change trip' : 'Add to trip'}
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path

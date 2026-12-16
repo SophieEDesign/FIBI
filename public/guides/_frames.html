@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>FIBI how-to screenshot frames</title>
+  <style>
+    :root {
+      --sky: #0ea5e9;
+      --sky-dark: #0284c7;
+      --sky-soft: #e0f2fe;
+      --charcoal: #171717;
+      --secondary: #5c574c;
+      --border: #e5e5e5;
+      --bg: #fafafa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #111;
+      padding: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+    .phone {
+      width: 390px;
+      height: 844px;
+      background: #fff;
+      border-radius: 40px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 0 10px #1a1a1a, 0 0 0 12px #333;
+      flex-shrink: 0;
+    }
+    .notch {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 120px;
+      height: 28px;
+      background: #1a1a1a;
+      border-radius: 20px;
+      z-index: 20;
+    }
+    .status {
+      height: 54px;
+      padding: 14px 28px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--charcoal);
+    }
+    .screen {
+      height: calc(100% - 54px);
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+    .topbar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.92);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 17px;
+      color: var(--charcoal);
+      letter-spacing: -0.02em;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 8px; }
+    .tabs {
+      margin-top: auto;
+      height: 64px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: rgba(255,255,255,0.94);
+      padding-bottom: 8px;
+    }
+    .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      color: #8a857a;
+    }
+    .tab.active { color: var(--sky); font-weight: 600; }
+    .tab svg { width: 20px; height: 20px; }
+    .content { flex: 1; overflow: hidden; padding: 16px; background: var(--bg); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--sky);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      gap: 6px;
+    }
+    .btn.ghost {
+      background: #fff;
+      color: var(--charcoal);
+      border: 1px solid var(--border);
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(16,16,40,0.06);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--sky-soft);
+      color: var(--sky-dark);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .caption-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 84px;
+      background: rgba(23,23,23,0.88);
+      color: #fff;
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.35;
+      z-index: 15;
+    }
+    .caption-bar strong { display: block; font-size: 13px; opacity: 0.75; margin-bottom: 2px; font-weight: 500; }
+
+    /* Frame 1 — social share */
+    .ig {
+      background: #000;
+      color: #fff;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .ig-top {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 999px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6);
+    }
+    .ig-photo {
+      flex: 1;
+      background:
+        linear-gradient(180deg, transparent 50%, rgba(0,0,0,0.45)),
+        url('/landing/praia-da-ursa.jpg') center/cover;
+      position: relative;
+    }
+    .ig-actions {
+      display: flex;
+      gap: 18px;
+      padding: 14px 16px 8px;
+      font-size: 13px;
+      align-items: center;
+    }
+    .ig-actions .share-hit {
+      margin-left: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: var(--sky);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 0 6px rgba(14,165,233,0.35);
+    }
+    .ig-caption { padding: 0 16px 20px; font-size: 13px; line-height: 1.4; color: #ddd; }
+
+    /* Frame 2 — share sheet */
+    .sheet-bg {
+      background:
+        linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0.55)),
+        url('/landing/praia-da-ursa.jpg') center/cover;
+      height: 100%;
+      position: relative;
+    }
+    .sheet {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      background: #f2f2f7;
+      border-radius: 28px 28px 0 0;
+      padding: 10px 16px 28px;
+    }
+    .sheet-handle {
+      width: 36px; height: 5px; border-radius: 999px; background: #c7c7cc;
+      margin: 4px auto 14px;
+    }
+    .sheet-row {
+      display: flex;
+      gap: 14px;
+      overflow: hidden;
+      padding-bottom: 16px;
+    }
+    .sheet-app {
+      width: 64px;
+      text-align: center;
+      font-size: 11px;
+      color: #3a3a3c;
+    }
+    .sheet-icon {
+      width: 56px; height: 56px; border-radius: 14px;
+      margin: 0 auto 6px;
+      display: grid; place-items: center;
+      font-weight: 700; color: #fff; font-size: 18px;
+    }
+    .sheet-icon.fibi {
+      background: #101028;
+      box-shadow: 0 0 0 3px var(--sky);
+      position: relative;
+    }
+    .sheet-icon.fibi img { width: 36px; height: 36px; }
+    .sheet-icon.msg { background: #34c759; }
+    .sheet-icon.mail { background: #007aff; }
+    .sheet-icon.copy { background: #8e8e93; }
+    .sheet-list {
+      background: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .sheet-item {
+      padding: 14px 16px;
+      border-bottom: 1px solid #e5e5ea;
+      font-size: 16px;
+      color: #007aff;
+    }
+    .sheet-item:last-child { border-bottom: none; }
+    .sheet-item.muted { color: #3a3a3c; }
+    .sheet-item.hi {
+      background: var(--sky-soft);
+      font-weight: 600;
+      color: var(--sky-dark);
+    }
+
+    /* Frame 3 — paste / save in Fibi */
+    .hero-title {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--charcoal);
+      margin-bottom: 6px;
+    }
+    .hero-sub { font-size: 14px; color: var(--secondary); margin-bottom: 16px; line-height: 1.45; }
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .input {
+      height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      padding: 0 12px;
+      font-size: 14px;
+      color: var(--charcoal);
+      background: #fff;
+      display: flex;
+      align-items: center;
+    }
+    .input.filled { border-color: var(--sky); color: var(--secondary); font-size: 13px; }
+    .steps { margin-top: 18px; display: grid; gap: 10px; }
+    .step {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--secondary);
+      align-items: start;
+    }
+    .num {
+      width: 22px; height: 22px; border-radius: 999px;
+      background: var(--sky-soft); color: var(--sky-dark);
+      font-size: 11px; font-weight: 700;
+      display: grid; place-items: center;
+    }
+
+    /* Frame 4 — saved places */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8a857a;
+      margin-bottom: 10px;
+    }
+    .place-card .media {
+      height: 160px;
+      background: url('/landing/praia-da-ursa.jpg') center/cover;
+      position: relative;
+    }
+    .place-card .badge {
+      position: absolute;
+      left: 10px; top: 10px;
+      background: rgba(255,255,255,0.86);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--charcoal);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 999px; background: #f59e0b; }
+    .place-card .body { padding: 12px 14px 14px; }
+    .place-card h3 {
+      font-size: 16px; font-weight: 600; letter-spacing: -0.02em;
+      color: var(--charcoal); margin-bottom: 4px;
+    }
+    .place-card p { font-size: 13px; color: var(--secondary); }
+    .toast {
+      position: absolute;
+      left: 20px; right: 20px; top: 72px;
+      background: #101028;
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 12;
+      box-shadow: 0 12px 30px rgba(16,16,40,0.28);
+    }
+    .toast .check {
+      width: 22px; height: 22px; border-radius: 999px;
+      background: var(--sky); display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- 1: Find + Share -->
+  <div class="phone" id="frame-1" data-caption="Find something you like">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>●●●● 5G</span></div>
+    <div class="screen">
+      <div class="ig">
+        <div class="ig-top">
+          <div class="avatar"></div>
+          <div>placesworthseeing</div>
+        </div>
+        <div class="ig-photo"></div>
+        <div class="ig-actions">
+          <svg width="26" height="26" fill="none" stroke="#fff" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+          <svg width="26" height="26" fill="none" stroke="#fff" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+          <div class="share-hit" aria-label="Share">
+            <svg width="20" height="20" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </div>
+        </div>
+        <div class="ig-caption"><strong style="color:#fff">placesworthseeing</strong> Hidden cove near Lisbon — save this for a slow afternoon.</div>
+      </div>
+      <div class="caption-bar"><strong>Step 1</strong>Find a place on TikTok or Instagram, then tap Share.</div>
+    </div>
+  </div>
+
+  <!-- 2: Share sheet / copy -->
+  <div class="phone" id="frame-2" data-caption="Share or copy the link">
+    <div class="notch"></div>
+    <div class="status" style="color:#fff"><span>9:41</span><span>●●●● 5G</span></div>
+    <div class="screen">
+      <div class="sheet-bg">
+        <div class="sheet">
+          <div class="sheet-handle"></div>
+          <div class="sheet-row">
+            <div class="sheet-app">
+              <div class="sheet-icon msg">M</div>
+              Messages
+            </div>
+            <div class="sheet-app">
+              <div class="sheet-icon mail">✉</div>
+              Mail
+            </div>
+            <div class="sheet-app">
+              <div class="sheet-icon fibi"><img src="/icon-192.png" alt="Fibi" /></div>
+              Fibi
+            </div>
+            <div class="sheet-app">
+              <div class="sheet-icon copy">⎘</div>
+              Copy
+            </div>
+          </div>
+          <div class="sheet-list">
+            <div class="sheet-item hi">Copy Link</div>
+            <div class="sheet-item muted">Add to Reading List</div>
+            <div class="sheet-item muted">Save to Files</div>
+          </div>
+        </div>
+      </div>
+      <div class="caption-bar"><strong>Step 2</strong>Choose Fibi — or Copy Link on iPhone.</div>
+    </div>
+  </div>
+
+  <!-- 3: Paste in Fibi -->
+  <div class="phone" id="frame-3" data-caption="Paste into Fibi">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>●●●● 5G</span></div>
+    <div class="screen">
+      <div class="topbar">
+        <div class="brand"><img src="/icon-192.png" alt="" /> Fibi</div>
+        <span class="pill">Save</span>
+      </div>
+      <div class="content">
+        <div class="card" style="padding:18px">
+          <div class="hero-title">Save your first place</div>
+          <div class="hero-sub">Nothing saved yet — share a link from TikTok or Instagram and it lands here.</div>
+          <div class="input-row">
+            <div class="input filled">instagram.com/p/hidden-cove…</div>
+            <button class="btn">Save</button>
+          </div>
+          <button class="btn ghost" style="width:100%">Paste</button>
+          <div class="steps">
+            <div class="step"><span class="num">1</span><span>In TikTok or Instagram, tap Share, then Copy link.</span></div>
+            <div class="step"><span class="num">2</span><span>Come back to Fibi and tap Paste.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Places</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Map</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Trips</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</div>
+      </div>
+      <div class="caption-bar"><strong>Step 3</strong>Open Fibi, paste the link, and tap Save.</div>
+    </div>
+  </div>
+
+  <!-- 4: Saved in places -->
+  <div class="phone" id="frame-4" data-caption="It lands in your places">
+    <div class="notch"></div>
+    <div class="status"><span>9:41</span><span>●●●● 5G</span></div>
+    <div class="screen">
+      <div class="topbar">
+        <div class="brand"><img src="/icon-192.png" alt="" /> Places</div>
+        <button class="btn" style="height:34px;font-size:13px">Save an experience</button>
+      </div>
+      <div class="toast">
+        <span class="check">
+          <svg width="12" height="12" fill="none" stroke="#fff" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+        </span>
+        Saved. Add it to a trip whenever you’re ready.
+      </div>
+      <div class="content" style="padding-top:56px">
+        <div class="section-label">Recently saved</div>
+        <div class="card place-card">
+          <div class="media">
+            <div class="badge"><span class="dot"></span> Instagram</div>
+          </div>
+          <div class="body">
+            <h3>Hidden cove near Lisbon</h3>
+            <p>Praia da Ursa · Portugal</p>
+            <div style="margin-top:10px"><span class="pill">Saved for later</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Places</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Map</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Trips</div>
+        <div class="tab"><svg fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</div>
+      </div>
+      <div class="caption-bar"><strong>Step 4</strong>It appears in your places — ready for a trip.</div>
+    </div>
+  </div>
+</body>
+</html>

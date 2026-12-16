@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import HowToShareGuide from '@/components/HowToShareGuide'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
 
 interface FirstRunCardProps {
@@ -158,6 +159,8 @@ export default function FirstRunCard({ hasTrip }: FirstRunCardProps) {
             </li>
           ))}
         </ol>
+
+        <HowToShareGuide variant="gif" />
       </div>
 
       <div className="grid gap-2">

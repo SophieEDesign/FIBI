@@ -575,9 +575,11 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
 
     setSavingCalendar(true)
     try {
+      const tripChanged = selectedItineraryId !== (selectedItemForCalendar.itinerary_id || null)
       const updateData: {
         itinerary_id: string | null
         trip_position: number | null
+        planned_date?: string | null
       } = {
         itinerary_id: selectedItineraryId,
         trip_position: null,
@@ -592,6 +594,11 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
           .limit(1)
           .maybeSingle()
         updateData.trip_position = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
+      }
+
+      // Day plans belong to a trip — clear them when leaving or changing trip.
+      if (tripChanged) {
+        updateData.planned_date = null
       }
 
       const { error } = await supabase
@@ -609,6 +616,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 ...item,
                 itinerary_id: selectedItineraryId,
                 trip_position: updateData.trip_position,
+                ...(tripChanged ? { planned_date: null } : {}),
               }
             : item
         )
@@ -619,7 +627,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
       setSelectedItineraryId(null)
     } catch (error) {
       console.error('Error saving trip assignment:', error)
-      alert('Failed to save trip assignment. Please try again.')
+      alert("That didn't work. Try again.")
     } finally {
       setSavingCalendar(false)
     }
@@ -718,7 +726,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                   ? 'Copy the link in TikTok or Instagram, then tap Save an experience and Paste. '
                   : 'On your phone, tap Share on any post, then Fibi. On a computer, paste a link with Save an experience. '}
                 <Link href="/app/how-to" className="font-medium text-sky-700 underline underline-offset-2">
-                  Show me how
+                  Watch how
                 </Link>
               </p>
             </div>
@@ -1396,6 +1404,10 @@ function AddToTripModal({
   const [newItineraryName, setNewItineraryName] = useState('')
   const [creatingItinerary, setCreatingItinerary] = useState(false)
   const supabase = createClient()
+  const alreadyOnTrip = Boolean(item.itinerary_id)
+  const removingFromTrip = alreadyOnTrip && !selectedItineraryId
+  const modalTitle = alreadyOnTrip ? 'Change trip' : 'Add to trip'
+  const saveLabel = removingFromTrip ? 'Remove from trip' : 'Save'
 
   // Close on backdrop click
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -1480,7 +1492,7 @@ function AddToTripModal({
         {/* Header */}
         <div className="p-5 border-b border-gray-200 flex items-center justify-between">
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-gray-900">Add to trip</h2>
+            <h2 className="text-lg font-semibold text-gray-900">{modalTitle}</h2>
           </div>
           <button
             onClick={onClose}
@@ -1639,7 +1651,7 @@ function AddToTripModal({
               disabled={saving}
               className="flex-1 bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors duration-fast disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? (removingFromTrip ? 'Removing…' : 'Saving…') : saveLabel}
             </button>
           </div>
           <p className="text-center text-xs text-gray-500">
