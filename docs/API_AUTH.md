@@ -4,7 +4,11 @@ This document lists each API route’s **intended audience** and how auth is enf
 
 ## Protected routes (middleware)
 
-Paths under `/app`, `/add`, `/item`, `/profile` are protected by `middleware.ts`: unauthenticated users are redirected to `/login`. That includes `/app/calendar`, `/app/map`, `/app/how-to` (they match `/app/:path*`).
+Paths under `/app`, `/item`, `/profile` are protected by `middleware.ts`: unauthenticated users are redirected to `/login`. That includes `/app/calendar`, `/app/map`, `/app/how-to` (they match `/app/:path*`).
+
+**Not middleware-protected (intentional):** `/add` and `/saved` stay public for guest save flows. APIs enforce their own auth.
+
+**Share tokens:** `itinerary_shares` is owner-SELECT only (migration `087`). Public share reads use token-scoped RPCs (`get_shared_itinerary_meta`, `get_shared_itinerary_items`). Collaborate join uses `join_itinerary_via_share_token`.
 
 ---
 
@@ -30,8 +34,8 @@ Paths under `/app`, `/add`, `/item`, `/profile` are protected by `middleware.ts`
 
 | Route | Purpose | Auth |
 |-------|---------|------|
-| `POST /api/places` | Google Places | `requireUser` |
-| `POST /api/ai-enrich` | AI title/description | `requireUser` |
+| `POST /api/places` | Google Places | `allowEnrichAccess` (signed-in or rate-limited guest) |
+| `POST /api/ai-enrich` | AI title/description | `allowEnrichAccess` (signed-in or rate-limited guest) |
 | `POST /api/persist-thumbnail` | Rehost preview image into Storage | Cookie or Bearer; owns the `saved_items` row |
 | `GET /api/calendar/download` | Export calendar | Cookie or `Authorization: Bearer <access_token>` |
 | `POST /api/itinerary/invite` | Invite collaborator | Cookie or Bearer |
@@ -49,7 +53,7 @@ Paths under `/app`, `/add`, `/item`, `/profile` are protected by `middleware.ts`
 | `GET /api/admin/users` | List users, funnel, insights | `requireAdmin` |
 | `POST /api/admin/send-welcome` | Send welcome email | `requireAdmin` |
 | `POST /api/admin/send-onboarding-nudge` | Send onboarding nudge | `requireAdmin` |
-| `GET/POST /api/admin/founding-followup` | Founding follow-up (eligible list / bulk send) | `requireAdmin` |
+| `GET/POST /api/admin/founding-followup` | Deprecated | Returns `410 Gone` |
 | `GET/POST /api/admin/emails/templates` | Email templates | `requireAdmin` |
 | `GET/PATCH /api/admin/emails/templates/[slug]` | Single template | `requireAdmin` |
 | `POST /api/admin/emails/templates/[slug]/send-test` | Send test email | `requireAdmin` |

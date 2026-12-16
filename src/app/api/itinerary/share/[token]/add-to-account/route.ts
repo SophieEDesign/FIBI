@@ -25,28 +25,17 @@ export async function POST(
     const { user, supabase } = auth
 
 
-    // Resolve share and load itinerary + items (use anon-capable client)
+    // Token-scoped RPCs only — no direct itinerary_shares SELECT (P0 lock-down)
     const anon = await createClient()
-    const { data: share, error: shareError } = await anon
-      .from('itinerary_shares')
-      .select('itinerary_id, revoked_at')
-      .eq('share_token', token)
-      .is('revoked_at', null)
-      .single()
+    const { data: metaRows, error: metaError } = await anon.rpc('get_shared_itinerary_meta', {
+      share_token_param: token,
+    })
 
-    if (shareError || !share) {
+    if (metaError || !metaRows?.length) {
       return NextResponse.json({ error: 'Share not found or revoked' }, { status: 404 })
     }
 
-    const { data: itinerary, error: itineraryError } = await anon
-      .from('itineraries')
-      .select('id, name, created_at')
-      .eq('id', share.itinerary_id)
-      .single()
-
-    if (itineraryError || !itinerary) {
-      return NextResponse.json({ error: 'Itinerary not found' }, { status: 404 })
-    }
+    const itinerary = metaRows[0]
 
     const { data: items, error: itemsError } = await anon.rpc('get_shared_itinerary_items', {
       share_token_param: token,

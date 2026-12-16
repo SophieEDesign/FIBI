@@ -20,105 +20,46 @@ export async function POST(
 
     const auth = await requireUser(request)
     if (auth instanceof NextResponse) return auth
-    const { user, supabase } = auth
+    const { supabase } = auth
 
+    const { data: rows, error: joinError } = await supabase.rpc(
+      'join_itinerary_via_share_token',
+      { share_token_param: token }
+    )
 
-    const { data: share, error: shareError } = await supabase
-      .from('itinerary_shares')
-      .select('id, itinerary_id, share_type')
-      .eq('share_token', token)
-      .is('revoked_at', null)
-      .single()
+    if (joinError) {
+      const message = joinError.message || ''
+      if (message.includes('Not a collaboration link')) {
+        return NextResponse.json(
+          { error: 'This share is not a collaboration link' },
+          { status: 400 }
+        )
+      }
+      if (message.includes('Not authenticated')) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      console.error('Join collaborator RPC error:', joinError)
+      return NextResponse.json({ error: 'Failed to join' }, { status: 500 })
+    }
 
-    if (shareError || !share) {
+    const result = Array.isArray(rows) ? rows[0] : rows
+    if (!result?.itinerary_id) {
       return NextResponse.json({ error: 'Share not found or revoked' }, { status: 404 })
     }
 
-    if (share.share_type !== 'collaborate') {
-      return NextResponse.json({ error: 'This share is not a collaboration link' }, { status: 400 })
-    }
-
-    const { data: itinerary } = await supabase
-      .from('itineraries')
-      .select('user_id')
-      .eq('id', share.itinerary_id)
-      .single()
-
-    const ownerId = itinerary?.user_id
-    if (!ownerId) {
-      return NextResponse.json({ error: 'Itinerary not found' }, { status: 404 })
-    }
-
-    const userEmail = (user.email || '').toLowerCase().trim()
-
-    if (userEmail) {
-      const { data: existing } = await supabase
-        .from('itinerary_collaborators')
-        .select('id')
-        .eq('itinerary_id', share.itinerary_id)
-        .eq('invited_email', userEmail)
-        .is('user_id', null)
-        .maybeSingle()
-
-      if (existing) {
-        const { error: updateError } = await supabase
-          .from('itinerary_collaborators')
-          .update({ user_id: user.id, joined_at: new Date().toISOString() })
-          .eq('id', existing.id)
-
-        if (updateError) {
-          console.error('Error updating collaborator:', updateError)
-          return NextResponse.json({ error: 'Failed to join' }, { status: 500 })
-        }
-      } else {
-        const { error: insertError } = await supabase
-          .from('itinerary_collaborators')
-          .insert({
-            itinerary_id: share.itinerary_id,
-            user_id: user.id,
-            invited_by: ownerId,
-            joined_at: new Date().toISOString(),
-          })
-        if (insertError) {
-          if (insertError.code === '23503') {
-            return NextResponse.json({ error: 'Invalid itinerary' }, { status: 400 })
-          }
-          if (insertError.code === '23505') {
-            return NextResponse.json({ success: true, itinerary_id: share.itinerary_id, already_joined: true })
-          }
-          console.error('Error inserting collaborator:', insertError)
-          return NextResponse.json({ error: 'Failed to join' }, { status: 500 })
-        }
-      }
-    } else {
-      const { error: insertError } = await supabase
-        .from('itinerary_collaborators')
-        .insert({
-          itinerary_id: share.itinerary_id,
-          user_id: user.id,
-          invited_by: ownerId,
-          joined_at: new Date().toISOString(),
-        })
-      if (insertError) {
-        if (insertError.code === '23505') {
-          return NextResponse.json({ success: true, itinerary_id: share.itinerary_id, already_joined: true })
-        }
-        console.error('Error inserting collaborator:', insertError)
-        return NextResponse.json({ error: 'Failed to join' }, { status: 500 })
-      }
-    }
-
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ||
+    const baseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ||
       request.headers.get('origin') ||
       (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
-    const redirect_url = `${baseUrl}/app/calendar?itinerary_id=${share.itinerary_id}`
+    const redirect_url = `${baseUrl}/app/calendar?itinerary_id=${result.itinerary_id}`
 
     return NextResponse.json({
       success: true,
-      itinerary_id: share.itinerary_id,
+      itinerary_id: result.itinerary_id,
+      already_joined: result.already_joined === true,
       redirect_url,
     })
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Join collaborator error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

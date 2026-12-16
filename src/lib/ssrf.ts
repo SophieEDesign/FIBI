@@ -63,21 +63,31 @@ export async function assertUrlSafeToConnect(url: string): Promise<void> {
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
+export type SafeFetchInit = Omit<RequestInit, 'redirect'> & {
+  maxHops?: number
+  /** Extra per-hop check (e.g. CDN allowlist). Runs after SSRF assert. */
+  isHopAllowed?: (url: string) => boolean
+}
+
 /**
  * Fetch a remote URL while validating every redirect hop against SSRF checks
  * (hostname + DNS) before connecting to the next hop.
  */
 export async function safeFetchWithRedirects(
   initialUrl: string,
-  init?: Omit<RequestInit, 'redirect'> & { maxHops?: number }
+  init?: SafeFetchInit
 ): Promise<{ response: Response; finalUrl: string }> {
   const maxHops = init?.maxHops ?? 5
+  const isHopAllowed = init?.isHopAllowed
   let currentUrl = initialUrl
 
   for (let hop = 0; hop <= maxHops; hop++) {
     await assertUrlSafeToConnect(currentUrl)
+    if (isHopAllowed && !isHopAllowed(currentUrl)) {
+      throw new Error('Blocked disallowed redirect hop')
+    }
 
-    const { maxHops: _ignored, ...fetchInit } = init ?? {}
+    const { maxHops: _ignored, isHopAllowed: _hop, ...fetchInit } = init ?? {}
     const response = await fetch(currentUrl, {
       ...fetchInit,
       redirect: 'manual',

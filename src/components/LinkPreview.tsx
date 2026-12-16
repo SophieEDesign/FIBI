@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { detectPlatform, isMobileDevice } from '@/lib/utils'
 import { sanitizeOembedHtml } from '@/lib/sanitize-oembed'
+import { getProxiedImageUrl } from '@/lib/image-proxy'
 
 interface LinkPreviewProps {
   url: string
@@ -185,44 +186,6 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
         )}
       </div>
     )
-  }
-
-  // Helper function to get proxied image URL for images that might be blocked
-  const getProxiedImageUrl = (url: string | null | undefined): string | null => {
-    if (!url) return null
-    
-    try {
-      // Decode HTML entities (e.g., &amp; -> &)
-      let decodedUrl = url
-      if (url.includes('&amp;') || url.includes('&lt;') || url.includes('&gt;')) {
-        const tempDiv = document.createElement('div')
-        tempDiv.innerHTML = url
-        decodedUrl = tempDiv.textContent || tempDiv.innerText || url
-      }
-      
-      // Validate URL format
-      const parsedUrl = new URL(decodedUrl)
-      const hostname = parsedUrl.hostname.toLowerCase()
-      
-      // Check if URL is from platforms that commonly block direct image access
-      // Match various Facebook CDN patterns (scontent-*.fbcdn.net, fbcdn.net, etc.)
-      const needsProxy = hostname.includes('fbcdn.net') || 
-                        hostname.includes('cdninstagram.com') ||
-                        (hostname.includes('instagram.com') && decodedUrl.includes('/p/')) ||
-                        (hostname.includes('facebook.com') && decodedUrl.includes('/photos/')) ||
-                        hostname.includes('tiktokcdn') ||
-                        (hostname.includes('tiktok.com') && decodedUrl.includes('/obj/'))
-      
-      if (needsProxy) {
-        return `/api/image-proxy?url=${encodeURIComponent(decodedUrl)}`
-      }
-      
-      return decodedUrl
-    } catch (error) {
-      // If URL is invalid, try the original URL anyway
-      console.warn('LinkPreview: Invalid image URL, trying original', { url, error })
-      return url
-    }
   }
 
   // Render thumbnail/image preview (static preview - used on mobile and as fallback on desktop)

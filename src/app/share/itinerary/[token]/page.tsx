@@ -26,46 +26,36 @@ export async function generateMetadata({
 
   try {
     const supabase = await createClient()
-    
-    // Find the active share
-    const { data: share } = await supabase
-      .from('itinerary_shares')
-      .select('itinerary_id')
-      .eq('share_token', token)
-      .is('revoked_at', null)
-      .single()
+    // Token-scoped RPC only — do not SELECT itinerary_shares (P0 lock-down)
+    const { data: metaRows } = await supabase.rpc('get_shared_itinerary_meta', {
+      share_token_param: token,
+    })
+    const itinerary = metaRows?.[0]
 
-    if (share) {
-      const { data: metaRows } = await supabase.rpc('get_shared_itinerary_meta', {
-        share_token_param: token,
-      })
-      const itinerary = metaRows?.[0]
-
-      if (itinerary) {
-        return {
-          title: `${itinerary.name} - Shared trip | FIBI`,
+    if (itinerary) {
+      return {
+        title: `${itinerary.name} - Shared trip | FIBI`,
+        description: `View this shared travel trip: ${itinerary.name}`,
+        openGraph: {
+          title: `${itinerary.name} - Shared trip`,
           description: `View this shared travel trip: ${itinerary.name}`,
-          openGraph: {
-            title: `${itinerary.name} - Shared trip`,
-            description: `View this shared travel trip: ${itinerary.name}`,
-            type: 'website',
-            url: `${siteUrl}/share/itinerary/${token}`,
-            images: [
-              {
-                url: `${siteUrl}/hero-image.png`,
-                width: 1200,
-                height: 630,
-                alt: `${itinerary.name} - Shared trip`,
-              },
-            ],
-          },
-          twitter: {
-            card: 'summary_large_image',
-            title: `${itinerary.name} - Shared trip`,
-            description: `View this shared travel trip: ${itinerary.name}`,
-            images: [`${siteUrl}/hero-image.png`],
-          },
-        }
+          type: 'website',
+          url: `${siteUrl}/share/itinerary/${token}`,
+          images: [
+            {
+              url: `${siteUrl}/hero-image.png`,
+              width: 1200,
+              height: 630,
+              alt: `${itinerary.name} - Shared trip`,
+            },
+          ],
+        },
+        twitter: {
+          card: 'summary_large_image',
+          title: `${itinerary.name} - Shared trip`,
+          description: `View this shared travel trip: ${itinerary.name}`,
+          images: [`${siteUrl}/hero-image.png`],
+        },
       }
     }
   } catch (error) {

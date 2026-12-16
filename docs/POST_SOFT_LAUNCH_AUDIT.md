@@ -2,6 +2,8 @@
 
 Updated 15 December 2026. Baseline branch: `feature/post-soft-launch-phase1` from `main` (`dbb0b5f`).
 
+> **Status tables below are partly stale.** Prefer [`FULL_APP_AUDIT.md`](./FULL_APP_AUDIT.md) (16 Dec 2026) for current product/security status. Phase 1–5 deliverables in the footer of this file match the codebase better than the “Missing → Phase N” rows above.
+
 ## Status legend
 
 - **Implemented** — code path exists and is wired in UI
