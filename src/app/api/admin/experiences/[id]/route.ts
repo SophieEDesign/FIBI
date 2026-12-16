@@ -328,6 +328,40 @@ export async function PATCH(
     patch.status = body.status
   }
 
+  const nextStatus =
+    typeof patch.status === 'string' ? patch.status : (existing.status as string)
+  const publishing =
+    nextStatus === 'published' && existing.status !== 'published'
+
+  if (publishing || (nextStatus === 'published' && body.force_readiness_check === true)) {
+    const merged = { ...existing, ...patch }
+    const [{ count: mediaCount }, { count: occCount }] = await Promise.all([
+      admin
+        .from('experience_media')
+        .select('id', { count: 'exact', head: true })
+        .eq('experience_id', id),
+      admin
+        .from('experience_occurrences')
+        .select('id', { count: 'exact', head: true })
+        .eq('experience_id', id)
+        .neq('status', 'past'),
+    ])
+    const readiness = assessContentReadiness({
+      ...merged,
+      hasLicensedMedia: (mediaCount ?? 0) > 0,
+      hasOccurrence: (occCount ?? 0) > 0,
+    })
+    if (!readiness.ready) {
+      return NextResponse.json(
+        {
+          error: 'Not ready to publish. Fix the missing facts first.',
+          readiness,
+        },
+        { status: 422 }
+      )
+    }
+  }
+
   const { data: updated, error } = await admin
     .from('experiences')
     .update(patch)
