@@ -31,8 +31,10 @@ interface TravelGuideViewProps {
   places: TravelGuidePlace[]
   related: GuideCard[]
   destinationHubSlug: string | null
-  /** Inside the logged-in app shell — skip public header/footer. */
+  /** Skip this view’s own header/footer when a shell already provides them. */
   embedded?: boolean
+  /** Guides hub path for breadcrumbs and related cards. Default `/travel-guides`. */
+  basePath?: string
 }
 
 export default function TravelGuideView({
@@ -41,6 +43,7 @@ export default function TravelGuideView({
   related,
   destinationHubSlug,
   embedded = false,
+  basePath = '/travel-guides',
 }: TravelGuideViewProps) {
   const router = useRouter()
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null)
@@ -213,12 +216,17 @@ export default function TravelGuideView({
     ? 'Saving…'
     : `Save all ${places.length}`
 
-  const guidesHome = embedded ? '/app/guides' : '/travel-guides'
+  const guidesHome = basePath
+  const inAppShell = basePath.startsWith('/app')
 
   let placeIndex = 0
 
   return (
-    <div className={`bg-[color:var(--bg-page)] flex flex-col ${embedded ? 'pb-20 md:pb-0' : 'min-h-screen'}`}>
+    <div
+      className={`bg-[color:var(--bg-page)] flex flex-col ${
+        inAppShell ? 'pb-20 md:pb-0' : embedded ? '' : 'min-h-screen'
+      }`}
+    >
       {!embedded && (
       <header className="fixed inset-x-0 top-0 z-30 border-b border-sky-200/40 bg-white/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
@@ -568,7 +576,7 @@ export default function TravelGuideView({
       {(message || error) && (
         <div
           className={`fixed inset-x-4 z-40 mx-auto max-w-lg rounded-2xl border px-4 py-3 text-sm shadow-soft-md backdrop-blur-md sm:inset-x-auto ${
-            embedded ? 'bottom-36 sm:bottom-6' : 'bottom-24 sm:bottom-6'
+            inAppShell ? 'bottom-36 sm:bottom-6' : 'bottom-24 sm:bottom-6'
           } ${
             error
               ? 'border-red-200 bg-red-50 text-red-700'
@@ -595,7 +603,7 @@ export default function TravelGuideView({
       {places.length > 0 && (
         <div
           className={`fixed inset-x-0 z-30 border-t border-[color:var(--border-subtle)] bg-white/90 p-3 backdrop-blur-md sm:hidden ${
-            embedded
+            inAppShell
               ? 'bottom-16 pb-3'
               : 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
           }`}

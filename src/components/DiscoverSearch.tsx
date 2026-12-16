@@ -186,10 +186,7 @@ export default function DiscoverSearch({
             <input type="hidden" name="budget" value={budget} />
           </>
         ) : (
-          <details
-            className={`sm:col-span-2 ${lg6}`}
-            open={Boolean(budget || miles || hours || stay !== 'any' || ages.length > 0 || adults !== '2')}
-          >
+          <details className={`sm:col-span-2 ${lg6}`}>
             <summary className="cursor-pointer text-sm text-sky-300 select-none">
               Preferences · budget, people and more
             </summary>

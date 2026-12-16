@@ -167,18 +167,18 @@ export default function SavedItemDirectoryLinkCard({
 
   if (linkedExp) {
     return (
-      <div className="rounded-xl border border-sky-200 bg-sky-50/60 px-4 py-3 text-sm text-gray-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-sky-400/40 bg-sky-400/10 px-4 py-3 text-sm text-[color:var(--text-primary)] flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-medium text-gray-900">
+          <p className="font-medium">
             Linked to directory:{' '}
             <Link
               href={`/discover/${linkedExp.slug}`}
-              className="text-sky-700 hover:underline"
+              className="text-sky-300 hover:underline"
             >
               {linkedExp.name}
             </Link>
           </p>
-          <p className="text-xs text-gray-600 mt-0.5">
+          <p className="text-xs text-[color:var(--text-secondary)] mt-0.5">
             Your link, screenshot and notes stay private. Directory figures help seed your cost estimate.
           </p>
         </div>
@@ -186,7 +186,7 @@ export default function SavedItemDirectoryLinkCard({
           type="button"
           disabled={busy}
           onClick={dismissOrUnlink}
-          className="text-xs text-gray-500 hover:text-gray-800"
+          className="text-xs text-[color:var(--text-tertiary)] hover:text-[color:var(--text-primary)]"
         >
           Unlink
         </button>
@@ -200,9 +200,9 @@ export default function SavedItemDirectoryLinkCard({
   if (!candidate) {
     if (!item.place_name && !item.title) return null
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/70 px-4 py-2.5 text-xs text-gray-600">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] px-4 py-2.5 text-xs text-[color:var(--text-secondary)]">
         <span>Private save — only visible to you.</span>
-        <Link href={suggestHref} className="font-medium text-sky-700 hover:underline shrink-0">
+        <Link href={suggestHref} className="font-medium text-sky-300 hover:underline shrink-0">
           Suggest for public directory
         </Link>
       </div>
@@ -211,10 +211,10 @@ export default function SavedItemDirectoryLinkCard({
 
   if (candidate.relation === 'event_at_venue') {
     return (
-      <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-gray-600">
+      <div className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] px-4 py-3 text-sm text-[color:var(--text-primary)] flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-[color:var(--text-secondary)]">
           Held at{' '}
-          <Link href={`/discover/${candidate.slug}`} className="font-medium text-sky-700 hover:underline">
+          <Link href={`/discover/${candidate.slug}`} className="font-medium text-sky-300 hover:underline">
             {candidate.name}
           </Link>
           . Kept separate as its own event so venue prices are not mixed in.
@@ -223,7 +223,7 @@ export default function SavedItemDirectoryLinkCard({
           type="button"
           disabled={busy}
           onClick={dismissOrUnlink}
-          className="text-xs text-gray-500 hover:text-gray-800"
+          className="text-xs text-[color:var(--text-tertiary)] hover:text-[color:var(--text-primary)]"
         >
           Dismiss
         </button>
@@ -232,15 +232,15 @@ export default function SavedItemDirectoryLinkCard({
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800 space-y-2">
-      <p className="font-medium text-gray-900">
+    <div className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] px-4 py-3 text-sm text-[color:var(--text-primary)] space-y-2">
+      <p className="font-medium">
         Match with{' '}
-        <Link href={`/discover/${candidate.slug}`} className="text-sky-700 hover:underline">
+        <Link href={`/discover/${candidate.slug}`} className="text-sky-300 hover:underline">
           {candidate.name}
         </Link>
         {candidate.whereLabel ? ` (${candidate.whereLabel})` : ''}?
       </p>
-      <p className="text-xs text-gray-600">
+      <p className="text-xs text-[color:var(--text-secondary)]">
         Linking loads typical ticket and parking estimates while keeping your saved link and notes private.
       </p>
       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -256,7 +256,7 @@ export default function SavedItemDirectoryLinkCard({
           type="button"
           disabled={busy}
           onClick={dismissOrUnlink}
-          className="rounded-full border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+          className="rounded-full border border-[color:var(--border-default)] bg-[color:var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-inset)] disabled:opacity-60"
         >
           Keep separate
         </button>

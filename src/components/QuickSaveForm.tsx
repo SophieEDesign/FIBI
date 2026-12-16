@@ -347,11 +347,10 @@ export default function QuickSaveForm() {
     setError(null)
 
     try {
-      // Ensure TikTok (and other) metadata finished before insert — users often hit Save early
+      // Optional short race for a better preview — never wait on AI/geocode/match
       let saveTitle = title
       let saveDescription = description
       let saveThumbnail = thumbnailUrl
-      let scrapedForEnrich: string | null = null
       const needsMeta =
         !metadataFetchedRef.current ||
         !saveThumbnail ||
@@ -362,48 +361,41 @@ export default function QuickSaveForm() {
         !saveDescription.trim()
 
       if (needsMeta) {
-        const metadata = await fetchMetadata(url.trim())
-        metadataFetchedRef.current = true
-        if (metadata?.title) {
-          const cleaned = cleanOGTitle(metadata.title) || metadata.title
-          if (
-            !saveTitle.trim() ||
-            isGenericOgTitle(saveTitle) ||
-            /^place from\s+/i.test(saveTitle.trim()) ||
-            /^experience from\s+/i.test(saveTitle.trim())
-          ) {
-            saveTitle = cleaned && !isGenericOgTitle(cleaned) ? cleaned : saveTitle
-            if (cleaned && !isGenericOgTitle(cleaned)) setTitle(cleaned)
+        const raced = await Promise.race([
+          fetchMetadata(url.trim()).then((m) => ({ m })),
+          new Promise<{ m: null }>((resolve) => setTimeout(() => resolve({ m: null }), 800)),
+        ])
+        const metadata = raced.m
+        if (metadata) {
+          metadataFetchedRef.current = true
+          if (metadata.title) {
+            const cleaned = cleanOGTitle(metadata.title) || metadata.title
+            if (
+              !saveTitle.trim() ||
+              isGenericOgTitle(saveTitle) ||
+              /^place from\s+/i.test(saveTitle.trim()) ||
+              /^experience from\s+/i.test(saveTitle.trim())
+            ) {
+              saveTitle = cleaned && !isGenericOgTitle(cleaned) ? cleaned : saveTitle
+              if (cleaned && !isGenericOgTitle(cleaned)) setTitle(cleaned)
+            }
+          }
+          const caption = cleanDisplayText(
+            metadata.description || metadata.scrapedContent || null
+          )
+          if (caption) {
+            saveDescription = caption
+            setDescription(caption)
+          }
+          if (metadata.image) {
+            saveThumbnail = metadata.image
+            setThumbnailUrl(metadata.image)
           }
         }
-        const caption = cleanDisplayText(
-          metadata?.description || metadata?.scrapedContent || null
-        )
-        if (caption) {
-          saveDescription = caption
-          setDescription(caption)
-        }
-        scrapedForEnrich = metadata?.scrapedContent || caption || null
-        if (metadata?.image) {
-          saveThumbnail = metadata.image
-          setThumbnailUrl(metadata.image)
-        }
       }
 
-      // Pull place/city from caption via AI + geocode so the pin lands without typing
-      let activeEnrich = enrichRef.current
-      const needsLocation =
-        !activeEnrich?.place?.latitude || !activeEnrich?.place?.longitude
-      if (needsLocation) {
-        const enrichResult = await runEnrich(
-          url.trim(),
-          saveTitle,
-          saveDescription,
-          scrapedForEnrich || saveDescription || null
-        )
-        if (enrichResult) activeEnrich = enrichResult
-      }
-
+      // Use whatever enrich already finished in the background; do not wait for more
+      const activeEnrich = enrichRef.current
       const payload = {
         ...buildPayload(activeEnrich),
         title:
@@ -446,58 +438,6 @@ export default function QuickSaveForm() {
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
 
-      // Check published canonical directory for a high-confidence match without delaying save
-      let canonicalLink: {
-        experience_id: string | null
-        experience_occurrence_id: string | null
-        experience_match_status: 'linked' | 'candidate_suggested' | null
-      } = {
-        experience_id: null,
-        experience_occurrence_id: null,
-        experience_match_status: null,
-      }
-
-      if (payload.place_id || (payload.latitude != null && payload.longitude != null) || payload.url) {
-        try {
-          const matchCtrl = new AbortController()
-          const matchTimer = setTimeout(() => matchCtrl.abort(), 2000)
-          const matchRes = await fetch('/api/experiences/match', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: matchCtrl.signal,
-            body: JSON.stringify({
-              name: payload.place_name || payload.title,
-              venueName: payload.place_name,
-              city: payload.location_city,
-              country: payload.location_country,
-              latitude: payload.latitude,
-              longitude: payload.longitude,
-              googlePlaceId: payload.place_id,
-              url: payload.url,
-            }),
-          })
-          clearTimeout(matchTimer)
-          if (matchRes.ok) {
-            const matchJson = await matchRes.json()
-            if (matchJson.decision === 'auto_link' && matchJson.topMatch?.experienceId) {
-              canonicalLink = {
-                experience_id: matchJson.topMatch.experienceId,
-                experience_occurrence_id: matchJson.topMatch.occurrenceId ?? null,
-                experience_match_status: 'linked',
-              }
-            } else if (matchJson.decision === 'manual_review' && matchJson.topMatch) {
-              canonicalLink = {
-                experience_id: null,
-                experience_occurrence_id: null,
-                experience_match_status: 'candidate_suggested',
-              }
-            }
-          }
-        } catch {
-          // Never block saving a place if matching times out
-        }
-      }
-
       const baseInsertRow = {
         user_id: user.id,
         ...payload,
@@ -509,36 +449,26 @@ export default function QuickSaveForm() {
         trip_position: tripPosition,
       }
 
-      let insertResult = await supabase
+      const insertResult = await supabase
         .from('saved_items')
-        .insert(
-          canonicalLink.experience_match_status
-            ? { ...baseInsertRow, ...canonicalLink }
-            : baseInsertRow
-        )
+        .insert(baseInsertRow)
         .select('id')
         .single()
-
-      if (
-        insertResult.error &&
-        canonicalLink.experience_match_status &&
-        (insertResult.error.code === '42703' ||
-          /column .*experience_.* does not exist|schema cache/i.test(insertResult.error.message))
-      ) {
-        insertResult = await supabase
-          .from('saved_items')
-          .insert(baseInsertRow)
-          .select('id')
-          .single()
-      }
 
       const { data: inserted, error: insertError } = insertResult
 
       if (insertError) throw insertError
 
-      // Rehost CDN preview into our storage while the signed URL still works
-      if (inserted?.id && payload.thumbnail_url) {
-        void requestPersistThumbnail(inserted.id, payload.thumbnail_url)
+      // Heavy work continues after navigate — metadata, AI, geocode, match
+      if (inserted?.id) {
+        void fetch(`/api/saved-items/${inserted.id}/enrich`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'full' }),
+        }).catch(() => {})
+        if (payload.thumbnail_url) {
+          void requestPersistThumbnail(inserted.id, payload.thumbnail_url)
+        }
       }
 
       if (count === 0 && typeof window !== 'undefined') {
@@ -553,7 +483,7 @@ export default function QuickSaveForm() {
           router.push('/app')
         }
         router.refresh()
-      }, 600)
+      }, 400)
     } catch (err) {
       console.error(err)
       setError("That didn't work. Try again.")
@@ -569,16 +499,16 @@ export default function QuickSaveForm() {
   useEffect(() => {
     const fromShare = searchParams.get('url') || searchParams.get('text')
     if (!fromShare || autoSaveAttempted || !url.trim() || loading) return
-    if (fetchingMetadata || aiLoading) return
+    // Don't wait for AI — background enrich catches up after save
 
     const t = setTimeout(() => {
       if (autoSaveAttempted) return
       setAutoSaveAttempted(true)
       void persistSave()
-    }, 2200)
+    }, 900)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, fetchingMetadata, aiLoading, searchParams, autoSaveAttempted, loading])
+  }, [url, searchParams, autoSaveAttempted, loading])
 
   const previewLabel =
     title || enrich?.placeName || (url ? getHostname(url) : null) || 'Your place'

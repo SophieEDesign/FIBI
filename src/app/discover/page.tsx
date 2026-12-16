@@ -328,11 +328,11 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           <section className="mt-16" aria-label="Community collections">
             <div className="flex items-baseline justify-between gap-3 flex-wrap mb-5">
               <div>
-                <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Community discoveries</h2>
-                <p className="text-sm text-mist-muted mt-1">Trip boards shared by fellow travellers.</p>
+                <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Planned for you</h2>
+                <p className="text-sm text-mist-muted mt-1">Ready-made boards you can add to your own plans.</p>
               </div>
               <Link href="/collections" className="text-sm text-sky-300 hover:text-sky-200">
-                See all collections →
+                See all →
               </Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -363,7 +363,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
           <p className="text-mist-muted">Know an experience that belongs in Discover?</p>
           <div className="flex flex-wrap items-center gap-4">
             <Link href="/collections" className="text-sky-300 hover:text-sky-200">
-              Browse collections
+              Browse For you
             </Link>
             <Link
               href="/suggest"

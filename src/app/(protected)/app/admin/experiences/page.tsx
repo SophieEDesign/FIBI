@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
@@ -27,6 +27,7 @@ export default function AdminExperiencesPage() {
   const [search, setSearch] = useState<string>('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [enriching, setEnriching] = useState(false)
+  const selectAllRef = useRef<HTMLInputElement>(null)
 
   const loadExperiences = useCallback(async () => {
     setLoading(true)
@@ -113,6 +114,23 @@ export default function AdminExperiencesPage() {
       else next.add(id)
       return next
     })
+  }
+
+  const allSelected = experiences.length > 0 && selected.size === experiences.length
+  const someSelected = selected.size > 0 && !allSelected
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected
+    }
+  }, [someSelected])
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelected(new Set())
+      return
+    }
+    setSelected(new Set(experiences.map((exp) => exp.id)))
   }
 
   const bulkEnrich = async () => {
@@ -288,7 +306,15 @@ export default function AdminExperiencesPage() {
             <table className="min-w-full divide-y divide-[#E5E5E5] text-sm">
               <thead className="bg-[#F5F2EC]">
                 <tr>
-                  <th className="px-3 py-3 text-left font-medium text-[#8A857A]"> </th>
+                  <th className="px-3 py-3 text-left font-medium text-[#8A857A]">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleSelectAll}
+                      aria-label="Select all experiences"
+                    />
+                  </th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Experience</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Category &amp; type</th>
                   <th className="px-4 py-3 text-left font-medium text-[#8A857A]">Status</th>

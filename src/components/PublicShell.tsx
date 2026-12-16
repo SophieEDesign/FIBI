@@ -10,12 +10,27 @@ import { useAuth } from '@/lib/useAuth'
 
 const APP_LINKS = [
   { href: '/discover', label: 'Discover' },
+  { href: '/collections', label: 'For you' },
   { href: '/suggest', label: 'Suggest' },
   { href: '/app', label: 'Saved' },
   { href: '/app/map', label: 'Map' },
   { href: '/app/calendar', label: 'Plans' },
   { href: '/profile', label: 'Profile' },
 ]
+
+const PUBLIC_LINKS = [
+  { href: '/discover', label: 'Explore' },
+  { href: '/travel-guides', label: 'Guides' },
+  { href: '/collections', label: 'Collections' },
+  { href: '/suggest', label: 'Suggest' },
+]
+
+function publicLinkActive(pathname: string | null, href: string): boolean {
+  if (href === '/collections') {
+    return Boolean(pathname?.startsWith('/collections') || pathname?.startsWith('/board/'))
+  }
+  return Boolean(pathname?.startsWith(href))
+}
 
 /**
  * Wrapper for pages anyone can open without signing in, such as Discover.
@@ -39,7 +54,14 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           {signedIn ? (
             <nav className="hidden md:flex items-center gap-1" aria-label="Main">
               {APP_LINKS.map((link) => {
-                const active = link.href === '/app' ? pathname === '/app' : pathname?.startsWith(link.href)
+                const active =
+                  link.href === '/app'
+                    ? pathname === '/app'
+                    : link.href === '/collections'
+                      ? Boolean(
+                          pathname?.startsWith('/collections') || pathname?.startsWith('/board/')
+                        )
+                      : Boolean(pathname?.startsWith(link.href))
                 return (
                   <Link
                     key={link.href}
@@ -56,28 +78,23 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             </nav>
           ) : (
             <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Main">
-              <Link
-                href="/discover"
-                className={`hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium transition-colors ${
-                  pathname?.startsWith('/discover')
-                    ? 'bg-night-800 text-mist'
-                    : 'text-mist-muted hover:bg-night-800 hover:text-mist'
-                }`}
-                aria-current={pathname?.startsWith('/discover') ? 'page' : undefined}
-              >
-                Discover
-              </Link>
-              <Link
-                href="/suggest"
-                className={`hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium transition-colors ${
-                  pathname?.startsWith('/suggest')
-                    ? 'bg-night-800 text-mist'
-                    : 'text-mist-muted hover:bg-night-800 hover:text-mist'
-                }`}
-                aria-current={pathname?.startsWith('/suggest') ? 'page' : undefined}
-              >
-                Suggest
-              </Link>
+              {PUBLIC_LINKS.map((link) => {
+                const active = publicLinkActive(pathname, link.href)
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={`hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-night-800 text-mist'
+                        : 'text-mist-muted hover:bg-night-800 hover:text-mist'
+                    }`}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {link.label}
+                  </Link>
+                )
+              })}
               <Link href="/saved" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium text-mist-muted hover:bg-night-800 hover:text-mist transition-colors">
                 Saved
               </Link>
@@ -90,6 +107,30 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             </nav>
           )}
         </div>
+
+        {!signedIn ? (
+          <nav className="sm:hidden border-t border-night-800" aria-label="Sections">
+            <div className="max-w-[1120px] mx-auto px-5 h-10 flex items-center gap-0.5 overflow-x-auto">
+              {PUBLIC_LINKS.map((link) => {
+                const active = publicLinkActive(pathname, link.href)
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`px-3 h-8 inline-flex items-center shrink-0 rounded-full text-[13px] transition-colors ${
+                      active
+                        ? 'bg-night-800 text-mist'
+                        : 'text-mist-muted hover:bg-night-800 hover:text-mist'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                )
+              })}
+            </div>
+          </nav>
+        ) : null}
       </header>
 
       <main className={signedIn ? 'pb-24 md:pb-0' : ''}>{children}</main>
@@ -100,7 +141,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             Prices on FIBI are estimates shown as ranges, not live quotes. Check the official site before you book.
           </p>
           <p className="flex flex-wrap gap-x-5 gap-y-1">
-            <Link href="/collections" className="text-sky-300 hover:text-sky-200">Collections</Link>
+            <Link href="/collections" className="text-sky-300 hover:text-sky-200">For you</Link>
             <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">Guides</Link>
             <Link href="/suggest" className="text-sky-300 hover:text-sky-200">Suggest an experience</Link>
             {!signedIn ? (

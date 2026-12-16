@@ -5,9 +5,9 @@ import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Creator Collections | FIBI',
+  title: 'For you | FIBI',
   description:
-    'Thoughtful trip boards shared by the FIBI community and reviewed by our editors.',
+    'Ready-made trip boards planned for you. Open one and add it to your own plans.',
 }
 
 export default async function CollectionsPage() {
@@ -18,12 +18,12 @@ export default async function CollectionsPage() {
       <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-16">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-sky-300">Community</p>
+            <p className="text-sm font-medium text-sky-300">For you</p>
             <h1 className="mt-2 text-3xl sm:text-5xl font-semibold tracking-tight">
-              Collections worth keeping
+              Planned for you
             </h1>
             <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist-muted">
-              Curated boards from fellow travellers, checked by our editors. Open any collection to see the places on a map or save them to your own plans.
+              Ready-made collections of places worth keeping. Open one, then add it to your own plans.
             </p>
           </div>
           <Link
@@ -36,7 +36,7 @@ export default async function CollectionsPage() {
 
         {boards.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-night-700 bg-night-800/80 p-8 text-center space-y-3">
-            <p className="text-lg font-medium text-mist">No public collections yet.</p>
+            <p className="text-lg font-medium text-mist">No collections here yet.</p>
             <p className="text-sm text-mist-muted max-w-md mx-auto">
               Start a trip in Plans, share it by link, and choose &ldquo;Submit to public collections&rdquo; if you&apos;d like it featured here.
             </p>

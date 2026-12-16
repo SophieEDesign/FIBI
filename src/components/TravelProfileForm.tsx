@@ -1,12 +1,15 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
+import { airportShortLabel, PREFERRED_AIRPORT_OPTIONS } from '@/lib/airports'
 import { penceToPoundsInput, poundsToPence } from '@/lib/costing/currency'
 import type { FuelType } from '@/lib/costing/types'
 import type { TransportPreference, TravelProfile } from '@/lib/travel-profile'
 
 const inputClass =
   'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:opacity-50'
+
+const MAX_AIRPORTS = 6
 
 function moneyOrNull(value: string): number | null | 'invalid' {
   return poundsToPence(value)
@@ -21,7 +24,7 @@ export default function TravelProfileForm() {
   const [town, setTown] = useState('')
   const [postcode, setPostcode] = useState('')
   const [adults, setAdults] = useState('2')
-  const [childAges, setChildAges] = useState('')
+  const [childAges, setChildAges] = useState<number[]>([])
   const [transport, setTransport] = useState<TransportPreference>('car')
   const [fuelType, setFuelType] = useState<FuelType>('petrol')
   const [mpg, setMpg] = useState('')
@@ -30,7 +33,7 @@ export default function TravelProfileForm() {
   const [electricityPrice, setElectricityPrice] = useState('')
   const [vehicles, setVehicles] = useState('1')
   const [food, setFood] = useState('')
-  const [airports, setAirports] = useState('')
+  const [airports, setAirports] = useState<string[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -52,7 +55,7 @@ export default function TravelProfileForm() {
         setTown(profile.originTown ?? '')
         setPostcode(profile.originPostcode ?? '')
         setAdults(String(profile.adults))
-        setChildAges(profile.childAges.join(', '))
+        setChildAges(profile.childAges)
         setTransport(profile.transportPreference)
         setFuelType(profile.vehicleFuelType)
         setMpg(profile.vehicleMpg == null ? '' : String(profile.vehicleMpg))
@@ -61,7 +64,7 @@ export default function TravelProfileForm() {
         setElectricityPrice(penceToPoundsInput(profile.electricityPricePencePerKwh))
         setVehicles(String(profile.vehicleCount))
         setFood(penceToPoundsInput(profile.foodAllowancePence))
-        setAirports(profile.preferredAirports.join(', '))
+        setAirports(profile.preferredAirports.map((code) => code.toUpperCase()))
       } catch {
         if (!cancelled) setError("That didn't work. Try again.")
       } finally {
@@ -73,6 +76,21 @@ export default function TravelProfileForm() {
       cancelled = true
     }
   }, [])
+
+  function setChildCount(count: number) {
+    setChildAges((prev) => {
+      if (count <= prev.length) return prev.slice(0, count)
+      return [...prev, ...Array.from({ length: count - prev.length }, () => 5)]
+    })
+  }
+
+  function toggleAirport(code: string) {
+    setAirports((prev) => {
+      if (prev.includes(code)) return prev.filter((c) => c !== code)
+      if (prev.length >= MAX_AIRPORTS) return prev
+      return [...prev, code]
+    })
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -89,12 +107,6 @@ export default function TravelProfileForm() {
       return
     }
 
-    const ages = childAges
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => Number(part))
-
     try {
       const response = await fetch('/api/travel-profile', {
         method: 'PUT',
@@ -104,7 +116,7 @@ export default function TravelProfileForm() {
           originTown: town,
           originPostcode: postcode,
           adults: Number(adults),
-          childAges: ages,
+          childAges,
           transportPreference: transport,
           vehicleFuelType: fuelType,
           vehicleMpg: mpg.trim() ? Number(mpg) : null,
@@ -113,7 +125,7 @@ export default function TravelProfileForm() {
           electricityPricePencePerKwh: electricityPence,
           vehicleCount: Number(vehicles),
           foodAllowancePence: foodPence,
-          preferredAirports: airports.split(',').map((part) => part.trim()).filter(Boolean),
+          preferredAirports: airports,
           preferredStations: [],
           preferredPorts: [],
         }),
@@ -155,13 +167,13 @@ export default function TravelProfileForm() {
       }
       setTown('')
       setPostcode('')
-      setChildAges('')
+      setChildAges([])
       setMpg('')
       setKwh('')
       setFuelPrice('')
       setElectricityPrice('')
       setFood('')
-      setAirports('')
+      setAirports([])
       setMessage('Home profile cleared.')
     } catch {
       setError("That didn't work. Try again.")
@@ -218,19 +230,48 @@ export default function TravelProfileForm() {
             <input id="adults" type="number" min={0} max={30} value={adults} onChange={(e) => setAdults(e.target.value)} className={inputClass} />
           </div>
           <div>
-            <label htmlFor="vehicles" className="block text-sm font-medium text-gray-700 mb-1">
-              Vehicles
+            <label htmlFor="child-count" className="block text-sm font-medium text-gray-700 mb-1">
+              Children
             </label>
-            <input id="vehicles" type="number" min={1} max={10} value={vehicles} onChange={(e) => setVehicles(e.target.value)} className={inputClass} />
+            <select
+              id="child-count"
+              value={childAges.length}
+              onChange={(e) => setChildCount(Number(e.target.value))}
+              className={inputClass}
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-        <div>
-          <label htmlFor="child-ages" className="block text-sm font-medium text-gray-700 mb-1">
-            Children&apos;s ages
-          </label>
-          <input id="child-ages" value={childAges} onChange={(e) => setChildAges(e.target.value)} className={inputClass} placeholder="8, 5" inputMode="numeric" />
-          <p className="text-xs text-gray-500 mt-1">Ages only. Names are not needed.</p>
-        </div>
+        {childAges.length > 0 ? (
+          <div>
+            <p className="block text-sm font-medium text-gray-700 mb-1">Children&apos;s ages</p>
+            <div className="flex flex-wrap gap-2">
+              {childAges.map((age, index) => (
+                <select
+                  key={index}
+                  aria-label={`Age of child ${index + 1}`}
+                  value={age}
+                  onChange={(e) =>
+                    setChildAges((prev) => prev.map((a, i) => (i === index ? Number(e.target.value) : a)))
+                  }
+                  className={`${inputClass} !w-28`}
+                >
+                  {Array.from({ length: 18 }, (_, n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? 'Under 1' : `${n}`}
+                    </option>
+                  ))}
+                </select>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Ages only. Names are not needed.</p>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="transport" className="block text-sm font-medium text-gray-700 mb-1">
@@ -244,17 +285,23 @@ export default function TravelProfileForm() {
             </select>
           </div>
           <div>
-            <label htmlFor="fuel-type" className="block text-sm font-medium text-gray-700 mb-1">
-              Fuel
+            <label htmlFor="vehicles" className="block text-sm font-medium text-gray-700 mb-1">
+              Vehicles
             </label>
-            <select id="fuel-type" value={fuelType} onChange={(e) => setFuelType(e.target.value as FuelType)} className={inputClass}>
-              <option value="petrol">Petrol</option>
-              <option value="diesel">Diesel</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="ev">Electric</option>
-              <option value="other">Other</option>
-            </select>
+            <input id="vehicles" type="number" min={1} max={10} value={vehicles} onChange={(e) => setVehicles(e.target.value)} className={inputClass} />
           </div>
+        </div>
+        <div>
+          <label htmlFor="fuel-type" className="block text-sm font-medium text-gray-700 mb-1">
+            Fuel
+          </label>
+          <select id="fuel-type" value={fuelType} onChange={(e) => setFuelType(e.target.value as FuelType)} className={inputClass}>
+            <option value="petrol">Petrol</option>
+            <option value="diesel">Diesel</option>
+            <option value="hybrid">Hybrid</option>
+            <option value="ev">Electric</option>
+            <option value="other">Other</option>
+          </select>
         </div>
         {fuelType !== 'ev' ? (
           <div className="grid grid-cols-2 gap-3">
@@ -296,10 +343,49 @@ export default function TravelProfileForm() {
           <input id="food-allowance" value={food} onChange={(e) => setFood(e.target.value)} className={inputClass} inputMode="decimal" placeholder="15" />
         </div>
         <div>
-          <label htmlFor="airports" className="block text-sm font-medium text-gray-700 mb-1">
+          <p id="airports-label" className="block text-sm font-medium text-gray-700 mb-1">
             Preferred airports
-          </label>
-          <input id="airports" value={airports} onChange={(e) => setAirports(e.target.value)} className={inputClass} placeholder="LHR, BRS" />
+          </p>
+          <p className="text-xs text-gray-500 mb-2">
+            Pick up to {MAX_AIRPORTS}. Names first — you do not need to remember the codes.
+          </p>
+          {airports.length > 0 ? (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {airports.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => toggleAirport(code)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-fibi-brand-soft px-3 py-1 text-sm text-charcoal hover:bg-[color:var(--neutral-200)]"
+                >
+                  {airportShortLabel(code)}
+                  <span aria-hidden className="text-mist-muted">
+                    ×
+                  </span>
+                  <span className="sr-only">Remove {airportShortLabel(code)}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <select
+            aria-labelledby="airports-label"
+            value=""
+            disabled={airports.length >= MAX_AIRPORTS}
+            onChange={(e) => {
+              const code = e.target.value
+              if (code) toggleAirport(code)
+            }}
+            className={inputClass}
+          >
+            <option value="">
+              {airports.length >= MAX_AIRPORTS ? 'Maximum selected' : 'Add an airport…'}
+            </option>
+            {PREFERRED_AIRPORT_OPTIONS.filter((a) => !airports.includes(a.code)).map((airport) => (
+              <option key={airport.code} value={airport.code}>
+                {airport.city} — {airport.name} ({airport.code})
+              </option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-wrap gap-2">
           <button

@@ -176,6 +176,7 @@ export default async function TravelGuidePage({
         places={places}
         related={related}
         destinationHubSlug={hub}
+        embedded
       />
       <GuideViewBeacon slug={guide.slug} />
     </>

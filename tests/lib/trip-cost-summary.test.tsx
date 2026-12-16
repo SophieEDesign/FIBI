@@ -69,7 +69,14 @@ const places = [item('a', 'Durdle Door', 50.6229, -2.2769), item('b', 'Lulworth 
 
 function render(props: Partial<Parameters<typeof TripCostSummary>[0]> = {}) {
   return renderToStaticMarkup(
-    createElement(TripCostSummary, { places, profile, profileChecked: true, scenarios: {}, ...props })
+    createElement(TripCostSummary, {
+      places,
+      profile,
+      profileChecked: true,
+      scenarios: {},
+      defaultOpen: true,
+      ...props,
+    })
   )
 }
 
@@ -137,5 +144,12 @@ describe('TripCostSummary', () => {
     const html = render({ itineraryId: 't1' })
     expect(html).toMatch(/Add a cost/)
     expect(html).toMatch(/Travel between places/)
+  })
+
+  it('starts collapsed so cost is not the main focus', () => {
+    const html = render({ defaultOpen: false })
+    expect(html).toMatch(/Cost for this trip/)
+    expect(html).not.toMatch(/Estimate my visit/)
+    expect(html).not.toMatch(/Add a cost/)
   })
 })

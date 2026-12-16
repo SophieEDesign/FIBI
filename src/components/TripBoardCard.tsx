@@ -1,5 +1,6 @@
 'use client'
 
+import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import type { Itinerary, SavedItem } from '@/types/database'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import {
@@ -16,6 +17,8 @@ interface TripBoardCardProps {
   onOpen: () => void
   /** What the trip would cost, for example "£120 to £180". Left out when not given. */
   costLabel?: string | null
+  /** People this plan is shared with (collaborate). */
+  sharees?: ShareePerson[]
 }
 
 export default function TripBoardCard({
@@ -23,6 +26,7 @@ export default function TripBoardCard({
   items,
   onOpen,
   costLabel = null,
+  sharees = [],
 }: TripBoardCardProps) {
   const places = tripPlaces(itinerary.id, items)
   const coverUrl = tripCoverUrl(itinerary, places)
@@ -63,11 +67,14 @@ export default function TripBoardCard({
               <BookmarkIcon />
               {placeCount === 0 ? 'Empty' : placeCount}
             </span>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${status.className}`}
-            >
-              {status.label}
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              {sharees.length > 0 ? <ShareeAvatars people={sharees} max={3} /> : null}
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ${status.className}`}
+              >
+                {status.label}
+              </span>
+            </div>
           </div>
           {costLabel ? (
             <p className="truncate text-[11px] font-medium text-[color:var(--text-secondary)]">{costLabel}</p>

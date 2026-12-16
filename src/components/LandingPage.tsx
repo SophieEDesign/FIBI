@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import CostBreakdownDemo from '@/components/CostBreakdownDemo'
 import HeroDiscoverSearch from '@/components/HeroDiscoverSearch'
-import HeroPhoneCard from '@/components/HeroPhoneCard'
+import HeroExperienceCarousel from '@/components/HeroExperienceCarousel'
 import { AdventurePanel, InspirationRail, MoodTile } from '@/components/InspirationRail'
 import UpdatesSignupPopup from '@/components/UpdatesSignupPopup'
 import { coverForExperience, ADVENTURE_PANELS, MOOD_TILES, SEASON_TILES } from '@/lib/discover/editorial-images'
@@ -21,6 +21,7 @@ const JOURNEY = [
 const NAV_LINKS = [
   { href: '/discover', label: 'Explore' },
   { href: '/travel-guides', label: 'Guides' },
+  { href: '/collections', label: 'Collections' },
   { href: '/#how', label: 'How it works' },
 ]
 
@@ -96,8 +97,8 @@ export default function LandingPage({
 
       <main>
         <section className="bg-aurora overflow-hidden">
-          <div className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-10 sm:pt-16 pb-14 sm:pb-24 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.9fr)] lg:items-center lg:gap-x-14">
-            <div className="order-1 flex flex-col gap-5 sm:gap-6 min-w-0">
+          <div className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-10 sm:pt-16">
+            <div className="flex flex-col gap-5 sm:gap-6 max-w-[640px]">
               <p className="inline-flex self-start items-center gap-2 rounded-full border border-night-600 bg-night-800/70 px-3 py-1.5 text-[12px] sm:text-[13px] text-mist">
                 <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="#F0C23A" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
@@ -112,19 +113,19 @@ export default function LandingPage({
               <p className="max-w-[520px] text-[16px] sm:text-xl leading-[1.5] text-mist-muted">
                 Discover new experiences, save what inspires you and turn your ideas into real-life plans.
               </p>
-              <div id="search" className="max-w-[560px] scroll-mt-24 rounded-[22px] border border-night-700/80 bg-night-800/50 backdrop-blur p-3.5 sm:p-4">
-                <HeroDiscoverSearch />
-              </div>
-              <p className="text-[13px] text-mist-muted">
+            </div>
+            <div id="search" className="mt-6 sm:mt-8 max-w-[560px] scroll-mt-24 rounded-[22px] border border-night-700/80 bg-night-800/50 backdrop-blur p-3.5 sm:p-4">
+              <HeroDiscoverSearch />
+              <p className="mt-3 text-[13px] text-mist-muted">
                 Free. No account needed to explore.{' '}
                 <Link href="/sample-trip" className="text-sky-300 hover:text-sky-200">
                   Or look around a sample trip.
                 </Link>
               </p>
             </div>
-            <div className="order-2 min-w-0">
-              <HeroPhoneCard />
-            </div>
+          </div>
+          <div className="mt-10 sm:mt-14 pb-14 sm:pb-24">
+            <HeroExperienceCarousel />
           </div>
         </section>
 
@@ -380,6 +381,9 @@ export default function LandingPage({
               </Link>
               <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">
                 Guides
+              </Link>
+              <Link href="/collections" className="text-sky-300 hover:text-sky-200">
+                Collections
               </Link>
               <button type="button" onClick={() => setUpdatesOpenSignal((n) => n + 1)} className="text-sky-300 hover:text-sky-200">
                 Get updates

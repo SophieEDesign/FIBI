@@ -50,6 +50,12 @@ export default function DesktopNavigation({ user }: DesktopNavigationProps) {
             <Link href="/discover" className={navClass(isActive('/discover'))}>
               Discover
             </Link>
+            <Link
+              href="/collections"
+              className={navClass(isActive('/collections') || isActive('/board'))}
+            >
+              For you
+            </Link>
             <Link href="/suggest" className={navClass(isActive('/suggest'))}>
               Suggest
             </Link>

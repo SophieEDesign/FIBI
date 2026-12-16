@@ -14,6 +14,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     )
   }
 
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-[color:var(--text-tertiary)]">
+        Taking you to sign in…
+      </div>
+    )
+  }
+
   if (!isAdmin) {
     return null
   }

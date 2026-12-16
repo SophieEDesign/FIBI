@@ -245,7 +245,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
 
         <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center space-y-3 sticky bottom-4 shadow-md">
           <p className="text-sm text-fibi-muted">
-            Keep these places in your own FIBI library.
+            Keep these places in your own plans.
           </p>
           <button
             type="button"
@@ -253,7 +253,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
             disabled={saving}
             className="w-full sm:w-auto bg-accent text-white px-8 py-3.5 rounded-full font-medium hover:opacity-95 disabled:opacity-50"
           >
-            {saving ? 'Adding…' : 'Add this board to FIBI'}
+            {saving ? 'Adding…' : 'Add this board to my plans'}
           </button>
           {!userId && (
             <p className="text-xs text-fibi-muted">

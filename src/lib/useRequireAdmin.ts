@@ -51,6 +51,8 @@ export function useRequireAdmin(loginRedirectPath = '/app/admin') {
   return {
     user,
     isAdmin,
-    loading: authLoading || !adminChecked,
+    // Only wait on the profile check when we already have a signed-in user.
+    // Otherwise we redirect to login and must not stick on "Loading…".
+    loading: authLoading || (!!user && !adminChecked),
   }
 }

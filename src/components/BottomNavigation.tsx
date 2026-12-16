@@ -7,6 +7,8 @@ export default function BottomNavigation() {
   const pathname = usePathname()
 
   const discoverActive = pathname?.startsWith('/discover') ?? false
+  const forYouActive =
+    (pathname?.startsWith('/collections') ?? false) || (pathname?.startsWith('/board/') ?? false)
   const placesActive = pathname === '/app' || pathname === '/'
   const mapActive = pathname?.startsWith('/app/map') ?? false
   const tripsActive = pathname?.startsWith('/app/calendar') ?? false
@@ -32,6 +34,18 @@ export default function BottomNavigation() {
               <path d="M21 21l-4.3-4.3" />
             </svg>
             <span className="text-xs font-medium">Discover</span>
+          </Link>
+
+          <Link
+            href="/collections"
+            className={itemClass(forYouActive)}
+            aria-label="For you — ready-made collections"
+            aria-current={forYouActive ? 'page' : undefined}
+          >
+            <svg className="w-6 h-6 mb-1" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
+              <path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            <span className="text-xs font-medium">For you</span>
           </Link>
 
           <Link

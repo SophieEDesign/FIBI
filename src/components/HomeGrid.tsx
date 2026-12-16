@@ -10,6 +10,7 @@ import EmbedPreview from '@/components/EmbedPreview'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
 import SavedPlaceCard from '@/components/SavedPlaceCard'
 import TripBoardCard from '@/components/TripBoardCard'
+import type { ShareePerson } from '@/components/ShareeAvatars'
 import { Button } from '@/components/ui/Button'
 import FirstRunCard from '@/components/FirstRunCard'
 import { useIsIos } from '@/lib/useIsIos'
@@ -57,6 +58,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   const router = useRouter()
   const [userCustomCategories, setUserCustomCategories] = useState<string[]>([])
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
+  const [collaboratorsByItinerary, setCollaboratorsByItinerary] = useState<Record<string, ShareePerson[]>>({})
   const [showCalendarModal, setShowCalendarModal] = useState(false)
   const [selectedItemForCalendar, setSelectedItemForCalendar] = useState<SavedItem | null>(null)
   const [selectedItineraryId, setSelectedItineraryId] = useState<string | null>(null)
@@ -73,6 +75,9 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   const [costFilters, setCostFilters] = useState<SavedCostFilters>(NO_COST_FILTERS)
   const [budgetText, setBudgetText] = useState('')
   const [showCostFilters, setShowCostFilters] = useState(false)
+  const [showCategoryFilters, setShowCategoryFilters] = useState(false)
+  const [enrichingId, setEnrichingId] = useState<string | null>(null)
+  const [enrichToast, setEnrichToast] = useState<string | null>(null)
   const [travelProfile, setTravelProfile] = useState<TravelProfile | null>(null)
   const [profileChecked, setProfileChecked] = useState(false)
   const [scenarios, setScenarios] = useState<Record<string, StoredScenarioLike>>({})
@@ -280,6 +285,46 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
     }
   }
 
+  const loadCollaboratorsForItineraries = async (itineraryIds: string[]) => {
+    if (!user || itineraryIds.length === 0) {
+      setCollaboratorsByItinerary({})
+      return
+    }
+    try {
+      const { data: rows, error } = await supabase
+        .from('itinerary_collaborators')
+        .select('itinerary_id, user_id, invited_email')
+        .in('itinerary_id', itineraryIds)
+
+      if (error || !rows?.length) {
+        setCollaboratorsByItinerary({})
+        return
+      }
+      const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean) as string[])]
+      const nameByUserId = new Map<string, string | null>()
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', userIds)
+        for (const p of profiles || []) nameByUserId.set(p.id, p.full_name)
+      }
+      const next: Record<string, ShareePerson[]> = {}
+      for (const row of rows) {
+        const list = next[row.itinerary_id] ?? (next[row.itinerary_id] = [])
+        list.push({
+          user_id: row.user_id,
+          invited_email: row.invited_email,
+          full_name: row.user_id ? (nameByUserId.get(row.user_id) ?? null) : null,
+        })
+      }
+      setCollaboratorsByItinerary(next)
+    } catch (err) {
+      console.error('Error loading trip collaborators:', err)
+      setCollaboratorsByItinerary({})
+    }
+  }
+
   // Load itineraries
   const loadItineraries = async () => {
     if (!user) return
@@ -293,12 +338,16 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
       if (error) {
         console.error('Error loading itineraries:', error)
         setItineraries([])
+        setCollaboratorsByItinerary({})
       } else {
-        setItineraries(data || [])
+        const list = data || []
+        setItineraries(list)
+        await loadCollaboratorsForItineraries(list.map((t) => t.id))
       }
     } catch (error) {
       console.error('Error loading itineraries:', error)
       setItineraries([])
+      setCollaboratorsByItinerary({})
     }
   }
 
@@ -748,47 +797,25 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 ))}
               </div>
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              <button
-                onClick={() => setFilters(prev => ({ ...prev, categories: [] }))}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-sm transition-colors duration-fast ${
-                  filters.categories.length === 0
-                    ? 'bg-accent text-white'
-                    : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
-                }`}
-              >
-                All
-              </button>
-              {[...sortedCategories, ...sortedUserCustomCategories]
-                .filter((category) => (categoryCounts[category] || 0) > 0 || filters.categories.includes(category))
-                .map((category) => (
-                  <button
-                    key={category}
-                    onClick={() => toggleFilter(category)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-sm transition-colors duration-fast ${
-                      filters.categories.includes(category)
-                        ? 'bg-accent text-white'
-                        : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
-                    }`}
-                  >
-                    {category} {categoryCounts[category] || 0}
-                  </button>
-                ))}
-              {(activeFiltersCount > 0 || searchQuery || statusFilter !== 'all' || filtersActive(costFilters)) && (
-                <button
-                  onClick={() => {
-                    clearFilters()
-                    setSearchQuery('')
-                  }}
-                  className="shrink-0 text-sm text-secondary hover:text-charcoal"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-
             <div>
               <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryFilters((v) => !v)}
+                  aria-expanded={showCategoryFilters}
+                  aria-controls="category-filters"
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                    showCategoryFilters || activeFiltersCount > 0
+                      ? 'border-transparent bg-accent text-white'
+                      : 'border-[color:var(--border-default)] bg-white text-[color:var(--text-primary)] hover:bg-[color:var(--bg-inset)]'
+                  }`}
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M6 12h12M10 20h4" />
+                  </svg>
+                  Filter
+                  {activeFiltersCount > 0 ? ` · ${activeFiltersCount}` : ''}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowCostFilters((v) => !v)}
@@ -809,7 +836,59 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                     Add your starting point for personalised plans
                   </Link>
                 )}
+                {(activeFiltersCount > 0 || searchQuery || statusFilter !== 'all' || filtersActive(costFilters)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearFilters()
+                      setSearchQuery('')
+                    }}
+                    className="text-sm text-secondary hover:text-charcoal"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
+
+              {showCategoryFilters && (
+                <div
+                  id="category-filters"
+                  className="mt-3 rounded-2xl border border-[color:var(--border-subtle)] bg-white p-4 shadow-soft"
+                >
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFilters((prev) => ({ ...prev, categories: [] }))}
+                      className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
+                        filters.categories.length === 0
+                          ? 'bg-accent text-white'
+                          : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {[...sortedCategories, ...sortedUserCustomCategories]
+                      .filter(
+                        (category) =>
+                          (categoryCounts[category] || 0) > 0 || filters.categories.includes(category)
+                      )
+                      .map((category) => (
+                        <button
+                          key={category}
+                          type="button"
+                          onClick={() => toggleFilter(category)}
+                          className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
+                            filters.categories.includes(category)
+                              ? 'bg-accent text-white'
+                              : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
+                          }`}
+                        >
+                          {category} {categoryCounts[category] || 0}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
 
               {showCostFilters && (
                 <div
@@ -975,6 +1054,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                           key={board.id}
                           itinerary={board}
                           items={items}
+                          sharees={collaboratorsByItinerary[board.id] ?? []}
                           onOpen={() => openBoard(board.id)}
                         />
                       ))}
@@ -1089,6 +1169,12 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
           </ul>
         )}
 
+            {enrichToast ? (
+              <p className="mb-3 text-sm text-[color:var(--text-secondary)]" role="status">
+                {enrichToast}
+              </p>
+            ) : null}
+
             {placeGroups.needsLocation.length > 0 && (
               <section>
                 <h2 className="mb-3 text-xs font-medium uppercase tracking-[0.11em] text-[color:var(--text-tertiary)]">
@@ -1097,6 +1183,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 <ul className="space-y-2">
                   {placeGroups.needsLocation.map((item) => {
                     const displayTitle = displayExperienceTitle(item)
+                    const busy = enrichingId === item.id
                     return (
                       <li
                         key={item.id}
@@ -1110,12 +1197,35 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                             Add where it is so it can be planned and priced
                           </p>
                         </Link>
-                        <Link
-                          href={`/item/${item.id}`}
-                          className="shrink-0 text-xs font-medium text-fibi-primary hover:underline"
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            setEnrichingId(item.id)
+                            setEnrichToast(null)
+                            try {
+                              const res = await fetch(`/api/saved-items/${item.id}/enrich`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ mode: 'full' }),
+                              })
+                              if (!res.ok) {
+                                setEnrichToast("That didn't work. Try again.")
+                                return
+                              }
+                              setEnrichToast('Enriched. Opening…')
+                              router.push(`/item/${item.id}`)
+                              router.refresh()
+                            } catch {
+                              setEnrichToast("That didn't work. Try again.")
+                            } finally {
+                              setEnrichingId(null)
+                            }
+                          }}
+                          className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-60"
                         >
-                          Complete details
-                        </Link>
+                          {busy ? 'Enriching…' : 'Enrich'}
+                        </button>
                       </li>
                     )
                   })}

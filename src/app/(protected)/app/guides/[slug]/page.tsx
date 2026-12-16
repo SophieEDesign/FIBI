@@ -38,6 +38,7 @@ export default async function AppGuidePage({
         related={related}
         destinationHubSlug={hub}
         embedded
+        basePath="/app/guides"
       />
       <GuideViewBeacon slug={guide.slug} />
     </>

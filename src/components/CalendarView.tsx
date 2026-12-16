@@ -31,6 +31,7 @@ import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import TripBoardCard from '@/components/TripBoardCard'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
 import TripCostSummary from '@/components/TripCostSummary'
+import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import { useCostData } from '@/lib/costing/use-cost-data'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
@@ -71,7 +72,9 @@ export default function CalendarView({
   const [showShareModal, setShowShareModal] = useState(false)
   const [shareStep, setShareStep] = useState<'choose' | 'link'>('choose')
   const [shareType, setShareType] = useState<'copy' | 'collaborate'>('copy')
-  const [shareCollaborators, setShareCollaborators] = useState<{ user_id: string | null; invited_email: string | null; full_name: string | null }[]>([])
+  const [shareCollaborators, setShareCollaborators] = useState<ShareePerson[]>([])
+  /** Collaborate sharees keyed by itinerary id — for plan card initials. */
+  const [collaboratorsByItinerary, setCollaboratorsByItinerary] = useState<Record<string, ShareePerson[]>>({})
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
   const [shareCostsVisible, setShareCostsVisible] = useState(false)
@@ -260,6 +263,46 @@ export default function CalendarView({
     }
   }
 
+  const loadCollaboratorsForItineraries = async (itineraryIds: string[]) => {
+    if (!user || itineraryIds.length === 0) {
+      setCollaboratorsByItinerary({})
+      return
+    }
+    try {
+      const { data: rows, error } = await supabase
+        .from('itinerary_collaborators')
+        .select('itinerary_id, user_id, invited_email')
+        .in('itinerary_id', itineraryIds)
+
+      if (error || !rows?.length) {
+        setCollaboratorsByItinerary({})
+        return
+      }
+      const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean) as string[])]
+      const nameByUserId = new Map<string, string | null>()
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', userIds)
+        for (const p of profiles || []) nameByUserId.set(p.id, p.full_name)
+      }
+      const next: Record<string, ShareePerson[]> = {}
+      for (const row of rows) {
+        const list = next[row.itinerary_id] ?? (next[row.itinerary_id] = [])
+        list.push({
+          user_id: row.user_id,
+          invited_email: row.invited_email,
+          full_name: row.user_id ? (nameByUserId.get(row.user_id) ?? null) : null,
+        })
+      }
+      setCollaboratorsByItinerary(next)
+    } catch (err) {
+      console.error('Error loading trip collaborators:', err)
+      setCollaboratorsByItinerary({})
+    }
+  }
+
   const loadItineraries = async () => {
     if (!user) return
 
@@ -272,12 +315,16 @@ export default function CalendarView({
       if (error) {
         console.error('Error loading itineraries:', error)
         setItineraries([])
+        setCollaboratorsByItinerary({})
       } else {
-        setItineraries(data || [])
+        const list = data || []
+        setItineraries(list)
+        await loadCollaboratorsForItineraries(list.map((t) => t.id))
       }
     } catch (error) {
       console.error('Error loading itineraries:', error)
       setItineraries([])
+      setCollaboratorsByItinerary({})
     }
   }
 
@@ -336,25 +383,32 @@ export default function CalendarView({
 
       if (error || !rows?.length) {
         setShareCollaborators([])
+        setCollaboratorsByItinerary((prev) => {
+          if (!(itineraryId in prev)) return prev
+          const next = { ...prev }
+          delete next[itineraryId]
+          return next
+        })
         return
       }
       const userIds = rows.map((r) => r.user_id).filter(Boolean) as string[]
+      let people: ShareePerson[]
       if (userIds.length === 0) {
-        setShareCollaborators(rows.map((r) => ({ ...r, full_name: null })))
-        return
-      }
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name')
-        .in('id', userIds)
-      const nameByUserId = new Map((profiles || []).map((p) => [p.id, p.full_name]))
-      setShareCollaborators(
-        rows.map((r) => ({
+        people = rows.map((r) => ({ ...r, full_name: null }))
+      } else {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', userIds)
+        const nameByUserId = new Map((profiles || []).map((p) => [p.id, p.full_name]))
+        people = rows.map((r) => ({
           user_id: r.user_id,
           invited_email: r.invited_email,
           full_name: r.user_id ? (nameByUserId.get(r.user_id) ?? null) : null,
         }))
-      )
+      }
+      setShareCollaborators(people)
+      setCollaboratorsByItinerary((prev) => ({ ...prev, [itineraryId]: people }))
     } catch (err) {
       console.error('Error loading collaborators:', err)
       setShareCollaborators([])
@@ -1544,6 +1598,7 @@ export default function CalendarView({
                         itinerary={itinerary}
                         items={items}
                         costLabel={tripCostLabels[itinerary.id]}
+                        sharees={collaboratorsByItinerary[itinerary.id] ?? []}
                         onOpen={() => setSelectedItineraryId(itinerary.id)}
                       />
                     ))}
@@ -1742,7 +1797,10 @@ export default function CalendarView({
                   <div className="mb-6">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-2xl md:text-3xl font-semibold text-[#36454F] flex-1 min-w-0">{trip.name}</h2>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {(collaboratorsByItinerary[trip.id] ?? []).length > 0 ? (
+                          <ShareeAvatars people={collaboratorsByItinerary[trip.id] ?? []} max={4} />
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => handleShareItinerary()}
@@ -1815,6 +1873,7 @@ export default function CalendarView({
                   profileChecked={costData.profileChecked}
                   scenarios={costData.scenarios}
                   onScenarioSaved={costData.upsertScenario}
+                  itineraryId={selectedItineraryId}
                 />
               )}
 
@@ -2388,7 +2447,8 @@ export default function CalendarView({
             item={selectedItem}
             onClose={() => setSelectedItem(null)}
             onItemUpdate={(updated) => {
-              setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)))
+              setItems((prev) => prev.map((i) => (i.id === updated.id ? { ...i, ...updated } : i)))
+              setSelectedItem((prev) => (prev?.id === updated.id ? { ...prev, ...updated } : prev))
             }}
             isMobile={isMobile}
           />
@@ -2543,9 +2603,14 @@ export default function CalendarView({
                       : 'Anyone with this link can view your trip. They can add a copy to their account.'}
                   </p>
                   {shareType === 'collaborate' && shareCollaborators.length > 0 && (
-                    <p className="text-xs text-gray-600 mt-2">
-                      Shared with: {shareCollaborators.map((c) => c.full_name || c.invited_email || 'Unknown').join(', ')}
-                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <ShareeAvatars people={shareCollaborators} max={6} size="md" />
+                      <p className="text-xs text-gray-600 min-w-0 truncate">
+                        {shareCollaborators
+                          .map((c) => c.full_name || c.invited_email || 'Someone')
+                          .join(', ')}
+                      </p>
+                    </div>
                   )}
                   <label className="mt-4 flex items-start gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer hover:bg-gray-50">
                     <input
@@ -2950,6 +3015,7 @@ function MoodboardCard({
   const title = displayExperienceTitle(item)
   const isLiked = item.liked ?? false
   const isPlanned = item.planned ?? false
+  const isVisited = item.visited ?? false
   const both = isLiked && isPlanned
   const locationStr = item.formatted_address ||
     (item.location_city && item.location_country ? `${item.location_city}, ${item.location_country}` : item.location_city || item.location_country) || null
@@ -3046,8 +3112,16 @@ function MoodboardCard({
         </div>
       </div>
       <div className="px-3 py-2 flex-shrink-0 border-t border-gray-100 space-y-0.5">
-        <p className="text-sm font-medium text-gray-900 truncate">{title}</p>
-        {isVideoTypeItem(item) ? (
+        <p
+          className={`text-sm font-medium truncate ${
+            isVisited ? 'text-gray-500 line-through decoration-gray-400' : 'text-gray-900'
+          }`}
+        >
+          {title}
+        </p>
+        {isVisited ? (
+          <span className="text-xs text-orchid-500">Crossed off</span>
+        ) : isVideoTypeItem(item) ? (
           <span className="text-xs text-gray-500">{item.platform}</span>
         ) : locationStr ? (
           <p className="text-xs text-gray-500 truncate">{locationStr}</p>

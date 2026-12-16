@@ -44,7 +44,8 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
   const [showCreateItinerary, setShowCreateItinerary] = useState(false)
   const [newItineraryName, setNewItineraryName] = useState('')
   const [creatingItinerary, setCreatingItinerary] = useState(false)
-  const [organiseOpen, setOrganiseOpen] = useState(true)
+  const [organiseOpen, setOrganiseOpen] = useState(false)
+  const [locationOpen, setLocationOpen] = useState(false)
   const [visited, setVisited] = useState(false)
   const [notesValue, setNotesValue] = useState('')
   
@@ -1068,67 +1069,73 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               </div>
             )}
 
-            {/* Primary actions */}
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 mb-8">
+            {/* Primary actions — compact inline icon bar */}
+            <div
+              className="mb-6 flex items-center gap-1 rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] p-1"
+              role="group"
+              aria-label="Place actions"
+            >
               <a
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover shadow-soft transition-colors"
+                title={hasPlatformName ? `Open on ${item.platform}` : 'Open original post'}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface)] transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                {hasPlatformName ? `Open on ${item.platform}` : 'Open original post'}
+                <span className="truncate">{hasPlatformName ? item.platform : 'Open'}</span>
               </a>
-              {directionsUrl && (
+              {directionsUrl ? (
                 <a
                   href={directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-charcoal bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
+                  title="Directions"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface)] transition-colors"
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                   </svg>
-                  Directions
+                  <span>Go</span>
                 </a>
-              )}
+              ) : null}
               <button
                 type="button"
                 onClick={handleToggleVisited}
                 aria-pressed={visited}
-                className={`inline-flex items-center justify-center gap-2 py-3 px-4 rounded-full font-medium transition-colors ${
+                title={visited ? "I've been here" : "I've been here"}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-medium transition-colors ${
                   visited
                     ? 'bg-orchid-400 text-white'
-                    : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-[color:var(--neutral-200)]'
+                    : 'text-[color:var(--text-primary)] hover:bg-[color:var(--surface)]'
                 }`}
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
-                {visited ? 'Visited' : "I've been here"}
+                <span>{visited ? 'Been' : "I've been"}</span>
               </button>
             </div>
 
             <div className="mb-6">
-              {/* Title + Location */}
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Title</label>
+                <label className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Title</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   onBlur={handleTitleBlur}
-                  className="w-full text-2xl font-bold text-gray-900 px-0 py-2 border-0 border-b-2 border-transparent focus:border-gray-300 focus:outline-none transition-colors"
+                  className="w-full text-2xl font-bold text-[color:var(--text-primary)] px-0 py-2 border-0 border-b-2 border-transparent focus:border-[color:var(--border-default)] focus:outline-none transition-colors bg-transparent"
                   placeholder="Add a title..."
                   required
                 />
               </div>
 
               <div className="mb-4">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Caption</label>
+                <label className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Caption</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -1136,74 +1143,95 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                     void saveField('description', description.trim() || null)
                   }}
                   rows={3}
-                  className="w-full text-sm text-gray-700 px-0 py-2 border-0 border-b border-transparent focus:border-gray-300 focus:outline-none transition-colors resize-y min-h-[4.5rem]"
+                  className="w-full text-sm text-[color:var(--text-secondary)] px-0 py-2 border-0 border-b border-transparent focus:border-[color:var(--border-default)] focus:outline-none transition-colors resize-y min-h-[4.5rem] bg-transparent"
                   placeholder="Post caption pulls through from TikTok and Instagram when available"
                 />
               </div>
 
-              {/* Location - grouped with Title per spec */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Location</label>
-                <GooglePlacesInput
-                  value={locationSearchValue}
-                  onChange={handlePlaceChange}
-                  onSearchValueChange={handleSearchValueChange}
-                  onManualCityChange={handleManualCityChange}
-                  onManualCountryChange={handleManualCountryChange}
-                  onManualCityBlur={handleSaveLocation}
-                  onManualCountryBlur={handleSaveLocation}
-                  manualCity={locationCity}
-                  manualCountry={locationCountry}
-                  id="location-search-edit"
-                />
-                {(selectedPlace || locationCity || locationCountry) && (
-                  <div className="mt-2 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSaveLocation}
-                      disabled={saving}
-                      className="text-sm text-gray-600 hover:text-gray-900 font-medium disabled:opacity-50"
-                    >
-                      {saving ? 'Saving...' : 'Save location'}
-                    </button>
-                    <span className="text-gray-300">•</span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setSaving(true)
-                        setError(null)
-                        try {
-                          const { error: updateError } = await supabase
-                            .from('saved_items')
-                            .update({
-                              place_name: null,
-                              place_id: null,
-                              latitude: null,
-                              longitude: null,
-                              formatted_address: null,
-                              location_city: null,
-                              location_country: null,
-                              location_status: 'unknown',
-                            })
-                            .eq('id', itemId)
-                          if (updateError) throw updateError
-                          selectedPlaceRef.current = null
-                          setSelectedPlace(null)
-                          setLocationSearchValue('')
-                          setLocationCity('')
-                          setLocationCountry('')
-                          loadItem()
-                        } catch (err: any) {
-                          setError(err.message || 'Failed to remove location')
-                        } finally {
-                          setSaving(false)
-                        }
-                      }}
-                      disabled={saving}
-                      className="text-sm text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
-                    >
-                      {saving ? 'Removing...' : 'Remove location'}
-                    </button>
+              {/* Location — collapsed by default */}
+              <div className="mb-6 border border-[color:var(--border-subtle)] rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setLocationOpen(!locationOpen)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-[color:var(--text-primary)] bg-[color:var(--bg-inset)] hover:bg-[color:var(--neutral-200)] transition-colors"
+                >
+                  <span className="min-w-0 truncate text-left">
+                    Location
+                    <span className="ml-2 font-normal text-[color:var(--text-tertiary)]">
+                      {selectedPlace?.place_name ||
+                        locationSearchValue ||
+                        [locationCity, locationCountry].filter(Boolean).join(', ') ||
+                        'Add where it is'}
+                    </span>
+                  </span>
+                  <svg className={`w-4 h-4 shrink-0 text-[color:var(--text-tertiary)] transition-transform ${locationOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                {locationOpen && (
+                  <div className="p-4 space-y-3 border-t border-[color:var(--border-subtle)] bg-[color:var(--surface)]">
+                    <GooglePlacesInput
+                      value={locationSearchValue}
+                      onChange={handlePlaceChange}
+                      onSearchValueChange={handleSearchValueChange}
+                      onManualCityChange={handleManualCityChange}
+                      onManualCountryChange={handleManualCountryChange}
+                      onManualCityBlur={handleSaveLocation}
+                      onManualCountryBlur={handleSaveLocation}
+                      manualCity={locationCity}
+                      manualCountry={locationCountry}
+                      id="location-search-edit"
+                    />
+                    {(selectedPlace || locationCity || locationCountry) && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveLocation}
+                          disabled={saving}
+                          className="text-sm text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] font-medium disabled:opacity-50"
+                        >
+                          {saving ? 'Saving...' : 'Save location'}
+                        </button>
+                        <span className="text-[color:var(--text-tertiary)]">•</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setSaving(true)
+                            setError(null)
+                            try {
+                              const { error: updateError } = await supabase
+                                .from('saved_items')
+                                .update({
+                                  place_name: null,
+                                  place_id: null,
+                                  latitude: null,
+                                  longitude: null,
+                                  formatted_address: null,
+                                  location_city: null,
+                                  location_country: null,
+                                  location_status: 'unknown',
+                                })
+                                .eq('id', itemId)
+                              if (updateError) throw updateError
+                              selectedPlaceRef.current = null
+                              setSelectedPlace(null)
+                              setLocationSearchValue('')
+                              setLocationCity('')
+                              setLocationCountry('')
+                              loadItem()
+                            } catch (err: any) {
+                              setError(err.message || 'Failed to remove location')
+                            } finally {
+                              setSaving(false)
+                            }
+                          }}
+                          disabled={saving}
+                          className="text-sm text-red-600 hover:text-red-800 font-medium disabled:opacity-50"
+                        >
+                          {saving ? 'Removing...' : 'Remove location'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1264,15 +1292,20 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                   )}
                 </div>
 
-                {/* Collapsible Organise (Category, Stage) */}
-                <div className="border border-gray-200 rounded-lg overflow-hidden">
+                {/* Collapsible Organise (Category) — closed by default */}
+                <div className="border border-[color:var(--border-subtle)] rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOrganiseOpen(!organiseOpen)}
-                    className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-gray-700 bg-gray-50 hover:bg-gray-100 transition-colors"
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-sm font-medium text-[color:var(--text-primary)] bg-[color:var(--bg-inset)] hover:bg-[color:var(--neutral-200)] transition-colors"
                   >
-                    <span>Organise</span>
-                    <svg className={`w-4 h-4 text-gray-500 transition-transform ${organiseOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <span className="min-w-0 truncate text-left">
+                      Categories
+                      <span className="ml-2 font-normal text-[color:var(--text-tertiary)]">
+                        {categories.length > 0 ? categories.join(', ') : 'None yet'}
+                      </span>
+                    </span>
+                    <svg className={`w-4 h-4 shrink-0 text-[color:var(--text-tertiary)] transition-transform ${organiseOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                   </button>
@@ -1289,9 +1322,9 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                       }}
                       className="w-full flex items-center justify-between px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                     >
-                      <span>
-                        {categories.length > 0 
-                          ? `${categories.length} selected` 
+                      <span className="truncate">
+                        {categories.length > 0
+                          ? categories.join(', ')
                           : 'Select category'}
                       </span>
                       <svg 
@@ -1311,10 +1344,13 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                             type="text"
                             value={categorySearch}
                             onChange={(e) => setCategorySearch(e.target.value)}
-                            placeholder="Search categories..."
+                            placeholder="e.g. Food, Stay, Nature…"
                             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-sky-400 focus:border-transparent"
                             autoFocus
                           />
+                          <p className="mt-1.5 text-[11px] text-[color:var(--text-tertiary)]">
+                            Try Food, Stay, Nature, Activity, City, Beach
+                          </p>
                         </div>
                         <div className="p-2">
                           {[...CATEGORIES, ...userCustomCategories]

@@ -108,6 +108,13 @@ export default function MobileMenu({ isAuthenticated, isAdmin }: MobileMenuProps
                 Discover
               </Link>
               <Link
+                href="/collections"
+                onClick={() => setIsOpen(false)}
+                className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                For you
+              </Link>
+              <Link
                 href="/suggest"
                 onClick={() => setIsOpen(false)}
                 className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"

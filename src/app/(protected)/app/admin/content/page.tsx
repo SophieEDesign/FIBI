@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 
@@ -15,15 +15,6 @@ type ImportResult = {
   preview?: Array<Record<string, unknown>>
 }
 
-type CollectionDef = { slug: string; name: string; description: string }
-type CollectionRow = {
-  id: string
-  name: string
-  public_slug: string | null
-  directory_status: string
-  published_at: string | null
-}
-
 type ExperienceOption = { id: string; name: string; slug: string; status: string }
 
 export default function ContentStudioPage() {
@@ -31,25 +22,16 @@ export default function ContentStudioPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const [importLimit, setImportLimit] = useState(5)
+  const [csvText, setCsvText] = useState('')
+  const [csvFileName, setCsvFileName] = useState<string | null>(null)
+  const [csvRowCount, setCsvRowCount] = useState<number | null>(null)
   const [importResult, setImportResult] = useState<ImportResult | null>(null)
-
-  const [defs, setDefs] = useState<CollectionDef[]>([])
-  const [collections, setCollections] = useState<CollectionRow[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [experiences, setExperiences] = useState<ExperienceOption[]>([])
   const [selectedExpId, setSelectedExpId] = useState('')
   const [marketingChannel, setMarketingChannel] = useState('instagram')
   const [marketingPreview, setMarketingPreview] = useState<Record<string, unknown> | null>(null)
-
-  const loadCollections = useCallback(async () => {
-    const headers = await getAdminAuthHeaders()
-    const res = await fetch('/api/admin/collections', { credentials: 'include', headers })
-    if (!res.ok) return
-    const data = await res.json()
-    setDefs(data.definitions || [])
-    setCollections(data.collections || [])
-  }, [])
 
   const loadExperiences = useCallback(async () => {
     const headers = await getAdminAuthHeaders()
@@ -88,11 +70,66 @@ export default function ContentStudioPage() {
   }, [selectedExpId])
 
   useEffect(() => {
-    void loadCollections()
     void loadExperiences()
-  }, [loadCollections, loadExperiences])
+  }, [loadExperiences])
 
-  const runImport = async (dryRun: boolean, limit: number | null) => {
+  const countCsvDataRows = (text: string) => {
+    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0)
+    return Math.max(0, lines.length - 1)
+  }
+
+  const onCsvFileSelected = async (file: File | null) => {
+    setImportResult(null)
+    setError(null)
+    setMessage(null)
+    if (!file) {
+      setCsvText('')
+      setCsvFileName(null)
+      setCsvRowCount(null)
+      return
+    }
+    if (!file.name.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+      setError('Please choose a .csv file.')
+      setCsvText('')
+      setCsvFileName(null)
+      setCsvRowCount(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
+    try {
+      const text = await file.text()
+      if (!text.trim()) {
+        setError('That file looks empty.')
+        setCsvText('')
+        setCsvFileName(null)
+        setCsvRowCount(null)
+        return
+      }
+      setCsvText(text)
+      setCsvFileName(file.name)
+      setCsvRowCount(countCsvDataRows(text))
+    } catch {
+      setError("That didn't work. Try again.")
+      setCsvText('')
+      setCsvFileName(null)
+      setCsvRowCount(null)
+    }
+  }
+
+  const clearCsvFile = () => {
+    setCsvText('')
+    setCsvFileName(null)
+    setCsvRowCount(null)
+    setImportResult(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const runImport = async (dryRun: boolean, opts?: { useBundledCatalogue?: boolean }) => {
+    const useBundled = opts?.useBundledCatalogue === true
+    if (!useBundled && !csvText.trim()) {
+      setError('Choose a CSV file first.')
+      return
+    }
     setBusy(true)
     setError(null)
     setMessage(null)
@@ -103,9 +140,9 @@ export default function ContentStudioPage() {
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          useBundledCatalogue: true,
+          ...(useBundled ? { useBundledCatalogue: true } : { csvText }),
           dryRun,
-          limit,
+          limit: null,
           geocode: !dryRun,
         }),
       })
@@ -114,34 +151,10 @@ export default function ContentStudioPage() {
       setImportResult(data)
       setMessage(
         dryRun
-          ? `Dry run: ${data.processed} of ${data.totalRowsInCsv} rows checked.`
+          ? `Checked ${data.processed} of ${data.totalRowsInCsv} rows. Nothing was saved.`
           : `Imported ${data.inserted} drafts. Skipped ${data.skippedDuplicates} duplicates.`
       )
       if (!dryRun) void loadExperiences()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const seedCollections = async () => {
-    setBusy(true)
-    setError(null)
-    setMessage(null)
-    try {
-      const headers = await getAdminAuthHeaders()
-      const res = await fetch('/api/admin/collections', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seedAll: true }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Seeding failed')
-      const ok = (data.results || []).filter((r: { status: string }) => r.status === 'ok').length
-      setMessage(`Seeded ${ok} collections as unlisted. Approve them after experiences are verified.`)
-      await loadCollections()
     } catch (err) {
       setError(err instanceof Error ? err.message : "That didn't work. Try again.")
     } finally {
@@ -186,7 +199,7 @@ export default function ContentStudioPage() {
         <div>
           <h1 className="text-2xl font-semibold text-[#17181A]">Content Studio</h1>
           <p className="mt-1 text-sm text-[#5C574C]">
-            Import the catalogue, enrich drafts, curate collections, and create calm marketing packs —
+            Upload experiences, enrich drafts, curate collections, and create calm marketing packs —
             without publishing until you are ready.
           </p>
         </div>
@@ -194,15 +207,18 @@ export default function ContentStudioPage() {
         {message ? <p className="text-sm text-emerald-700">{message}</p> : null}
         {error ? <p className="text-sm text-[#9C3226]">{error}</p> : null}
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm">
           <Link href="/app/admin/experiences" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
             Experiences
           </Link>
-          <Link href="/app/admin/moderation" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
-            Moderation &amp; duplicates
+          <Link href="/app/admin/collections" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
+            Collections
           </Link>
           <Link href="/app/admin/guides" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
             Travel guides
+          </Link>
+          <Link href="/app/admin/moderation" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
+            Moderation &amp; duplicates
           </Link>
           <Link href="/app/admin/emails/campaigns" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
             Email campaigns
@@ -210,49 +226,66 @@ export default function ContentStudioPage() {
         </div>
 
         <section className={cardCls}>
-          <h2 className="text-base font-semibold text-[#17181A]">Bulk CSV import</h2>
+          <h2 className="text-base font-semibold text-[#17181A]">Upload experiences</h2>
           <p className="text-sm text-[#5C574C]">
-            Uses the bundled FIBI experience catalogue. Imports as drafts only. Blank prices stay unknown.
+            Choose a CSV of places or experiences. They import as drafts only — nothing goes live until
+            you publish.
           </p>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => void onCsvFileSelected(e.target.files?.[0] || null)}
+              className="block w-full text-sm text-[#5C574C] file:mr-3 file:rounded-full file:border-0 file:bg-[#E4F4FE] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#14639B] hover:file:bg-[#d6ecfb]"
+            />
+            {csvFileName ? (
+              <button type="button" disabled={busy} onClick={clearCsvFile} className={btnSecondary}>
+                Clear
+              </button>
+            ) : null}
+          </div>
+
+          {csvFileName ? (
+            <p className="text-sm text-[#5C574C]">
+              {csvFileName}
+              {csvRowCount != null ? ` · ${csvRowCount} row${csvRowCount === 1 ? '' : 's'}` : ''}
+            </p>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-3">
-            <label className="text-sm text-[#5C574C]">
-              Batch size{' '}
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={importLimit}
-                onChange={(e) => setImportLimit(Number(e.target.value) || 5)}
-                className="ml-1 h-9 w-20 rounded-lg border border-[#E5E5E5] px-2 text-sm"
-              />
-            </label>
-            <button type="button" disabled={busy} className={btnSecondary} onClick={() => runImport(true, importLimit)}>
-              Dry run (first {importLimit})
-            </button>
-            <button type="button" disabled={busy} className={btnPrimary} onClick={() => runImport(false, importLimit)}>
-              Import first {importLimit}
-            </button>
-            <button type="button" disabled={busy} className={btnSecondary} onClick={() => runImport(true, null)}>
-              Dry run all 118
+            <button
+              type="button"
+              disabled={busy || !csvText}
+              className={btnSecondary}
+              onClick={() => void runImport(true)}
+            >
+              Check first
             </button>
             <button
               type="button"
-              disabled={busy}
-              className={btnSecondary}
+              disabled={busy || !csvText}
+              className={btnPrimary}
               onClick={() => {
-                if (window.confirm('Import the full catalogue as drafts? This will not publish.')) {
-                  void runImport(false, null)
+                if (
+                  window.confirm(
+                    'Import this CSV as drafts? Nothing will be published.'
+                  )
+                ) {
+                  void runImport(false)
                 }
               }}
             >
-              Import full catalogue
+              Import as drafts
             </button>
           </div>
+
           {importResult ? (
             <div className="rounded-lg bg-[#F5F2EC] p-3 text-xs text-[#5C574C] space-y-1">
               <p>
                 Processed {importResult.processed} / {importResult.totalRowsInCsv}
-                {importResult.dryRun ? ' (dry run)' : ` · inserted ${importResult.inserted}`}
+                {importResult.dryRun ? ' (check only)' : ` · inserted ${importResult.inserted}`}
                 {importResult.skippedDuplicates ? ` · skipped ${importResult.skippedDuplicates}` : ''}
                 {importResult.matchCandidates ? ` · match queue ${importResult.matchCandidates}` : ''}
               </p>
@@ -269,6 +302,42 @@ export default function ContentStudioPage() {
               </ul>
             </div>
           ) : null}
+
+          <details className="rounded-lg border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium text-[#5C574C]">
+              One-time starter catalogue
+            </summary>
+            <p className="mt-2 text-sm text-[#5C574C]">
+              Load the bundled FIBI catalogue already in the project (about 118 experiences). Use this
+              once to get started — for new lists, upload a CSV above.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                className={btnSecondary}
+                onClick={() => void runImport(true, { useBundledCatalogue: true })}
+              >
+                Check starter catalogue
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className={btnSecondary}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Import the starter catalogue as drafts? This will not publish.'
+                    )
+                  ) {
+                    void runImport(false, { useBundledCatalogue: true })
+                  }
+                }}
+              >
+                Import starter catalogue
+              </button>
+            </div>
+          </details>
         </section>
 
         <section className={cardCls}>
@@ -283,31 +352,13 @@ export default function ContentStudioPage() {
         </section>
 
         <section className={cardCls}>
-          <h2 className="text-base font-semibold text-[#17181A]">Editorial collections</h2>
+          <h2 className="text-base font-semibold text-[#17181A]">Collections</h2>
           <p className="text-sm text-[#5C574C]">
-            Seed eight unlisted boards from catalogue rules. They stay off /collections until you approve them.
+            Ready-made boards for For you. Seed from experiences, preview, then approve when they are ready.
           </p>
-          <button type="button" disabled={busy} className={btnPrimary} onClick={seedCollections}>
-            Seed all eight collections
-          </button>
-          <ul className="divide-y divide-[#E5E5E5] text-sm">
-            {defs.map((d) => {
-              const existing = collections.find((c) => c.public_slug === d.slug)
-              return (
-                <li key={d.slug} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between">
-                  <div>
-                    <p className="font-medium text-[#17181A]">{d.name}</p>
-                    <p className="text-xs text-[#8A857A]">{d.description}</p>
-                  </div>
-                  <p className="shrink-0 text-xs text-[#5C574C]">
-                    {existing
-                      ? `${existing.directory_status}${existing.id ? ` · ${existing.id.slice(0, 8)}` : ''}`
-                      : 'Not created yet'}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
+          <Link href="/app/admin/collections" className="inline-block text-sm text-[#2E9EE8] hover:underline">
+            Open Collections
+          </Link>
         </section>
 
         <section className={cardCls}>
