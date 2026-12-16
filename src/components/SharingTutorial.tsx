@@ -1,36 +1,66 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
+import { FIBI_WELCOME_DISMISSED_EVENT } from '@/components/InstallNudge'
 import { useIsIos } from '@/lib/useIsIos'
 
-const TUTORIAL_SHOWN_KEY = 'fibi-sharing-tutorial-shown'
+const WELCOME_KEY = 'fibi-welcome-howto-shown'
+/** Legacy key from the old post-install-only tutorial */
+const LEGACY_KEY = 'fibi-sharing-tutorial-shown'
 
 /**
- * Sharing Tutorial — shown once after PWA install.
+ * First-visit how-to — shown once.
+ * Includes “add to home screen” only when the app is not already installed.
  */
 export default function SharingTutorial() {
   const [showTutorial, setShowTutorial] = useState(false)
-  const { isInstalled } = usePWAInstall()
+  const [showInstallHelp, setShowInstallHelp] = useState(false)
+  const { ready, isInstalled, isInstallable, promptInstall } = usePWAInstall()
   const isIos = useIsIos()
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (!ready || typeof window === 'undefined') return
 
-    const hasShownTutorial = localStorage.getItem(TUTORIAL_SHOWN_KEY) === 'true'
+    const alreadyShown =
+      localStorage.getItem(WELCOME_KEY) === 'true' ||
+      localStorage.getItem(LEGACY_KEY) === 'true'
 
-    if (isInstalled && !hasShownTutorial) {
-      const timer = setTimeout(() => {
-        setShowTutorial(true)
-      }, 500)
+    if (alreadyShown) return
 
-      return () => clearTimeout(timer)
+    const timer = setTimeout(() => setShowTutorial(true), 600)
+    return () => clearTimeout(timer)
+  }, [ready])
+
+  const markShown = () => {
+    try {
+      localStorage.setItem(WELCOME_KEY, 'true')
+      localStorage.setItem(LEGACY_KEY, 'true')
+      window.dispatchEvent(new Event(FIBI_WELCOME_DISMISSED_EVENT))
+    } catch {
+      // ignore
     }
-  }, [isInstalled])
+  }
 
   const handleDismiss = () => {
     setShowTutorial(false)
-    localStorage.setItem(TUTORIAL_SHOWN_KEY, 'true')
+    markShown()
+  }
+
+  const handleInstall = async () => {
+    if (isInstallable) {
+      try {
+        const accepted = await promptInstall()
+        if (accepted) {
+          handleDismiss()
+          return
+        }
+      } catch {
+        // fall through
+      }
+    }
+    setShowInstallHelp(true)
   }
 
   if (!showTutorial) {
@@ -41,97 +71,138 @@ export default function SharingTutorial() {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between mb-4">
-          <h2 className="text-2xl font-bold text-gray-900">
-            Welcome to Fibi
-          </h2>
+          <h2 className="text-2xl font-medium text-charcoal">How Fibi works</h2>
           <button
             onClick={handleDismiss}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
-            aria-label="Close tutorial"
+            className="text-secondary hover:text-charcoal transition-colors"
+            aria-label="Close"
           >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path d="M6 18L18 6M6 6l12 12" />
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
         <div className="space-y-6">
-          <p className="text-gray-600">
-            {isIos
-              ? 'Fibi is on your home screen. Copy a link from TikTok or Instagram, open Fibi, and paste it.'
-              : 'Fibi is on your home screen. Share a place from TikTok or Instagram and it lands here.'}
+          <p className="text-secondary">
+            Save places from TikTok or Instagram, then organise them into trips when you&apos;re ready.
           </p>
 
           <div className="space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              How to share
-            </h3>
-
+            <h3 className="text-lg font-medium text-charcoal">Save a place</h3>
             <div className="space-y-3">
               <div className="flex gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-accent text-white flex items-center justify-center text-sm font-semibold">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-semibold">
                   1
                 </div>
                 <div>
-                  <p className="text-gray-700 font-medium">Find something to save</p>
-                  <p className="text-sm text-gray-500">Open TikTok, Instagram, or any app with a place you like</p>
+                  <p className="text-charcoal font-medium">Find something you like</p>
+                  <p className="text-sm text-secondary">A café, beach, or day out on TikTok or Instagram</p>
                 </div>
               </div>
 
               <div className="flex gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-accent text-white flex items-center justify-center text-sm font-semibold">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-semibold">
                   2
                 </div>
                 <div>
-                  <p className="text-gray-700 font-medium">{isIos ? 'Copy the link' : 'Tap Share'}</p>
-                  <p className="text-sm text-gray-500">
-                    {isIos ? 'Use Share, then Copy link' : 'Use the share icon on the post or video'}
+                  <p className="text-charcoal font-medium">{isIos ? 'Copy the link' : 'Tap Share'}</p>
+                  <p className="text-sm text-secondary">
+                    {isIos
+                      ? 'Use Share, then Copy link'
+                      : isInstalled
+                        ? 'Use the share icon, then choose Fibi'
+                        : 'Use the share icon — or copy the link and paste it in Fibi'}
                   </p>
                 </div>
               </div>
 
               <div className="flex gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-accent text-white flex items-center justify-center text-sm font-semibold">
+                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-semibold">
                   3
                 </div>
                 <div>
-                  <p className="text-gray-700 font-medium">{isIos ? 'Open Fibi and paste' : 'Select Fibi'}</p>
-                  <p className="text-sm text-gray-500">
-                    {isIos
+                  <p className="text-charcoal font-medium">
+                    {isIos || !isInstalled ? 'Open Fibi and paste' : 'Select Fibi'}
+                  </p>
+                  <p className="text-sm text-secondary">
+                    {isIos || !isInstalled
                       ? 'Tap Save an experience and paste the link'
                       : 'It appears in your share sheet with your other apps'}
                   </p>
                 </div>
               </div>
-
-              <div className="flex gap-3">
-                <div className="flex-shrink-0 w-6 h-6 rounded-full bg-accent text-white flex items-center justify-center text-sm font-semibold">
-                  4
-                </div>
-                <div>
-                  <p className="text-gray-700 font-medium">Done</p>
-                  <p className="text-sm text-gray-500">We save it for you. Add details later if you want.</p>
-                </div>
-              </div>
             </div>
           </div>
 
-          <button
-            onClick={handleDismiss}
-            className="w-full bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors"
-          >
-            Got it
-          </button>
+          {!isInstalled && (
+            <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4 space-y-3">
+              <div>
+                <p className="text-sm font-medium text-charcoal">Keep Fibi on your phone</p>
+                <p className="mt-0.5 text-sm text-secondary">
+                  Add it to your home screen so it opens like an app.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleInstall}
+                className="w-full h-11 rounded-full bg-sky-500 text-white text-sm font-medium hover:bg-sky-600"
+              >
+                Add to home screen
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={handleDismiss}
+              className="w-full h-11 rounded-full bg-charcoal text-white text-sm font-medium hover:opacity-90"
+            >
+              Got it
+            </button>
+            <Link
+              href="/app/how-to"
+              onClick={handleDismiss}
+              className="text-center text-sm font-medium text-sky-700 underline underline-offset-2 py-1"
+            >
+              More detail
+            </Link>
+          </div>
         </div>
       </div>
+
+      {showInstallHelp && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full">
+            <h3 className="text-lg font-medium text-charcoal mb-2">Add Fibi to your home screen</h3>
+            <div className="text-sm text-charcoal space-y-3 mb-5">
+              {isIos ? (
+                <ol className="list-decimal list-inside space-y-1 text-secondary">
+                  <li>Tap Share at the bottom</li>
+                  <li>Scroll down and tap Add to Home Screen</li>
+                  <li>Tap Add</li>
+                </ol>
+              ) : (
+                <ol className="list-decimal list-inside space-y-1 text-secondary">
+                  <li>Tap the menu in the top right</li>
+                  <li>Choose Add to Home screen, or Install app</li>
+                  <li>Confirm</li>
+                </ol>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowInstallHelp(false)
+                handleDismiss()
+              }}
+              className="w-full h-11 rounded-full bg-sky-500 text-white text-sm font-medium hover:bg-sky-600"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

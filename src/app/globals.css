@@ -186,10 +186,43 @@ h2 {
   animation-delay: 0.3s;
 }
 
+/* Discover hero: gentle float on travel montage frames */
+@keyframes discover-montage-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes discover-montage-ken {
+  0%,
+  100% {
+    transform: scale(1.02);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.discover-montage-frame {
+  animation: discover-montage-float 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.discover-montage-photo {
+  animation: discover-montage-ken 18s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-float,
   .landing-demo-phone,
-  .landing-shimmer {
+  .landing-shimmer,
+  .discover-montage-frame,
+  .discover-montage-photo {
     animation: none;
   }
 }

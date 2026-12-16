@@ -22,6 +22,8 @@ export function usePWAInstall() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [isInstalled, setIsInstalled] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
+  /** False until standalone / installability has been checked client-side. */
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     // Detect mobile device - check immediately on mount
@@ -50,6 +52,7 @@ export function usePWAInstall() {
     }
     
     checkInstalled()
+    setReady(true)
 
     // Listen for beforeinstallprompt event
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -108,6 +111,7 @@ export function usePWAInstall() {
     isInstallable: installPrompt !== null && !isInstalled,
     isInstalled,
     isMobile,
+    ready,
     promptInstall,
     hasPrompt: installPrompt !== null,
   }

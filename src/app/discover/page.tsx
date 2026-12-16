@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
+import DiscoverHeroMontage from '@/components/DiscoverHeroMontage'
 import DiscoverSearch from '@/components/DiscoverSearch'
 import ExperienceCard from '@/components/ExperienceCard'
 import { InspirationRail, MoodTile } from '@/components/InspirationRail'
@@ -170,32 +171,35 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="bg-night-950 min-h-screen">
-      <section className="bg-aurora overflow-hidden">
-        <div className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-10 sm:pb-14">
-          <p className="text-sm font-medium text-sky-300">Discover</p>
-          <h1 className="mt-2 max-w-3xl text-[36px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em]">
-            What would you love to do?
-          </h1>
-          <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist-muted">
-            Browse beautiful experiences first. Filters are optional — use them only when you want to refine.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {[
-              { href: '/discover?category=day_out', label: 'Days out' },
-              { href: '/discover?category=festival', label: 'Festivals' },
-              { href: '/discover?category=restaurant', label: 'Food & drink' },
-              { href: '/discover?stay=overnight', label: 'Getaways' },
-              { href: '/discover?category=activity', label: 'Adventure' },
-              { href: '/travel-guides', label: 'Hidden gems' },
-            ].map((chip) => (
-              <Link
-                key={chip.href}
-                href={chip.href}
-                className="inline-flex h-9 items-center rounded-full border border-night-600 bg-night-800/70 px-3.5 text-[13px] font-medium text-mist-muted hover:border-sky-400/50 hover:text-mist transition-colors"
-              >
-                {chip.label}
-              </Link>
-            ))}
+      <section className="relative overflow-hidden">
+        <div className="relative min-h-[340px] sm:min-h-[420px]">
+          <DiscoverHeroMontage />
+          <div className="relative z-10 max-w-[1180px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-10 sm:pb-14 flex flex-col justify-end min-h-[340px] sm:min-h-[420px]">
+            <p className="text-sm font-medium text-sky-300">Discover</p>
+            <h1 className="mt-2 max-w-3xl text-[36px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-mist drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)]">
+              What would you love to do?
+            </h1>
+            <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist/90">
+              Browse beautiful experiences first. Filters are optional — use them only when you want to refine.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {[
+                { href: '/discover?category=day_out', label: 'Days out' },
+                { href: '/discover?category=festival', label: 'Festivals' },
+                { href: '/discover?category=restaurant', label: 'Food & drink' },
+                { href: '/discover?stay=overnight', label: 'Getaways' },
+                { href: '/discover?category=activity', label: 'Adventure' },
+                { href: '/travel-guides', label: 'Hidden gems' },
+              ].map((chip) => (
+                <Link
+                  key={chip.href}
+                  href={chip.href}
+                  className="inline-flex h-9 items-center rounded-full border border-white/15 bg-night-950/55 backdrop-blur-md px-3.5 text-[13px] font-medium text-mist hover:border-sky-400/50 hover:bg-night-900/70 transition-colors"
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>

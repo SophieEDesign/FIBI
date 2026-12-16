@@ -13,6 +13,7 @@ import TripBoardCard from '@/components/TripBoardCard'
 import type { ShareePerson } from '@/components/ShareeAvatars'
 import { Button } from '@/components/ui/Button'
 import FirstRunCard from '@/components/FirstRunCard'
+import InstallNudge from '@/components/InstallNudge'
 import { useIsIos } from '@/lib/useIsIos'
 import {
   applyCostFilters,
@@ -705,6 +706,8 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
             Confirmation link expired. Check your inbox for a new one or sign up again.
           </div>
         )}
+
+        {!loading && items.length > 0 && <InstallNudge />}
 
         {showShareTip && !loading && items.length > 0 && (
           <div className="mb-7 flex items-center gap-4 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-4 md:px-5">
