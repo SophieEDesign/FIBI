@@ -3,6 +3,7 @@ import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
 import { mapLegacyCategory } from '@/lib/ai-enrich/types'
 import { isExperienceCategory } from '@/lib/discover/types'
+import { assessContentReadiness } from '@/lib/experiences/content-readiness'
 import { normalizeOfficialUrl } from '@/lib/experiences/normalize-url'
 
 export const dynamic = 'force-dynamic'
@@ -176,28 +177,40 @@ export async function POST(request: NextRequest) {
       filled.push('dates')
     }
 
+    const beforeReadiness = assessContentReadiness(exp)
+
     if (Object.keys(patch).length === 0) {
       results.push({
         id: exp.id,
         slug: exp.slug,
         status: 'no_empty_fields',
         suggestions: enrich,
+        readiness: beforeReadiness,
+        readiness_delta: 0,
       })
       continue
     }
 
-    const { error: updateErr } = await admin.from('experiences').update(patch).eq('id', exp.id)
+    const { data: updatedRow, error: updateErr } = await admin
+      .from('experiences')
+      .update(patch)
+      .eq('id', exp.id)
+      .select('*')
+      .single()
     if (updateErr) {
       results.push({ id: exp.id, slug: exp.slug, status: 'update_failed', error: updateErr.message })
       continue
     }
 
+    const afterReadiness = assessContentReadiness(updatedRow ?? { ...exp, ...patch })
     results.push({
       id: exp.id,
       slug: exp.slug,
       status: 'updated',
       filled,
       suggestions: enrich,
+      readiness: afterReadiness,
+      readiness_delta: afterReadiness.score - beforeReadiness.score,
     })
   }
 

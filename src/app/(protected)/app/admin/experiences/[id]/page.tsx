@@ -8,10 +8,16 @@ import GooglePlacesInput from '@/components/GooglePlacesInput'
 import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog'
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/discover/types'
 import { formatGbp } from '@/lib/costing/currency'
+import {
+  assessContentReadiness,
+  readinessLabel,
+  type ContentReadiness,
+} from '@/lib/experiences/content-readiness'
 import type {
   Experience,
   ExperienceAffiliateLink,
   ExperienceMedia,
+  ExperienceMediaCandidate,
   ExperienceMediaLicense,
   ExperienceOccurrence,
   ExperiencePriceSource,
@@ -56,13 +62,17 @@ export default function AdminExperienceEditorPage() {
   const [exp, setExp] = useState<Experience | null>(null)
   const [occurrences, setOccurrences] = useState<ExperienceOccurrence[]>([])
   const [media, setMedia] = useState<ExperienceMedia[]>([])
+  const [mediaCandidates, setMediaCandidates] = useState<ExperienceMediaCandidate[]>([])
   const [priceSources, setPriceSources] = useState<ExperiencePriceSource[]>([])
   const [affiliates, setAffiliates] = useState<ExperienceAffiliateLink[]>([])
   const [venues, setVenues] = useState<VenueSummary[]>([])
+  const [readiness, setReadiness] = useState<ContentReadiness | null>(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  const [validatingUrl, setValidatingUrl] = useState(false)
+  const [verifyingDates, setVerifyingDates] = useState(false)
   const [enriching, setEnriching] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -113,9 +123,11 @@ export default function AdminExperienceEditorPage() {
       setExp(loaded)
       setOccurrences(data.occurrences || [])
       setMedia(data.media || [])
+      setMediaCandidates(data.media_candidates || [])
       setPriceSources(data.price_sources || [])
       setAffiliates(data.affiliate_links || [])
       setVenues(data.venues || [])
+      setReadiness(data.readiness ?? null)
 
       setAdultPounds(penceToPoundsInput(loaded.adult_ticket_pence))
       setChildPounds(penceToPoundsInput(loaded.child_ticket_pence))
@@ -177,13 +189,93 @@ export default function AdminExperienceEditorPage() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Failed to save')
+      if (!res.ok) {
+        if (data.readiness) setReadiness(data.readiness)
+        throw new Error(data.error || 'Failed to save')
+      }
       setExp(data.experience)
-      setMessage('Saved.')
+      setMessage(statusOverride === 'published' ? 'Published.' : 'Saved.')
+      await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : "That didn't work. Try again.")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const validateOfficialUrl = async (override = false) => {
+    if (!expId) return
+    setValidatingUrl(true)
+    setError(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch(`/api/admin/experiences/${expId}/validate-url`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(override ? { override: true } : { url: exp?.official_url }),
+      })
+      const data = await res.json()
+      if (!res.ok && !data.experience) throw new Error(data.error || 'URL check failed')
+      if (data.experience) setExp(data.experience)
+      setMessage(
+        override
+          ? 'URL override saved. You can publish once other facts are ready.'
+          : data.check_status === 'ok'
+            ? 'Official URL looks good.'
+            : data.error || `URL check: ${data.check_status}`
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setValidatingUrl(false)
+    }
+  }
+
+  const verifyDatesToday = async () => {
+    if (!expId) return
+    setVerifyingDates(true)
+    setError(null)
+    try {
+      await saveExperience()
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch(`/api/admin/experiences/${expId}/verify-dates`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to verify dates')
+      setExp(data.experience)
+      setMessage('Dates marked as checked today.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setVerifyingDates(false)
+    }
+  }
+
+  const promoteCandidate = async (candidateId: string) => {
+    if (!expId) return
+    setError(null)
+    try {
+      const headers = await getAdminAuthHeaders()
+      const res = await fetch(`/api/admin/experiences/${expId}/promote-media`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidate_id: candidateId,
+          license_type: mediaLicense,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not promote image')
+      setMessage('Image promoted to licensed media.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
     }
   }
 

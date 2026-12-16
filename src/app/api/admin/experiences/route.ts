@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
 import { isExperienceCategory } from '@/lib/discover/types'
+import { assessContentReadiness } from '@/lib/experiences/content-readiness'
 import { normalizeOfficialUrl } from '@/lib/experiences/normalize-url'
 import { slugify } from '@/lib/slugify'
 
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   const stalePrice = sp.get('stale_price') === 'true'
   const originSource = sp.get('origin_source')
   const priceStatus = sp.get('price_status')
-  const missing = sp.get('missing') // image | price | dates | coords | booking
+  const missing = sp.get('missing') // image | price | dates | coords | booking | readiness
   const q = (sp.get('q') ?? '').trim()
 
   const admin = getAdminSupabase()
@@ -111,9 +112,35 @@ export async function GET(request: NextRequest) {
       (r: { booking_url?: string | null; official_url?: string | null }) =>
         !r.booking_url && !r.official_url
     )
+  } else if (missing === 'readiness') {
+    rows = rows.filter((r) => {
+      const media = (r as { experience_media?: unknown[] }).experience_media
+      const readiness = assessContentReadiness({
+        ...(r as Record<string, unknown>),
+        hasLicensedMedia: Array.isArray(media) && media.length > 0,
+      })
+      return !readiness.ready
+    })
   }
 
-  return NextResponse.json({ experiences: rows })
+  const experiences = rows.map((r) => {
+    const media = (r as { experience_media?: unknown[] }).experience_media
+    const readiness = assessContentReadiness({
+      ...(r as Record<string, unknown>),
+      hasLicensedMedia: Array.isArray(media) && media.length > 0,
+    })
+    const { experience_media: _media, ...rest } = r as Record<string, unknown> & {
+      experience_media?: unknown[]
+    }
+    return { ...rest, readiness }
+  })
+
+  const readinessSummary = {
+    ready: experiences.filter((e) => e.readiness?.ready).length,
+    needs_work: experiences.filter((e) => !e.readiness?.ready).length,
+  }
+
+  return NextResponse.json({ experiences, readiness_summary: readinessSummary })
 }
 
 export async function POST(request: NextRequest) {
