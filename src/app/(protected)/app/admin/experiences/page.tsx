@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/discover/types'
+import { CATEGORY_LABELS, CATEGORY_ORDER, isExperienceCategory } from '@/lib/discover/types'
 import { formatGbp } from '@/lib/costing/currency'
 import { readinessLabel, type ContentReadiness } from '@/lib/experiences/content-readiness'
 import type { Experience } from '@/types/database'
@@ -13,6 +13,7 @@ type ExperienceRow = Experience & { readiness?: ContentReadiness }
 
 export default function AdminExperiencesPage() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [experiences, setExperiences] = useState<ExperienceRow[]>([])
   const [readinessSummary, setReadinessSummary] = useState<{ ready: number; needs_work: number } | null>(
     null
@@ -24,16 +25,33 @@ export default function AdminExperiencesPage() {
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState<string | null>(null)
 
-  const [statusFilter, setStatusFilter] = useState<string>('')
-  const [categoryFilter, setCategoryFilter] = useState<string>('')
-  const [staleOnly, setStaleOnly] = useState<boolean>(false)
-  const [originFilter, setOriginFilter] = useState<string>('')
-  const [priceStatusFilter, setPriceStatusFilter] = useState<string>('')
-  const [missingFilter, setMissingFilter] = useState<string>('')
-  const [search, setSearch] = useState<string>('')
+  const urlCategory = searchParams.get('category') || ''
+  const urlStatus = searchParams.get('status') || ''
+  const [statusFilter, setStatusFilter] = useState<string>(urlStatus)
+  const [categoryFilter, setCategoryFilter] = useState<string>(
+    urlCategory && isExperienceCategory(urlCategory) ? urlCategory : ''
+  )
+  const [staleOnly, setStaleOnly] = useState<boolean>(searchParams.get('stale_price') === 'true')
+  const [originFilter, setOriginFilter] = useState<string>(searchParams.get('origin_source') || '')
+  const [priceStatusFilter, setPriceStatusFilter] = useState<string>(
+    searchParams.get('price_status') || ''
+  )
+  const [missingFilter, setMissingFilter] = useState<string>(searchParams.get('missing') || '')
+  const [search, setSearch] = useState<string>(searchParams.get('q') || '')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [enriching, setEnriching] = useState(false)
   const selectAllRef = useRef<HTMLInputElement>(null)
+
+  // Keep filters in sync when Content Studio (or another deep link) changes the URL.
+  useEffect(() => {
+    setStatusFilter(urlStatus)
+    setCategoryFilter(urlCategory && isExperienceCategory(urlCategory) ? urlCategory : '')
+    setStaleOnly(searchParams.get('stale_price') === 'true')
+    setOriginFilter(searchParams.get('origin_source') || '')
+    setPriceStatusFilter(searchParams.get('price_status') || '')
+    setMissingFilter(searchParams.get('missing') || '')
+    setSearch(searchParams.get('q') || '')
+  }, [urlStatus, urlCategory, searchParams])
 
   const loadExperiences = useCallback(async () => {
     setLoading(true)

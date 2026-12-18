@@ -37,7 +37,21 @@ export const CATEGORY_LABELS: Record<ExperienceCategory, string> = {
   places_to_stay: 'Places to stay',
 }
 
-export const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS) as ExperienceCategory[]
+/** Explicit order for filters and admin dropdowns (Places to stay included). */
+export const CATEGORY_ORDER: ExperienceCategory[] = [
+  'day_out',
+  'attraction',
+  'restaurant',
+  'activity',
+  'event',
+  'festival',
+  'concert',
+  'sport',
+  'weekend_break',
+  'holiday',
+  'places_to_stay',
+  'experience',
+]
 
 export function isExperienceCategory(value: string): value is ExperienceCategory {
   return value in CATEGORY_LABELS

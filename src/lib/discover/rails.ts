@@ -3,7 +3,12 @@ import type { DiscoverResult } from '@/lib/discover/types'
 const KIDS_HINT =
   /\b(kids?|family|families|children|child|theme park|zoo|aquarium|studio tour)\b/i
 
-const OVERNIGHT_CATEGORIES = new Set(['weekend_break', 'holiday', 'experience'])
+const OVERNIGHT_CATEGORIES = new Set([
+  'weekend_break',
+  'holiday',
+  'experience',
+  'places_to_stay',
+])
 
 /** Prefer featured, then fill from the rest without repeating ids. */
 export function pickFeaturedThenRest(results: DiscoverResult[], limit: number): DiscoverResult[] {

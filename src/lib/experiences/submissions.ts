@@ -23,6 +23,7 @@ const VALID_CATEGORIES = new Set([
   'weekend_break',
   'holiday',
   'experience',
+  'places_to_stay',
 ])
 
 const VALID_EXPERIENCE_TYPES = new Set<ExperienceType>([

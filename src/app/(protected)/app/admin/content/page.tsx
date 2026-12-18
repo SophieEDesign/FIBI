@@ -219,6 +219,12 @@ export default function ContentStudioPage() {
           <Link href="/app/admin/experiences" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
             Experiences
           </Link>
+          <Link
+            href="/app/admin/experiences?status=draft&category=places_to_stay"
+            className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]"
+          >
+            Places to stay drafts
+          </Link>
           <Link href="/app/admin/collections" className="rounded-xl border border-[#E5E5E5] bg-[#FAF8F3] px-4 py-3 hover:border-[#2E9EE8]">
             Collections
           </Link>
@@ -379,9 +385,17 @@ export default function ContentStudioPage() {
             Select drafts on the experiences list to enrich empty fields, or open an experience to re-enrich
             and follow its imagery search link. Only attach images with verified commercial rights.
           </p>
-          <Link href="/app/admin/experiences?status=draft" className="inline-block text-sm text-[#2E9EE8] hover:underline">
-            Open drafts with filters
-          </Link>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link href="/app/admin/experiences?status=draft" className="text-[#2E9EE8] hover:underline">
+              All drafts
+            </Link>
+            <Link
+              href="/app/admin/experiences?status=draft&category=places_to_stay"
+              className="text-[#2E9EE8] hover:underline"
+            >
+              Places to stay drafts
+            </Link>
+          </div>
         </section>
 
         <section className={cardCls}>

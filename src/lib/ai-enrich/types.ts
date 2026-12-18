@@ -16,6 +16,7 @@ export const DIRECTORY_CATEGORIES: ExperienceCategory[] = [
   'sport',
   'weekend_break',
   'holiday',
+  'places_to_stay',
   'experience',
 ]
 
@@ -129,6 +130,10 @@ export function mapLegacyCategory(value: string | null): LegacyCategory | Experi
     weekend_break: 'weekend_break',
     getaway: 'weekend_break',
     holiday: 'holiday',
+    places_to_stay: 'places_to_stay',
+    place_to_stay: 'places_to_stay',
+    accommodation: 'places_to_stay',
+    hotel: 'places_to_stay',
     experience: 'experience',
   }
   return aliases[lower] ?? null

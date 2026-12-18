@@ -23,6 +23,7 @@ const CATEGORIES = [
   { value: 'sport', label: 'Sport' },
   { value: 'weekend_break', label: 'Weekend break' },
   { value: 'holiday', label: 'Holiday' },
+  { value: 'places_to_stay', label: 'Place to stay' },
 ]
 
 const EXPERIENCE_TYPES: Array<{ value: ExperienceType; label: string }> = [

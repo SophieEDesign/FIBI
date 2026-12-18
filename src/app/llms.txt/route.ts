@@ -30,6 +30,7 @@ function categoryPhrase(category: string): string {
     Sport: 'sport event',
     'Weekend breaks': 'weekend break',
     Holidays: 'holiday',
+    'Places to stay': 'place to stay',
     Experiences: 'experience',
   }
   return singular[label] || label.toLowerCase()

@@ -60,6 +60,7 @@ const CATEGORY_TITLE_PHRASE: Record<string, string> = {
   sport: 'a match day worth planning',
   weekend_break: 'a weekend worth planning',
   holiday: 'a trip worth planning',
+  places_to_stay: 'a place to stay worth saving',
   experience: 'an experience worth planning',
 }
 
@@ -67,6 +68,8 @@ function schemaTypeForCategory(category: string): string {
   switch (category) {
     case 'restaurant':
       return 'FoodEstablishment'
+    case 'places_to_stay':
+      return 'LodgingBusiness'
     case 'event':
     case 'festival':
     case 'concert':
