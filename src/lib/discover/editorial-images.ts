@@ -117,6 +117,12 @@ const BY_ID: Record<string, EditorialImage> = {
   'o2-concert': { src: '/editorial/concert.jpg', alt: 'A big arena concert', credit: 'Unsplash' },
 }
 
+/** A photo of this exact place, when we know one. */
+export function placePhotoForExperience(id: string | null | undefined): string | null {
+  const image = id ? BY_ID[id] : undefined
+  return image?.src.startsWith('/editorial/places/') ? image.src : null
+}
+
 export function coverForExperience(item: Pick<CatalogueItem, 'id' | 'category' | 'title' | 'media'>): EditorialImage {
   const media = item.media?.[0]
   if (media?.image_url) {

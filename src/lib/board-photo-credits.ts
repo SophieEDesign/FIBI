@@ -1,4 +1,6 @@
-/** Credits for the curated photos on FIBI's starter boards. Seeded by scripts/seed-creator-starter-boards.ts. */
+import { EDITORIAL_BOARD_MAPS, EDITORIAL_BOARD_PHOTO_CREDITS } from '@/lib/editorial-board-photo-credits'
+
+/** Credits for the curated photos on FIBI's starter and editorial boards. Seeded by scripts/seed-*-boards.ts. */
 export type BoardPhotoCredit = {
   label: string
   author: string
@@ -11,6 +13,7 @@ export type BoardPhotoCredit = {
 const BOARD_IMAGE_PATH = /\/storage\/v1\/object\/public\/screenshots\/[^/]+\/board-images\/((?:photos|heroes|maps)\/[a-z0-9-]+)\.jpg$/
 
 export const BOARD_PHOTO_CREDITS: Record<string, BoardPhotoCredit> = {
+  ...EDITORIAL_BOARD_PHOTO_CREDITS,
   "photos/dean-village": {"label": "Dean Village", "author": "Gary Campbell-Hall", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dean_Village,_Edinburgh_(37952869852).jpg", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0"},
   "photos/calton-hill": {"label": "Calton Hill", "author": "Saffron Blaze", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edinburgh_Calton_Hill.jpg", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0"},
   "photos/lx-factory": {"label": "LX Factory", "author": "Philip Mallis", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:%27LXFactory%27_precinct_in_Lisbon,_Portugal_(55121642499).jpg", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"},
@@ -47,6 +50,17 @@ function boardImageKey(url: string | null | undefined): string | null {
   } catch {
     return null
   }
+}
+
+/** Curated image key for an experience on an editorial board, if we have one. */
+export function editorialPlaceImageKey(experienceSlug: string): string | null {
+  const photo = `photos/${experienceSlug}`
+  if (EDITORIAL_BOARD_PHOTO_CREDITS[photo]) return photo
+  return EDITORIAL_BOARD_MAPS.has(experienceSlug) ? `maps/${experienceSlug}` : null
+}
+
+export function boardImagePath(ownerId: string, key: string): string {
+  return `${ownerId}/board-images/${key}.jpg`
 }
 
 export function isSeededBoardImage(url: string | null | undefined): boolean {

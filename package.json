@@ -9,7 +9,8 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:creator-boards": "tsx scripts/seed-creator-starter-boards.ts"
+    "seed:creator-boards": "tsx scripts/seed-creator-starter-boards.ts",
+    "seed:editorial-board-images": "tsx scripts/seed-editorial-board-images.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",

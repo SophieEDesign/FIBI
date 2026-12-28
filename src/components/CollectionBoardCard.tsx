@@ -9,10 +9,10 @@ const COVER_BY_SLUG: Record<string, string> = {
   'hampshire-adventures': '/editorial/forest.jpg',
   'discover-the-dorset-coast': '/editorial/places/durdle-door.jpg',
   'cornwall-escapes': '/editorial/places/cornwall-coast.jpg',
-  'rainy-day-adventures': '/editorial/stones.jpg',
+  'rainy-day-adventures': '/editorial/places/bath.jpg',
   'your-2027-festival-bucket-list': '/editorial/festival.jpg',
-  'europe-beyond-the-obvious': '/editorial/places/disneyland-paris.jpg',
-  'a-little-time-for-yourself': '/editorial/places/bath.jpg',
+  'europe-beyond-the-obvious': '/editorial/village.jpg',
+  'a-little-time-for-yourself': '/editorial/weekend.jpg',
   'somewhere-completely-different': '/editorial/adventure.jpg',
 }
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
 import { hasFiniteCoords } from '@/lib/board-place-coords'
+import { BOARD_PHOTO_CREDITS, boardImagePath, editorialPlaceImageKey } from '@/lib/board-photo-credits'
 import { EDITORIAL_COLLECTIONS } from '@/lib/experiences/editorial-collections'
 import { deriveLocationStatus } from '@/lib/location-status'
 
@@ -85,6 +86,9 @@ export async function POST(request: NextRequest) {
     tags: Array.isArray(e.tags) ? e.tags : [],
   }))
 
+  const boardImageUrl = (ownerId: string, key: string) =>
+    admin.storage.from('screenshots').getPublicUrl(boardImagePath(ownerId, key)).data.publicUrl
+
   const results: Array<Record<string, unknown>> = []
 
   for (const def of defs) {
@@ -103,11 +107,33 @@ export async function POST(request: NextRequest) {
 
     const { data: existing } = await admin
       .from('itineraries')
-      .select('id, public_slug')
+      .select('id, public_slug, user_id')
       .eq('public_slug', def.slug)
       .maybeSingle()
 
     let itineraryId = existing?.id as string | undefined
+    const ownerId = (existing?.user_id as string | undefined) || auth.userId
+    const coverKey = `heroes/${def.slug}`
+
+    const mediaByExperience = new Map<string, string>()
+    if (members.length > 0) {
+      const { data: mediaRows } = await admin
+        .from('experience_media')
+        .select('experience_id, image_url')
+        .in('experience_id', members.map((m) => m.id))
+        .order('display_order', { ascending: true })
+        .order('created_at', { ascending: true })
+      for (const row of mediaRows || []) {
+        if (!mediaByExperience.has(row.experience_id)) mediaByExperience.set(row.experience_id, row.image_url)
+      }
+    }
+
+    const thumbnailFor = (experienceId: string, experienceSlug: string): string | null => {
+      const media = mediaByExperience.get(experienceId)
+      if (media) return media
+      const key = editorialPlaceImageKey(experienceSlug)
+      return key?.startsWith('maps/') ? boardImageUrl(ownerId, key) : null
+    }
 
     if (!itineraryId) {
       const { data: created, error: createErr } = await admin
@@ -117,6 +143,7 @@ export async function POST(request: NextRequest) {
           name: def.name,
           public_slug: def.slug,
           public_description: def.description,
+          cover_image_url: BOARD_PHOTO_CREDITS[coverKey] ? boardImageUrl(ownerId, coverKey) : null,
           published_at: new Date().toISOString(),
           directory_status: 'unlisted',
           directory_featured: false,
@@ -182,6 +209,7 @@ export async function POST(request: NextRequest) {
         platform: 'Web',
         title: member.name,
         description: member.summary,
+        thumbnail_url: thumbnailFor(member.id, member.slug),
         category: member.category,
         status: 'saved',
         experience_id: member.id,

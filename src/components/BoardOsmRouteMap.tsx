@@ -149,5 +149,5 @@ export default function BoardOsmRouteMap({
     marker.openPopup()
   }, [focusStopId, stops])
 
-  return <div ref={mapRef} className="w-full h-64 sm:h-80 bg-night-800" />
+  return <div ref={mapRef} className="relative z-0 w-full h-64 sm:h-80 lg:h-72 bg-night-800" />
 }
