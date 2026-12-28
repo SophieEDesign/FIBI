@@ -1,6 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { detailCard, fieldClass, focusRing, primaryButton, secondaryButton } from '@/components/CalendarView/styles'
+
+const labelClass = 'mb-1 block text-sm text-secondary'
+const inputClass = `${fieldClass} w-full`
 
 export default function ClaimBoardPanel({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false)
@@ -41,7 +45,7 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
 
   if (sent) {
     return (
-      <p className="text-xs text-sky-300">
+      <p role="status" className={`${detailCard} max-w-xl px-5 py-4 text-sm`}>
         Thanks. We&apos;ll be in touch if this board is yours.
       </p>
     )
@@ -49,38 +53,34 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="text-xs text-mist-faint underline underline-offset-4 hover:text-mist transition-colors"
-      >
-        Is this your board? Claim it
-      </button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-sm text-secondary">Is this your board?</p>
+        <button type="button" onClick={() => setOpen(true)} className={secondaryButton}>
+          Claim this board
+        </button>
+      </div>
     )
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-2xl border border-night-700 bg-night-800/90 p-4 space-y-3 text-sm text-mist"
-    >
+    <form onSubmit={handleSubmit} className={`${detailCard} max-w-xl space-y-3 p-5 text-sm`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="font-medium text-sm">Claim this board</p>
+        <p className="text-[15px] font-medium">Claim this board</p>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="text-xs text-mist-faint hover:text-mist"
+          className={`rounded-lg px-2 py-1 text-sm text-secondary hover:text-[color:var(--text-primary)] ${focusRing}`}
         >
           Close
         </button>
       </div>
-      <p className="text-xs text-mist-muted leading-relaxed">
+      <p className="text-sm leading-relaxed text-secondary">
         Tell us this board is yours. We can add your name to it and talk through any changes.
         We&apos;ll write to you before anything changes.
       </p>
 
       <div>
-        <label className="block text-xs mb-1 text-mist-muted" htmlFor="claim-name">
+        <label className={labelClass} htmlFor="claim-name">
           Your name
         </label>
         <input
@@ -88,13 +88,15 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
           type="text"
           required
           maxLength={80}
+          autoFocus
+          autoComplete="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="w-full rounded-xl border border-night-600 bg-night-900 px-3 py-2 text-sm text-mist"
+          className={inputClass}
         />
       </div>
       <div>
-        <label className="block text-xs mb-1 text-mist-muted" htmlFor="claim-email">
+        <label className={labelClass} htmlFor="claim-email">
           Email
         </label>
         <input
@@ -102,13 +104,14 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
           type="email"
           required
           maxLength={254}
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full rounded-xl border border-night-600 bg-night-900 px-3 py-2 text-sm text-mist"
+          className={inputClass}
         />
       </div>
       <div>
-        <label className="block text-xs mb-1 text-mist-muted" htmlFor="claim-handle">
+        <label className={labelClass} htmlFor="claim-handle">
           Handle or link (optional)
         </label>
         <input
@@ -117,11 +120,11 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
           maxLength={80}
           value={handle}
           onChange={(e) => setHandle(e.target.value)}
-          className="w-full rounded-xl border border-night-600 bg-night-900 px-3 py-2 text-sm text-mist"
+          className={inputClass}
         />
       </div>
       <div>
-        <label className="block text-xs mb-1 text-mist-muted" htmlFor="claim-message">
+        <label className={labelClass} htmlFor="claim-message">
           Message (optional)
         </label>
         <textarea
@@ -130,17 +133,17 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
           maxLength={800}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="w-full rounded-xl border border-night-600 bg-night-900 px-3 py-2 text-sm text-mist placeholder:text-mist-faint"
+          className={inputClass}
         />
       </div>
 
-      {error ? <p className="text-xs text-rose-300">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-[color:var(--status-danger-fg)]">
+          {error}
+        </p>
+      ) : null}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="rounded-full bg-sky-400 px-4 py-2 text-xs font-medium text-night-950 hover:bg-sky-300 disabled:opacity-60"
-      >
+      <button type="submit" disabled={submitting} className={primaryButton}>
         {submitting ? 'Sending…' : 'Send claim'}
       </button>
     </form>

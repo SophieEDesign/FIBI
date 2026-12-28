@@ -517,6 +517,12 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
 
         <p className="my-5 max-w-2xl text-pretty text-base leading-relaxed text-secondary md:my-6">{description}</p>
 
+        {board.claim_enabled ? (
+          <div className="mb-6">
+            <ClaimBoardPanel slug={slug} />
+          </div>
+        ) : null}
+
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <aside aria-label="Board details" className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:[@media(min-height:760px)]:sticky lg:top-20 lg:min-w-0 lg:flex-col lg:gap-3">
             {mapped.length > 0 && (
@@ -650,7 +656,6 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
 
         <div className="mt-10 space-y-3">
           <ReportOrSuggestEditPanel targetType="board" targetId={board.id} variant="dark" />
-          {board.claim_enabled ? <ClaimBoardPanel slug={slug} /> : null}
           <MadeWithFibi source="shared_board" />
         </div>
       </div>
