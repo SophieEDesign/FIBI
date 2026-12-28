@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:creator-boards": "tsx scripts/seed-creator-starter-boards.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",
@@ -47,6 +48,7 @@
     "playwright": "^1.66.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.0.18"
   }
