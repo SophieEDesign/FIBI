@@ -82,23 +82,23 @@ export default async function DestinationGuidesPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
       <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-16">
-        <nav className="text-xs text-mist-faint mb-4" aria-label="Breadcrumb">
-          <Link href="/travel-guides" className="hover:text-mist">
+        <nav className="text-sm text-guide-muted mb-4" aria-label="Breadcrumb">
+          <Link href="/travel-guides" className="hover:text-guide-text">
             Explore guides
           </Link>
           <span aria-hidden> / </span>
-          <span className="text-mist">{hub.label}</span>
+          <span className="text-guide-text" aria-current="page">{hub.label}</span>
         </nav>
 
-        <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight">
+        <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-guide-text">
           Guides for {hub.label}
         </h1>
-        <p className="mt-3 max-w-xl text-base sm:text-lg text-mist-muted">
+        <p className="mt-3 max-w-xl text-base sm:text-lg text-guide-muted">
           {hub.guides.length} {hub.guides.length === 1 ? 'guide' : 'guides'}. Save experiences into
           your own plans whenever you are ready.
         </p>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`mt-10 grid gap-5 sm:grid-cols-2 ${hub.guides.length > 2 ? 'lg:grid-cols-3' : ''}`}>
           {hub.guides.map((g) => (
             <GuideCardLink key={g.id} guide={g} />
           ))}

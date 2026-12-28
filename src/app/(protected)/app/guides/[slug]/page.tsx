@@ -21,8 +21,10 @@ export default async function AppGuidePage({
   if (!loaded) notFound()
 
   const { guide, places } = loaded
-  const related = await listRelatedGuides(guide, 4)
-  const destinations = await listGuideDestinations()
+  const [related, destinations] = await Promise.all([
+    listRelatedGuides(guide, 4),
+    listGuideDestinations(),
+  ])
   const destKey = guideDestinationKey(guide)
   const destSlug = destKey ? destinationSlug(destKey) : null
   const hub =

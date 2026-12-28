@@ -7,6 +7,7 @@ import {
   getPublishedGuideBySlug,
   getSiteUrl,
   guideDestinationKey,
+  guideMetaTitle,
   listGuideDestinations,
   listRelatedGuides,
 } from '@/lib/travel-guides'
@@ -28,14 +29,14 @@ export async function generateMetadata({
 
   if (!loaded) {
     return {
-      title: 'Travel Guide | FIBI',
+      title: 'Travel Guide',
       description: 'A FIBI travel guide',
       robots: { index: false },
     }
   }
 
   const { guide, places } = loaded
-  const title = guide.seo_title?.trim() || `${guide.title} | FIBI`
+  const title = guideMetaTitle(guide)
   const description =
     guide.seo_description?.trim() ||
     guide.excerpt?.trim() ||
@@ -74,8 +75,10 @@ export default async function TravelGuidePage({
   if (!loaded) notFound()
 
   const { guide, places } = loaded
-  const related = await listRelatedGuides(guide, 4)
-  const destinations = await listGuideDestinations()
+  const [related, destinations] = await Promise.all([
+    listRelatedGuides(guide, 4),
+    listGuideDestinations(),
+  ])
   const destKey = guideDestinationKey(guide)
   const destSlug = destKey ? destinationSlug(destKey) : null
   const hub =

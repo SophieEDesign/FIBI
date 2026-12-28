@@ -3,7 +3,15 @@
 import Link from 'next/link'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type Variant = 'primary' | 'gradient' | 'secondary' | 'ghost' | 'soft' | 'danger'
+type Variant =
+  | 'primary'
+  | 'gradient'
+  | 'secondary'
+  | 'ghost'
+  | 'soft'
+  | 'danger'
+  | 'guide'
+  | 'guide-secondary'
 type Size = 'sm' | 'md' | 'lg'
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'href'> {
@@ -34,6 +42,10 @@ const variants: Record<Variant, string> = {
     'bg-transparent text-[color:var(--text-secondary)] hover:bg-[color:var(--bg-inset)] hover:text-[color:var(--text-primary)]',
   soft: 'bg-accent-soft text-sky-700 hover:bg-sky-200',
   danger: 'bg-[color:var(--red-500)] text-white hover:bg-[color:var(--red-700)]',
+  // Guide pages only; needs a .guide-theme ancestor for guide-secondary.
+  guide: 'bg-sky-400 text-night-950 hover:bg-sky-300',
+  'guide-secondary':
+    '!border-guide-line-strong text-guide-text hover:bg-guide-raised disabled:!opacity-100',
 }
 
 function join(...parts: Array<string | false | undefined>) {

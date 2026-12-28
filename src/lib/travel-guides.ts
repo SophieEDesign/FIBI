@@ -24,7 +24,7 @@ export async function listPublishedGuides(options?: {
   let query = supabase
     .from('travel_guides')
     .select(
-      'id, title, slug, excerpt, destination_name, city, country, cover_image_url, featured, published_at, updated_at'
+      'id, title, slug, excerpt, destination_name, city, country, cover_image_url, featured, published_at, updated_at, travel_guide_places(count)'
     )
     .eq('status', 'published')
     .order('published_at', { ascending: false })
@@ -45,7 +45,13 @@ export async function listPublishedGuides(options?: {
     return []
   }
 
-  let guides = (data || []) as GuideCard[]
+  type GuideRow = GuideCard & { travel_guide_places?: { count: number }[] | null }
+  let guides: GuideCard[] = ((data || []) as unknown as GuideRow[]).map(
+    ({ travel_guide_places: places, ...guide }) => ({
+      ...guide,
+      place_count: places?.[0]?.count ?? 0,
+    })
+  )
 
   if (options?.destinationSlug) {
     const target = options.destinationSlug.toLowerCase()

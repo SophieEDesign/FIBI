@@ -20,7 +20,10 @@ import {
   formatGuideDate,
   groupPlacesBySection,
   guideDestinationKey,
+  guidePlaceLinks,
   guidePlaceToSavedItemFields,
+  saveAllLabel as saveAllText,
+  sharedGuideSources,
   type GuideCard,
 } from '@/lib/travel-guides-shared'
 import { setGuideAttribution, signupHrefForGuide } from '@/lib/guide-attribution'
@@ -212,139 +215,149 @@ export default function TravelGuideView({
     }
   }
 
-  const saveAllLabel = savingAll
-    ? 'Saving…'
-    : `Save all ${places.length}`
+  const saveAllLabel = savingAll ? 'Saving…' : saveAllText(places.length)
+  const sources = useMemo(() => sharedGuideSources(places), [places])
+  const sharedUrls = new Set(sources.map((s) => s.url))
 
   const guidesHome = basePath
   const inAppShell = basePath.startsWith('/app')
+  const Wrapper = inAppShell ? 'main' : 'div'
 
   let placeIndex = 0
 
+  const saveAllButton = (fullWidth = false) => (
+    <Button
+      type="button"
+      variant="guide"
+      size="lg"
+      fullWidth={fullWidth}
+      onClick={handleSaveAll}
+      disabled={savingAll}
+    >
+      {saveAllLabel}
+    </Button>
+  )
+
   return (
     <div
-      className={`bg-[color:var(--bg-page)] flex flex-col ${
+      className={`guide-theme bg-guide-page flex flex-col ${
         inAppShell ? 'pb-20 md:pb-0' : embedded ? '' : 'min-h-screen'
       }`}
     >
       {!embedded && (
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-sky-200/40 bg-white/70 backdrop-blur-md">
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-guide-line bg-guide-page/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link
             href={userId && !isAnon ? '/app' : '/'}
-            className="text-lg font-semibold tracking-[-0.02em] text-[color:var(--text-primary)]"
+            className="text-lg font-semibold tracking-[-0.02em] text-guide-text"
           >
             FIBI
           </Link>
           <nav className="flex items-center gap-3 text-sm">
-            {userId && !isAnon ? (
-              <>
-                <Link
-                  href="/app"
-                  className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
-                >
-                  Your experiences
-                </Link>
-                <Link
-                  href={guidesHome}
-                  className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
-                >
-                  Explore guides
-                </Link>
-                <Button href="/add" variant="soft" size="sm">
-                  Save an experience
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link
-                  href={guidesHome}
-                  className="hidden text-[color:var(--text-secondary)] transition-colors hover:text-[color:var(--text-primary)] sm:inline"
-                >
-                  Explore guides
-                </Link>
-                <Button href="/add" variant="soft" size="sm">
-                  Save an experience
-                </Button>
-              </>
+            {userId && !isAnon && (
+              <Link
+                href="/app"
+                className="hidden text-guide-muted transition-colors hover:text-guide-text sm:inline"
+              >
+                Your experiences
+              </Link>
             )}
+            <Link
+              href={guidesHome}
+              className="hidden text-guide-muted transition-colors hover:text-guide-text sm:inline"
+            >
+              Explore guides
+            </Link>
+            <Button href="/add" variant="guide" size="sm">
+              Save an experience
+            </Button>
           </nav>
         </div>
       </header>
       )}
 
-      <main className="flex-1">
-        {/* Bright Mediterranean hero — sky / lilac wash over photography */}
-        <section className={`relative min-h-[78vh] sm:min-h-[88vh] ${embedded ? '' : ''}`}>
-          <div className="absolute inset-0 overflow-hidden bg-sky-100">
+      <Wrapper className="flex-1">
+        <section data-theme="dark" className="guide-theme relative overflow-hidden">
+          <div className="absolute inset-0 overflow-hidden bg-night-950">
             {guide.cover_image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={guide.cover_image_url}
                 alt={guide.title}
+                fetchPriority="high"
                 className="h-full w-full object-cover scale-[1.02]"
               />
             ) : (
-              <div className="h-full w-full bg-fibi-brand-soft" />
+              <div className="h-full w-full bg-brand-night" />
             )}
             <div
-              className="absolute inset-0 bg-gradient-to-t from-sky-50 via-sky-50/55 to-orchid-200/20"
+              className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/20 to-night-950/5"
               aria-hidden
             />
-            <div className="absolute inset-0 bg-fibi-aurora opacity-80" aria-hidden />
           </div>
 
-          <div className={`relative z-10 flex min-h-[78vh] flex-col justify-end px-4 pb-10 sm:min-h-[88vh] sm:px-6 sm:pb-14 ${embedded ? 'pt-10' : 'pt-28'}`}>
-            <div className="mx-auto w-full max-w-6xl">
-              <nav className="mb-5 text-xs text-[color:var(--text-secondary)]" aria-label="Breadcrumb">
+          <div className={`relative z-10 flex min-h-[72vh] flex-col justify-end px-5 pb-10 sm:min-h-[80vh] sm:px-8 sm:pb-16 ${embedded ? 'pt-36 sm:pt-44' : 'pt-48'}`}>
+            <div className="relative isolate mx-auto w-full max-w-[1056px]">
+              {/* Extends the scrim behind the text, however tall the content is. */}
+              <div
+                className="pointer-events-none absolute -inset-x-[100vw] -top-28 -bottom-10 -z-10 bg-[linear-gradient(to_bottom,rgba(10,10,28,0)_0,rgba(10,10,28,0.64)_7rem,rgba(10,10,28,0.7)_100%)] sm:-bottom-16 md:right-auto md:w-[calc(100vw+58rem)] md:[mask-image:linear-gradient(to_right,#000_calc(100%_-_14rem),transparent)]"
+                aria-hidden
+              />
+              <nav className="mb-5 text-sm text-mist" aria-label="Breadcrumb">
                 <ol className="flex flex-wrap items-center gap-1.5">
                   <li>
-                    <Link href={guidesHome} className="hover:text-[color:var(--text-primary)]">
+                    <Link href={guidesHome} className="underline underline-offset-4 hover:text-sky-300">
                       Explore guides
                     </Link>
                   </li>
                   {destinationHubSlug && destKey && (
                     <>
-                      <li aria-hidden className="text-[color:var(--text-tertiary)]">
+                      <li aria-hidden className="text-mist">
                         /
                       </li>
                       <li>
                         <Link
                           href={`/travel-guides/in/${destinationHubSlug}`}
-                          className="hover:text-[color:var(--text-primary)]"
+                          className="underline underline-offset-4 hover:text-sky-300"
                         >
                           {destKey}
                         </Link>
                       </li>
                     </>
                   )}
+                  <li aria-hidden className="text-mist">
+                    /
+                  </li>
+                  <li aria-current="page" className="text-mist">
+                    {guide.title}
+                  </li>
                 </ol>
               </nav>
 
               <div className="mb-5 flex flex-wrap gap-2">
                 {locationLabel && (
-                  <span className="rounded-full border border-sky-300/50 bg-white/70 px-3 py-1 text-xs font-medium uppercase tracking-[0.1em] text-sky-700 backdrop-blur-md">
+                  <span className="rounded-full border border-sky-300/40 bg-night-950/80 px-3 py-1 text-xs font-medium uppercase tracking-[0.1em] text-sky-300">
                     {locationLabel}
                   </span>
                 )}
-                <span className="rounded-full border border-orchid-200/60 bg-white/70 px-3 py-1 text-xs font-medium text-orchid-600 backdrop-blur-md">
+                <span className="rounded-full border border-night-600 bg-night-950/80 px-3 py-1 text-xs font-medium text-mist">
                   {places.length} place{places.length === 1 ? '' : 's'}
                 </span>
                 {updated && (
-                  <span className="rounded-full border border-white/60 bg-white/50 px-3 py-1 text-xs text-[color:var(--text-secondary)] backdrop-blur-md">
+                  <span className="rounded-full border border-night-600 bg-night-950/80 px-3 py-1 text-xs text-mist">
                     Updated {updated}
                   </span>
                 )}
               </div>
 
-              <h1 className="max-w-3xl text-4xl font-semibold leading-[1.05] tracking-[-0.032em] text-[color:var(--text-primary)] sm:text-5xl md:text-6xl text-balance">
+              <h1 className="max-w-3xl text-4xl font-semibold leading-[1.05] tracking-[-0.032em] text-mist sm:text-5xl md:text-6xl text-balance">
                 {guide.title}
               </h1>
 
               {guide.introduction && (
                 <div className="mt-5 max-w-xl">
                   <p
-                    className={`text-base leading-relaxed text-[color:var(--text-secondary)] sm:text-lg ${
+                    className={`text-base leading-relaxed text-mist sm:text-lg ${
                       !introExpanded && introLong ? 'line-clamp-2' : ''
                     }`}
                   >
@@ -353,8 +366,9 @@ export default function TravelGuideView({
                   {introLong && (
                     <button
                       type="button"
+                      aria-expanded={introExpanded}
                       onClick={() => setIntroExpanded((v) => !v)}
-                      className="mt-2 text-sm font-medium text-sky-600 hover:text-sky-700"
+                      className="mt-1 py-1 text-sm font-medium text-mist underline underline-offset-4"
                     >
                       {introExpanded ? 'Show less' : 'Read more'}
                     </button>
@@ -364,22 +378,13 @@ export default function TravelGuideView({
 
               {places.length > 0 && (
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="gradient"
-                    size="lg"
-                    onClick={handleSaveAll}
-                    disabled={savingAll}
-                  >
-                    {savingAll
-                      ? 'Saving…'
-                      : `Add all ${places.length} to a board`}
-                  </Button>
+                  {saveAllButton()}
                   {(!userId || isAnon) && (
                     <Button
                       href={signupHref}
-                      variant="secondary"
+                      variant="guide-secondary"
                       size="lg"
+                      className="bg-night-950/70"
                     >
                       Create a free account
                     </Button>
@@ -389,7 +394,7 @@ export default function TravelGuideView({
 
               {(message || error) && (
                 <p
-                  className={`mt-4 max-w-xl text-sm ${error ? 'text-red-600' : 'text-[color:var(--text-secondary)]'}`}
+                  className={`mt-4 max-w-xl text-sm ${error ? 'text-guide-danger' : 'text-mist'}`}
                   role="status"
                 >
                   {error || message}
@@ -412,37 +417,34 @@ export default function TravelGuideView({
 
         {/* Visual strip of place photos */}
         {previewImages.length >= 3 && (
-          <section className="relative -mt-6 z-10" aria-hidden>
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3">
-                {previewImages.map((url, i) => (
-                  <div
-                    key={`${url}-${i}`}
-                    className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-white shadow-soft sm:h-32 sm:w-28 sm:rounded-2xl"
-                    style={{ transform: `rotate(${i % 2 === 0 ? -2 : 2}deg)` }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={url} alt={`${guide.title} place photo`} className="h-full w-full object-cover" />
-                  </div>
-                ))}
-              </div>
+          <section className="mx-auto w-full max-w-[1120px] px-5 pt-2 sm:px-8" aria-hidden>
+            <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3">
+              {previewImages.map((url, i) => (
+                <div
+                  key={`${url}-${i}`}
+                  className="relative h-20 w-28 shrink-0 overflow-hidden rounded-xl border border-guide-line bg-guide-raised sm:h-24 sm:w-36"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                </div>
+              ))}
             </div>
           </section>
         )}
 
         {/* Map */}
         {places.some((p) => p.latitude != null && p.longitude != null) && (
-          <section className="mx-auto max-w-6xl px-4 pt-12 sm:px-6 sm:pt-16">
+          <section className="mx-auto max-w-[1120px] px-5 pt-12 sm:px-8 sm:pt-16">
             <div className="mb-4 flex items-end justify-between gap-4">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[color:var(--text-tertiary)]">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-guide-accent">
                   Explore
                 </p>
-                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[color:var(--text-primary)] sm:text-3xl">
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-guide-text sm:text-3xl">
                   On the map
                 </h2>
               </div>
-              <p className="hidden text-sm text-[color:var(--text-secondary)] sm:block">
+              <p className="hidden text-sm text-guide-muted sm:block">
                 Tap a pin, then save what you love.
               </p>
             </div>
@@ -450,174 +452,228 @@ export default function TravelGuideView({
               places={places}
               selectedPlaceId={selectedPlaceId}
               onSelectPlace={onSelectPlace}
-              className="overflow-hidden rounded-2xl border border-[color:var(--border-subtle)] shadow-soft"
+              className="overflow-hidden rounded-2xl border border-guide-line"
             />
           </section>
         )}
 
-        {/* Places — graphic grid */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-          {sections.map(({ section, places: sectionPlaces }) => (
-            <div key={section} className="mb-16 last:mb-0">
-              <div className="mb-6 flex items-end gap-4 sm:mb-8">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-sky-600">
-                    {sectionPlaces.length} stop{sectionPlaces.length === 1 ? '' : 's'}
-                  </p>
-                  <h2 className="mt-1 text-3xl font-semibold tracking-[-0.028em] text-[color:var(--text-primary)] sm:text-4xl">
-                    {section}
-                  </h2>
+        <section className="mx-auto max-w-[1120px] px-5 py-14 sm:px-8 sm:py-20">
+          {sections.map(({ section, places: sectionPlaces }) => {
+            const small = sectionPlaces.length <= 2
+            return (
+              <div key={section} className="mb-16 last:mb-0">
+                <div className="mb-6 flex items-end gap-4 sm:mb-8">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-guide-accent">
+                      {sectionPlaces.length} stop{sectionPlaces.length === 1 ? '' : 's'}
+                    </p>
+                    <h2 className="mt-1 text-3xl font-semibold tracking-[-0.028em] text-guide-text sm:text-4xl">
+                      {section}
+                    </h2>
+                  </div>
+                  <div className="hidden h-px flex-1 bg-gradient-to-r from-guide-line-strong to-transparent sm:block" />
                 </div>
-                <div className="hidden h-px flex-1 bg-gradient-to-r from-[color:var(--border-subtle)] to-transparent sm:block" />
-              </div>
 
-              <div className="grid gap-5 sm:grid-cols-2 sm:gap-6">
-                {sectionPlaces.map((place, i) => {
-                  placeIndex += 1
-                  const currentIndex = placeIndex
-                  return (
-                    <GuidePlaceCard
-                      key={place.id}
-                      place={place}
-                      index={currentIndex}
-                      featured={i === 0 && sectionPlaces.length > 2}
-                      selected={selectedPlaceId === place.id}
-                      saving={savingPlaceId === place.id}
-                      saved={savedPlaceIds.has(place.id)}
-                      onSave={() => handleSavePlace(place)}
-                      onShowOnMap={() => {
-                        setSelectedPlaceId(place.id)
-                        const mapEl = document.querySelector('[data-guide-map]')
-                        if (mapEl) {
-                          mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                        } else {
-                          window.scrollTo({ top: 0, behavior: 'smooth' })
-                        }
-                      }}
-                    />
-                  )
-                })}
+                <div className={`grid gap-5 sm:gap-6 ${small ? '' : 'sm:grid-cols-2'}`}>
+                  {sectionPlaces.map((place, i) => {
+                    placeIndex += 1
+                    // Lead with a wide card when the remaining places pair up evenly.
+                    const lead = !small && i === 0 && sectionPlaces.length % 2 === 1
+                    const { referenceUrl } = guidePlaceLinks(place)
+                    return (
+                      <GuidePlaceCard
+                        key={place.id}
+                        place={place}
+                        index={placeIndex}
+                        wide={small || lead}
+                        span={lead}
+                        hideReference={Boolean(referenceUrl && sharedUrls.has(referenceUrl))}
+                        selected={selectedPlaceId === place.id}
+                        saving={savingPlaceId === place.id}
+                        saved={savedPlaceIds.has(place.id)}
+                        onSave={() => handleSavePlace(place)}
+                        onShowOnMap={() => {
+                          setSelectedPlaceId(place.id)
+                          const mapEl = document.querySelector('[data-guide-map]')
+                          if (mapEl) {
+                            mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                          } else {
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }
+                        }}
+                      />
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
 
           {places.length === 0 && (
-            <p className="py-16 text-center text-[color:var(--text-secondary)]">
+            <p className="py-16 text-center text-guide-muted">
               Places for this guide are coming soon.
             </p>
           )}
 
+          {sources.length > 0 && (
+            <p className="mt-10 text-sm text-guide-muted">
+              {sources.length === 1 ? 'Source: ' : 'Sources: '}
+              {sources.map((source, i) => (
+                <span key={source.url}>
+                  {i > 0 && ', '}
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-guide-accent underline underline-offset-4"
+                  >
+                    {source.label}
+                  </a>
+                </span>
+              ))}
+            </p>
+          )}
+
           {places.length > 0 && (
-            <div className="relative mt-16 overflow-hidden rounded-3xl bg-fibi-brand-soft px-6 py-12 text-center sm:px-10 sm:py-16">
-              <div className="pointer-events-none absolute inset-0 bg-fibi-aurora opacity-90" aria-hidden />
-              <div className="relative z-10 mx-auto max-w-lg">
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-sky-600">
+            <div className="relative mt-12 overflow-hidden rounded-3xl border border-guide-line bg-guide-card bg-aurora px-6 py-12 text-center sm:px-10 sm:py-16">
+              <div className="mx-auto max-w-lg">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-guide-accent">
                   Keep them close
                 </p>
-                <h2 className="mt-3 text-3xl font-semibold tracking-[-0.028em] text-[color:var(--text-primary)] sm:text-4xl">
-                  Save the {guide.destination_name || 'places'} you actually want to visit
+                <h2 className="mt-3 text-3xl font-semibold tracking-[-0.028em] text-guide-text sm:text-4xl text-balance">
+                  {guide.destination_name
+                    ? `Save the ${guide.destination_name} places you want to visit`
+                    : 'Save the places you want to visit'}
                 </h2>
-                <p className="mt-4 text-[color:var(--text-secondary)] leading-relaxed">
-                  You don&apos;t need to build an itinerary yet. Create a{' '}
-                  {guide.destination_name || 'Travel'} Board, save what catches your eye,
-                  then come back when the flights finally get booked.
+                <p className="mt-4 leading-relaxed text-guide-muted">
+                  You don&apos;t need to build an itinerary yet. Put them on a{' '}
+                  {guide.destination_name || 'Travel'} Board, then come back when you&apos;re ready
+                  to plan.
                 </p>
-                <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <Button
-                    type="button"
-                    variant="gradient"
-                    size="lg"
-                    onClick={handleSaveAll}
-                    disabled={savingAll}
-                  >
-                    {savingAll
-                      ? 'Saving…'
-                      : `Save all ${places.length} to a ${guide.destination_name || 'Travel'} Board`}
-                  </Button>
-                </div>
+                <div className="mt-8 flex flex-wrap justify-center gap-3">{saveAllButton()}</div>
+                {!inAppShell && (
+                  <p className="mt-5 text-sm text-guide-muted">Less scrolling. More living.</p>
+                )}
               </div>
             </div>
           )}
         </section>
 
-        {/* Related */}
-        {related.length > 0 && (
-          <section className="border-t border-[color:var(--border-subtle)] bg-[color:var(--bg-subtle)] py-14 sm:py-20">
-            <div className="mx-auto max-w-6xl px-4 sm:px-6">
-              <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[color:var(--text-tertiary)]">
-                    Keep exploring
-                  </p>
-                  <h2 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-[color:var(--text-primary)] sm:text-3xl">
-                    More guides{destKey ? ` in ${destKey}` : ''}
-                  </h2>
+        <section className="border-t border-guide-line bg-guide-band py-14 sm:py-20">
+          <div className="mx-auto max-w-[1120px] px-5 sm:px-8">
+            {related.length > 0 ? (
+              <>
+                <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-guide-accent">
+                      Keep exploring
+                    </p>
+                    <h2 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-guide-text sm:text-3xl">
+                      More guides{destKey ? ` in ${destKey}` : ''}
+                    </h2>
+                  </div>
+                  {destinationHubSlug && (
+                    <Link
+                      href={`/travel-guides/in/${destinationHubSlug}`}
+                      className="text-sm font-medium text-guide-accent underline-offset-4 hover:underline"
+                    >
+                      All guides for {destKey}
+                    </Link>
+                  )}
                 </div>
-                {destinationHubSlug && (
-                  <Link
-                    href={`/travel-guides/in/${destinationHubSlug}`}
-                    className="text-sm font-medium text-sky-600 underline-offset-2 hover:underline"
-                  >
-                    All guides for {destKey}
-                  </Link>
-                )}
-              </div>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-6">
-                {related.map((g) => (
-                  <GuideCardLink key={g.id} guide={g} basePath={guidesHome} />
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-      </main>
+                <div
+                  className={`grid gap-5 sm:gap-6 ${
+                    related.length > 1 ? 'sm:grid-cols-2' : ''
+                  } ${related.length > 2 ? 'lg:grid-cols-3' : ''}`}
+                >
+                  {related.map((g) => (
+                    <GuideCardLink
+                      key={g.id}
+                      guide={g}
+                      basePath={guidesHome}
+                      variant={related.length === 1 ? 'wide' : 'default'}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-guide-text sm:text-3xl">
+                  Keep exploring
+                </h2>
+                <p className="mt-2 text-guide-muted">A few more places to look while you&apos;re here.</p>
+                <ul className="mt-8 grid gap-4 sm:grid-cols-3">
+                  {[
+                    { href: guidesHome, title: 'All guides', body: 'Another destination, another short read.' },
+                    { href: '/collections', title: 'Collections', body: 'Ready-made boards of places to save.' },
+                    { href: '/discover', title: 'Discover', body: 'Days out and experiences worth knowing.' },
+                  ].map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="flex h-full flex-col rounded-2xl border border-guide-line bg-guide-card p-5 transition-colors hover:border-sky-400/60"
+                      >
+                        <span className="text-lg font-semibold text-guide-text">
+                          {item.title} <span aria-hidden className="text-guide-accent">→</span>
+                        </span>
+                        <span className="mt-1 text-sm text-guide-muted">{item.body}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+      </Wrapper>
 
       {/* Status toast — visible while scrolled past the hero */}
       {(message || error) && (
         <div
-          className={`fixed inset-x-4 z-40 mx-auto max-w-lg rounded-2xl border px-4 py-3 text-sm shadow-soft-md backdrop-blur-md sm:inset-x-auto ${
+          className={`fixed inset-x-4 z-40 mx-auto flex max-w-lg items-start gap-3 rounded-2xl border bg-guide-raised px-4 py-3 text-sm shadow-soft-md sm:inset-x-auto sm:right-6 ${
             inAppShell ? 'bottom-36 sm:bottom-6' : 'bottom-24 sm:bottom-6'
           } ${
             error
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : 'border-sky-200 bg-white/95 text-[color:var(--text-primary)]'
+              ? 'border-guide-danger text-guide-danger'
+              : 'border-guide-line-strong text-guide-text'
           }`}
           role="status"
         >
-          {error || message}
-          {message && (!userId || isAnon) && (
-            <>
-              {' '}
+          <p className="flex-1 py-1">
+            {error || message}
+            {message && (!userId || isAnon) && (
               <Link
                 href={signupHref}
-                className="font-medium underline underline-offset-2"
+                className="mt-1 block w-fit font-medium text-guide-accent underline underline-offset-2"
               >
                 Create a free account
               </Link>
-            </>
-          )}
+            )}
+          </p>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => {
+              setMessage(null)
+              setError(null)
+            }}
+            className="h-7 w-7 shrink-0 rounded-full text-guide-muted hover:text-guide-text"
+          >
+            ×
+          </button>
         </div>
       )}
 
       {/* Mobile sticky save bar — sit above bottom nav when embedded in the app */}
       {places.length > 0 && (
         <div
-          className={`fixed inset-x-0 z-30 border-t border-[color:var(--border-subtle)] bg-white/90 p-3 backdrop-blur-md sm:hidden ${
+          className={`fixed inset-x-0 z-30 border-t border-guide-line bg-guide-band/95 p-3 backdrop-blur-md sm:hidden ${
             inAppShell
               ? 'bottom-16 pb-3'
               : 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
           }`}
         >
-          <Button
-            type="button"
-            variant="gradient"
-            size="lg"
-            fullWidth
-            onClick={handleSaveAll}
-            disabled={savingAll}
-          >
-            {saveAllLabel}
-          </Button>
+          {saveAllButton(true)}
         </div>
       )}
 

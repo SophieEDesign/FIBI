@@ -125,6 +125,12 @@ const config: Config = {
           faint: "#6E7294",
         },
         fibi,
+        guide: Object.fromEntries(
+          [
+            "page", "band", "card", "raised", "line", "line-strong", "text", "muted",
+            "accent", "accent-soft", "tip-bg", "tip-text", "danger",
+          ].map((name) => [name, `rgb(var(--guide-${name}) / <alpha-value>)`])
+        ),
       },
       backgroundImage: {
         "fibi-gradient": "var(--gradient-brand)",

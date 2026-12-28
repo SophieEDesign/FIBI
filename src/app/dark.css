@@ -140,3 +140,41 @@
 [data-theme="dark"] textarea,
 [data-theme="dark"] select { color-scheme: dark; }
 [data-theme="dark"] ::placeholder { color: #6E7294; }
+
+/*
+ * Guide pages. RGB channels feed the guide-* Tailwind colours.
+ * Public guides set data-theme="dark" on their own root, because PublicShell is always night.
+ */
+.guide-theme {
+  --guide-page: 250 250 252;
+  --guide-band: 243 244 249;
+  --guide-card: 255 255 255;
+  --guide-raised: 238 240 247;
+  --guide-line: 218 221 232;
+  --guide-line-strong: 180 184 202;
+  --guide-text: 16 16 40;
+  --guide-muted: 74 78 104;
+  --guide-accent: 20 99 155;
+  --guide-accent-soft: 228 244 254;
+  --guide-tip-bg: 254 246 220;
+  --guide-tip-text: 116 82 0;
+  --guide-danger: 156 50 38;
+  color: rgb(var(--guide-text));
+}
+
+[data-theme="dark"] .guide-theme,
+.guide-theme[data-theme="dark"] {
+  --guide-page: 10 10 28;
+  --guide-band: 16 16 40;
+  --guide-card: 26 26 56;
+  --guide-raised: 38 38 76;
+  --guide-line: 38 38 76;
+  --guide-line-strong: 75 75 122;
+  --guide-text: 242 243 248;
+  --guide-muted: 169 173 196;
+  --guide-accent: 143 213 251;
+  --guide-accent-soft: 30 46 80;
+  --guide-tip-bg: 44 42 58;
+  --guide-tip-text: 246 212 119;
+  --guide-danger: 246 160 144;
+}

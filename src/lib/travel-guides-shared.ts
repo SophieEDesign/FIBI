@@ -70,6 +70,123 @@ export type GuideCard = Pick<
   | 'updated_at'
 > & { place_count?: number }
 
+/** Page title without the brand suffix, which the root layout template adds. */
+export function guideMetaTitle(guide: Pick<TravelGuide, 'title' | 'seo_title'>): string {
+  const strip = (value: string | null | undefined) =>
+    (value || '').replace(/(?:\s*[|–—·-]\s*FIBI\s*)+$/i, '').trim()
+  return strip(guide.seo_title) || strip(guide.title) || 'Travel guide'
+}
+
+/** First featured guide, or the newest one when nothing is featured. */
+export function leadGuide<T extends Pick<GuideCard, 'featured'>>(guides: T[]): T | null {
+  return guides.find((g) => g.featured) ?? guides[0] ?? null
+}
+
+export type GuideDestinationChip = { slug: string; label: string; href: string; count: number }
+
+/** One chip per destination: a single guide opens directly, two or more open the hub. */
+export function guideDestinationChips(
+  guides: Pick<GuideCard, 'slug' | 'country' | 'destination_name' | 'city'>[],
+  basePath = '/travel-guides'
+): GuideDestinationChip[] {
+  const groups = new Map<string, { label: string; guides: typeof guides }>()
+  for (const guide of guides) {
+    const label = guideDestinationKey(guide)
+    if (!label) continue
+    const slug = destinationSlug(label)
+    const group = groups.get(slug)
+    if (group) group.guides.push(guide)
+    else groups.set(slug, { label, guides: [guide] })
+  }
+
+  return [...groups.entries()]
+    .map(([slug, { label, guides: members }]) => {
+      if (members.length >= 2) {
+        return { slug, label, href: `/travel-guides/in/${slug}`, count: members.length }
+      }
+      const only = members[0]
+      return {
+        slug,
+        label: only.destination_name?.trim() || only.city?.trim() || label,
+        href: `${basePath}/${only.slug}`,
+        count: 1,
+      }
+    })
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/** TikTok, Instagram or YouTube when the platform is one of them. */
+export function socialGuidePlatform(platform: string | null | undefined): string | null {
+  const match = (platform || '').match(/tiktok|instagram|youtube/i)
+  if (!match) return null
+  return { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube' }[match[0].toLowerCase()]!
+}
+
+export function saveAllLabel(count: number): string {
+  return count === 1 ? 'Save this place' : `Save all ${count} places`
+}
+
+export function parseGuidePlaceDescription(raw: string | null | undefined): {
+  body: string
+  category: string | null
+  goodFor: string[]
+  tip: { label: string; text: string } | null
+} {
+  const text = raw || ''
+  const category = text.match(/FIBI category:[ \t]*(.+)$/im)?.[1]?.trim() || null
+  const goodFor =
+    text
+      .match(/Good for:[ \t]*(.+)$/im)?.[1]
+      ?.split(/[·|,]/)
+      .map((t) => t.trim())
+      .filter(Boolean) || []
+  const tipMatch = text.match(/FIBI (tip|save):[ \t]*(.+)$/im)
+  const tip = tipMatch
+    ? { label: `FIBI ${tipMatch[1].toLowerCase()}`, text: tipMatch[2].trim() }
+    : null
+  let body = text.replace(/Good for:.*$/im, '').replace(/FIBI category:.*$/im, '')
+  if (tipMatch) body = body.replace(tipMatch[0], '')
+  return { body: body.replace(/\n{3,}/g, '\n\n').trim(), category, goodFor, tip }
+}
+
+/** Links shown on a place card: a video, and a separate reference page. */
+export function guidePlaceLinks(
+  place: Pick<TravelGuidePlace, 'source_url' | 'source_platform' | 'video_url'>
+): { videoUrl: string | null; referenceUrl: string | null; referenceIsSocial: boolean } {
+  const source = place.source_url?.trim() || null
+  const uploaded = place.video_url?.trim() || null
+  const referenceIsSocial = Boolean(
+    source && /tiktok|instagram|youtube|youtu\.be/i.test(`${place.source_platform || ''} ${source}`)
+  )
+  const videoUrl = uploaded || (referenceIsSocial ? source : null)
+  return {
+    videoUrl,
+    referenceUrl: source && source !== videoUrl ? source : null,
+    referenceIsSocial: Boolean(source && /tiktok|instagram|youtube|youtu\.be/i.test(source)),
+  }
+}
+
+/** Non-social reference links used by two or more places in one guide. */
+export function sharedGuideSources(
+  places: Pick<TravelGuidePlace, 'source_url' | 'source_platform' | 'video_url'>[]
+): { url: string; label: string }[] {
+  const counts = new Map<string, number>()
+  for (const place of places) {
+    const { referenceUrl, referenceIsSocial } = guidePlaceLinks(place)
+    if (!referenceUrl || referenceIsSocial) continue
+    counts.set(referenceUrl, (counts.get(referenceUrl) || 0) + 1)
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([url]) => {
+      try {
+        return { url, label: new URL(url).hostname.replace(/^www\./, '') }
+      } catch {
+        return { url, label: url }
+      }
+    })
+}
+
 export function groupPlacesBySection(
   places: TravelGuidePlace[]
 ): { section: string; places: TravelGuidePlace[] }[] {
