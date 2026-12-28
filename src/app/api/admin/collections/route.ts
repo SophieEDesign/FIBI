@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
 
   const { data: experiences, error: expErr } = await admin
     .from('experiences')
-    .select('id, slug, name, region, city, country_code, category, tags, start_date, schedule_type, summary, official_url')
+    .select('id, slug, name, region, city, country, country_code, category, tags, start_date, schedule_type, summary, official_url, latitude, longitude, formatted_address')
     .in('origin_source', ['catalogue_import', 'catalogue_seed', 'editorial'])
     .neq('status', 'archived')
 
@@ -165,7 +165,10 @@ export async function POST(request: NextRequest) {
         experience_id: member.id,
         experience_match_status: 'linked',
         location_city: member.city,
-        location_country: null,
+        location_country: member.country,
+        latitude: member.latitude,
+        longitude: member.longitude,
+        formatted_address: member.formatted_address,
       })
       if (!itemErr) added++
     }

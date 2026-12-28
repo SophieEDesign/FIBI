@@ -1,9 +1,11 @@
 import { BoardOpenBeacon } from '@/components/AnalyticsBeacon'
 import TripBoardView from '@/components/TripBoardView'
 import { boardCreditLine } from '@/lib/board-credit'
+import { mergeExperienceCoords } from '@/lib/board-place-coords'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { cache, type ComponentProps } from 'react'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +21,7 @@ function getSiteUrl(): string {
   return 'https://fibi.world'
 }
 
-async function loadBoard(slug: string) {
+const loadBoard = cache(async (slug: string) => {
   const supabase = await createClient()
   const { data: boards, error } = await supabase.rpc('get_published_board', {
     slug_param: slug,
@@ -30,8 +32,32 @@ async function loadBoard(slug: string) {
     slug_param: slug,
   })
 
-  return { board: boards[0], items: items ?? [] }
-}
+  const boardItems = items ?? []
+  const slugs = [
+    ...new Set(
+      boardItems
+        .map((item: { experience_slug?: string | null }) => item.experience_slug)
+        .filter((experienceSlug: string | null | undefined): experienceSlug is string =>
+          Boolean(experienceSlug)
+        )
+    ),
+  ]
+
+  let locatedItems = boardItems
+  if (slugs.length > 0) {
+    const { data: experiences } = await supabase
+      .from('experiences')
+      .select('slug, latitude, longitude, formatted_address, city')
+      .eq('status', 'published')
+      .in('slug', slugs)
+    locatedItems = mergeExperienceCoords(boardItems, experiences ?? [])
+  }
+
+  return {
+    board: boards[0],
+    items: locatedItems,
+  }
+})
 
 export async function generateMetadata({
   params,
@@ -49,7 +75,8 @@ export async function generateMetadata({
     }
   }
 
-  const { board, items } = loaded
+  const board = loaded.board
+  const items = loaded.items as ComponentProps<typeof TripBoardView>['items']
   const count = Number(board.place_count) || items.length
   const cities = [
     ...new Set(
@@ -108,7 +135,7 @@ export default async function TripBoardPage({
       <TripBoardView
         slug={slug}
         board={loaded.board}
-        items={loaded.items}
+        items={loaded.items as ComponentProps<typeof TripBoardView>['items']}
       />
     </>
   )

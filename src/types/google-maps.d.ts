@@ -12,6 +12,7 @@ declare namespace google {
       setCenter(latLng: LatLng | LatLngLiteral): void
       setZoom(zoom: number): void
       fitBounds(bounds: LatLngBounds, padding?: number | { top?: number; right?: number; bottom?: number; left?: number }): void
+      panTo(latLng: LatLng | LatLngLiteral): void
       addListener(eventName: string, handler: () => void): MapsEventListener
       padding?: {
         top: number
@@ -82,6 +83,12 @@ declare namespace google {
       animation?: any
       label?: string | MarkerLabel
       zIndex?: number
+    }
+
+    interface InfoWindow {
+      open(map?: Map | { map: Map; anchor?: Marker }): void
+      close(): void
+      setContent(content: string | Node): void
     }
 
     interface InfoWindowOptions {
