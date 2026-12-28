@@ -114,7 +114,7 @@ export default function UpdatesSignupPopup({
       setMessage(
         typeof data.message === 'string'
           ? data.message
-          : "You're on the list. We'll be in touch when there's something useful."
+          : "Check your inbox. If this address can join, there's a link to confirm."
       )
     } catch {
       setStatus('error')
@@ -157,7 +157,7 @@ export default function UpdatesSignupPopup({
           <div className="pr-6">
             <p className="text-[12px] font-medium tracking-[0.11em] uppercase text-sky-300">Updates</p>
             <h2 id={titleId} className="mt-2 text-[22px] font-semibold tracking-[-0.02em] text-mist">
-              You&apos;re on the list
+              One more step
             </h2>
             <p id={descId} className="mt-2 text-[15px] leading-relaxed text-mist-muted">
               {message}

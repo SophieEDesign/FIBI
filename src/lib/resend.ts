@@ -56,7 +56,12 @@ export async function sendEmail({
   replyTo,
   userId,
   unsubscribeUrl: unsubscribeUrlOverride,
+  listUnsubscribeUrl,
   skipUnsubscribeHeaders = false,
+  transactional = false,
+  footerReason,
+  preheader,
+  idempotencyKey,
 }: {
   to: string | string[]
   subject: string
@@ -67,28 +72,40 @@ export async function sendEmail({
   /** When set, footer + List-Unsubscribe use a signed per-user link. */
   userId?: string
   unsubscribeUrl?: string
+  /** One-click API endpoint for the List-Unsubscribe header (mailing-list recipients). */
+  listUnsubscribeUrl?: string
   /** Skip List-Unsubscribe (e.g. pure transactional like password reset). */
   skipUnsubscribeHeaders?: boolean
+  /** Service email: keep the footer address, leave out unsubscribe links and headers. */
+  transactional?: boolean
+  footerReason?: string
+  preheader?: string
+  /** Resend drops repeats of the same key for 24 hours. */
+  idempotencyKey?: string
 }) {
   try {
     const toList = normalizeTo(to)
     const resend = getResendClient()
     const footerAddress = await getEmailFooterAddress()
 
-    let unsubscribeUrl = unsubscribeUrlOverride
-    let listUnsubApi: string | undefined
-    if (userId && !skipUnsubscribeHeaders) {
+    let unsubscribeUrl = transactional ? undefined : unsubscribeUrlOverride
+    let listUnsubApi = transactional ? undefined : listUnsubscribeUrl
+    if (userId && !skipUnsubscribeHeaders && !transactional) {
       try {
         unsubscribeUrl = unsubscribeUrl ?? buildUnsubscribeUrl(userId)
-        listUnsubApi = buildUnsubscribeApiUrl(userId)
+        listUnsubApi = listUnsubApi ?? buildUnsubscribeApiUrl(userId)
       } catch (err) {
-        console.warn('[sendEmail] Could not build unsubscribe token:', err)
+        console.error('[sendEmail] Could not build unsubscribe token; marketing email not sent:', err)
+        throw new Error('Marketing email not sent: the unsubscribe link could not be created.')
       }
     }
 
     const wrappedHtml = wrapEmailWithLayout(html, {
       footerAddress,
       unsubscribeUrl,
+      preheader,
+      ...(footerReason && { reason: footerReason }),
+      ...(transactional && { includeUnsubscribe: false }),
     })
 
     const headers: Record<string, string> = {}
@@ -97,15 +114,26 @@ export async function sendEmail({
       headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
     }
 
-    const { data, error } = await resend.emails.send({
+    let plainText = text
+    if (plainText && unsubscribeUrl && !plainText.includes(unsubscribeUrl)) {
+      plainText = `${plainText}\n\nUnsubscribe: ${unsubscribeUrl}`
+    }
+    if (plainText && transactional && footerAddress && !plainText.includes(footerAddress)) {
+      plainText = `${plainText}\n\n${footerAddress}`
+    }
+
+    const payload = {
       from,
       to: toList,
       subject,
       html: wrappedHtml,
-      ...(text && { text }),
+      ...(plainText && { text: plainText }),
       ...(replyTo && { reply_to: replyTo }),
       ...(Object.keys(headers).length > 0 && { headers }),
-    })
+    }
+    const { data, error } = idempotencyKey
+      ? await resend.emails.send(payload, { idempotencyKey })
+      : await resend.emails.send(payload)
 
     if (error) {
       console.error('Resend error:', error)

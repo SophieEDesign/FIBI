@@ -7,6 +7,8 @@ import {
   type CookieToSet,
 } from '@/lib/supabase/cookies'
 import { REDIRECT_COOKIE, safeRedirectPath } from '@/lib/auth-redirect'
+import { sendGettingStartedAfterCallback, shouldOfferMarketingPrompt } from '@/lib/getting-started-email'
+import { MARKETING_PROMPT_COOKIE } from '@/lib/marketing-prompt'
 import {
   GOOGLE_COOKIE_PATH,
   GOOGLE_NEXT_COOKIE,
@@ -63,7 +65,9 @@ async function finishSignIn(
   status = 307
 ): Promise<NextResponse> {
   // OAuth / magic-link emails are already verified by the provider
+  let offerMarketingPrompt = false
   if (user?.email_confirmed_at || user?.app_metadata?.provider) {
+    offerMarketingPrompt = await shouldOfferMarketingPrompt(user)
     const now = new Date().toISOString()
     const { error: profileError } = await supabase
       .from('profiles')
@@ -85,6 +89,12 @@ async function finishSignIn(
 
   const res = withSession(NextResponse.redirect(redirectUrl, status))
   res.cookies.set(REDIRECT_COOKIE, '', { path: '/', maxAge: 0 })
+
+  if (user?.email) await sendGettingStartedAfterCallback(user)
+
+  if (offerMarketingPrompt) {
+    res.cookies.set(MARKETING_PROMPT_COOKIE, '1', { path: '/', maxAge: 24 * 60 * 60, sameSite: 'lax' })
+  }
   return res
 }
 

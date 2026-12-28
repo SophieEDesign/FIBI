@@ -224,10 +224,16 @@ export default function SignupClient() {
       if (supabase) {
         const { data: { user: currentUser } } = await supabase.auth.getUser()
         if (currentUser && (currentUser as { is_anonymous?: boolean }).is_anonymous) {
-          const { error: upgradeError } = await supabase.auth.updateUser({
-            email: email.trim(),
-            password,
-          })
+          const notifyGettingStarted = () =>
+            fetch('/api/auth/getting-started', { method: 'POST' }).catch(() => undefined)
+          await notifyGettingStarted()
+          const { error: upgradeError } = await supabase.auth.updateUser(
+            {
+              email: email.trim(),
+              password,
+            },
+            { emailRedirectTo: `${getSiteUrl()}/auth/callback` }
+          )
           if (upgradeError) {
             setError(upgradeError.message || "That didn't work. Try again.")
             resetTurnstile()
@@ -257,6 +263,7 @@ export default function SignupClient() {
           } catch {
             // non-blocking
           }
+          await notifyGettingStarted()
           trackEvent(AnalyticsEvents.registration, { method: 'upgrade_anonymous' })
           setSuccessMessage('Account ready. Check your email if we ask you to confirm.')
           setLoading(false)

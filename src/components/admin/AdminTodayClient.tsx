@@ -3,10 +3,14 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
+import type { AdminAttention, SignupSource } from '@/lib/admin-attention'
 import type { FunnelStage, InsightSummary, WeeklyCompare } from '@/lib/admin-metrics'
 import { PERSON_STATE_LABELS, type PersonLifecycleState } from '@/lib/admin-metrics'
 
 interface OverviewPayload {
+  attention?: AdminAttention
+  signupSources?: SignupSource[] | null
+  affiliateClicks?: { last7: number; last30: number }
   failedSends: number
   blockedSignups: number
   lastRun: {
@@ -58,6 +62,67 @@ function formatShortDate(iso: string) {
   } catch {
     return '—'
   }
+}
+
+const CARD =
+  'rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]'
+
+function attentionItems(a: AdminAttention) {
+  return [
+    { label: 'Board claims', count: a.claims, href: '/app/admin/moderation?tab=claims' },
+    { label: 'Submissions', count: a.submissions, href: '/app/admin/moderation?tab=submissions' },
+    { label: 'Boards to review', count: a.pendingBoards, href: '/app/admin/moderation?tab=boards' },
+    { label: 'Open reports', count: a.reports, href: '/app/admin/moderation?tab=reports' },
+    { label: 'Possible duplicates', count: a.duplicates, href: '/app/admin/moderation?tab=duplicates' },
+    { label: 'Emails scheduled or partly sent', count: a.campaignsWaiting, href: '/app/admin/emails/campaigns' },
+  ]
+}
+
+function NeedsAttention({ attention }: { attention: AdminAttention }) {
+  const audience = [
+    { label: 'Accounts opted in', count: attention.marketingOptIns, href: '/app/admin/emails/contacts' },
+    { label: 'Mailing list', count: attention.mailingListSubscribers, href: '/app/admin/emails/contacts?tab=website' },
+    { label: 'Suppressed addresses', count: attention.suppressed, href: '/app/admin/emails/contacts' },
+  ]
+  return (
+    <section className={CARD}>
+      <h2 className="text-base font-semibold text-[#17181A]">Needs attention</h2>
+      {!attention.footerAddressSet && (
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          Emails have no business name and postal address yet.{' '}
+          <Link href="/app/admin/settings" className="font-medium underline">
+            Add it in Settings
+          </Link>
+        </p>
+      )}
+      <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {attentionItems(attention).map((item) => (
+          <li key={item.label}>
+            <Link
+              href={item.href}
+              className={`block h-full rounded-xl px-3 py-2.5 hover:bg-[#E4F4FE] ${
+                item.count > 0 ? 'bg-[#F5F2EC]' : 'bg-[#FAF8F3]'
+              }`}
+            >
+              <span className={`block text-xl font-semibold ${item.count > 0 ? 'text-[#17181A]' : 'text-[#8A857A]'}`}>
+                {item.count}
+              </span>
+              <span className="block text-xs text-[#5C574C]">{item.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#5C574C]">
+        {audience.map((item) => (
+          <li key={item.label}>
+            <Link href={item.href} className="hover:underline">
+              <span className="font-medium text-[#17181A]">{item.count}</span> {item.label.toLowerCase()}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export default function AdminTodayClient() {
@@ -116,11 +181,18 @@ export default function AdminTodayClient() {
           <p className="mt-1 text-sm text-[#5C574C]">Read-only status. Nothing to configure here.</p>
         </div>
 
+        {data.attention && <NeedsAttention attention={data.attention} />}
+
         {/* Status line */}
         <section className="rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
           {quiet ? (
             <div>
-              <p className="text-base font-medium text-[#1E6B48]">Nothing needs you</p>
+              <p className="text-base font-medium text-[#1E6B48]">
+                {data.attention &&
+                (!data.attention.footerAddressSet || attentionItems(data.attention).some((i) => i.count > 0))
+                  ? 'Sends and sign-ups look fine'
+                  : 'Nothing needs you'}
+              </p>
               {data.lastRun ? (
                 <p className="mt-1 text-sm text-[#5C574C]">
                   Last automation run: {data.lastRun.sent} sent, {data.lastRun.skipped} skipped,{' '}
@@ -315,6 +387,44 @@ export default function AdminTodayClient() {
             </ul>
           </section>
         </div>
+
+        {(data.signupSources || data.affiliateClicks) && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {data.signupSources && (
+              <section className={CARD}>
+                <h2 className="mb-3 text-base font-semibold text-[#17181A]">Sign-ups by source, last 30 days</h2>
+                {data.signupSources.length === 0 ? (
+                  <p className="text-sm text-[#8A857A]">No tagged sign-ups yet.</p>
+                ) : (
+                  <ul className="divide-y divide-[#E5E5E5] text-sm">
+                    {data.signupSources.map((row) => (
+                      <li key={row.source} className="flex justify-between gap-3 py-2">
+                        <span className="truncate text-[#5C574C]">{row.source}</span>
+                        <span className="font-medium text-[#17181A]">{row.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            {data.affiliateClicks && (
+              <section className={CARD}>
+                <h2 className="mb-3 text-base font-semibold text-[#17181A]">Affiliate clicks</h2>
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  {[
+                    ['Last 7 days', data.affiliateClicks.last7],
+                    ['Last 30 days', data.affiliateClicks.last30],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl bg-[#F5F2EC] px-3 py-2">
+                      <dt className="text-xs text-[#8A857A]">{label}</dt>
+                      <dd className="mt-0.5 font-medium text-[#17181A]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

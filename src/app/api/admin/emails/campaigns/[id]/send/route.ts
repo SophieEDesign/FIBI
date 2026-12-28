@@ -17,10 +17,13 @@ export async function POST(
     if (auth instanceof NextResponse) return auth
 
     const { id } = await params
-    const result = await runCampaignSend(id)
+    const result = await runCampaignSend(id, { resumeStuck: true })
 
     const noAudience = result.errors.some((e) => e.includes('No recipients matched'))
-    if (noAudience || (result.sent === 0 && result.failed === 0 && result.errors.length > 0)) {
+    if (
+      noAudience ||
+      (!result.limitReached && result.sent === 0 && result.failed === 0 && result.errors.length > 0)
+    ) {
       return NextResponse.json(
         {
           error: result.errors[0] || 'Send failed',

@@ -19,10 +19,10 @@ export default function MailingListAdminClient({
   embedded?: boolean
 }) {
   const [rows, setRows] = useState<Subscriber[]>([])
-  const [totals, setTotals] = useState({ subscribed: 0, unsubscribed: 0 })
+  const [totals, setTotals] = useState({ subscribed: 0, unsubscribed: 0, pending: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [statusFilter, setStatusFilter] = useState<'subscribed' | 'unsubscribed' | 'all'>('subscribed')
+  const [statusFilter, setStatusFilter] = useState<'subscribed' | 'pending' | 'unsubscribed' | 'all'>('subscribed')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -36,7 +36,7 @@ export default function MailingListAdminClient({
       }
 
       const params = new URLSearchParams()
-      if (statusFilter !== 'all') params.set('status', statusFilter)
+      params.set('status', statusFilter)
       params.set('limit', '200')
 
       const res = await fetch(`/api/admin/emails/mailing-list?${params}`, {
@@ -53,6 +53,7 @@ export default function MailingListAdminClient({
       setTotals({
         subscribed: data.totals?.subscribed ?? 0,
         unsubscribed: data.totals?.unsubscribed ?? 0,
+        pending: data.totals?.pending ?? 0,
       })
     } catch {
       setError("That didn't work. Try again.")
@@ -80,9 +81,12 @@ export default function MailingListAdminClient({
             </>
           )}
         </div>
-        <div className="flex gap-4 text-sm text-[#5C574C]">
+        <div className="flex flex-wrap gap-4 text-sm text-[#5C574C]">
           <span>
             <span className="font-medium text-[#17181A]">{totals.subscribed}</span> subscribed
+          </span>
+          <span>
+            <span className="font-medium text-[#17181A]">{totals.pending}</span> pending
           </span>
           <span>
             <span className="font-medium text-[#17181A]">{totals.unsubscribed}</span> unsubscribed
@@ -90,8 +94,8 @@ export default function MailingListAdminClient({
         </div>
       </div>
 
-      <div className="mt-6 flex gap-2">
-        {(['subscribed', 'unsubscribed', 'all'] as const).map((value) => (
+      <div className="mt-6 flex flex-wrap gap-2">
+        {(['subscribed', 'pending', 'unsubscribed', 'all'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -102,7 +106,7 @@ export default function MailingListAdminClient({
                 : 'text-[#5C574C] hover:bg-[#F5F2EC]'
             }`}
           >
-            {value === 'all' ? 'All' : value === 'subscribed' ? 'Subscribed' : 'Unsubscribed'}
+            {value.charAt(0).toUpperCase() + value.slice(1)}
           </button>
         ))}
       </div>
@@ -113,7 +117,7 @@ export default function MailingListAdminClient({
         </p>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white">
+      <div className="mt-4 overflow-x-auto rounded-2xl border border-[#E5E5E5] bg-white">
         {loading ? (
           <p className="px-4 py-8 text-sm text-[#5C574C]">Loading…</p>
         ) : rows.length === 0 ? (
@@ -135,7 +139,7 @@ export default function MailingListAdminClient({
                   <td className="px-4 py-3 text-[#5C574C]">{row.source}</td>
                   <td className="px-4 py-3 text-[#5C574C]">{row.status}</td>
                   <td className="px-4 py-3 text-[#5C574C]">
-                    {row.subscribed_at
+                    {row.subscribed_at && row.status !== 'pending'
                       ? new Date(row.subscribed_at).toLocaleDateString('en-GB', {
                           day: 'numeric',
                           month: 'short',

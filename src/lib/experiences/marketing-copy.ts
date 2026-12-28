@@ -4,6 +4,7 @@
  */
 
 import { createModule, modulesToHtml, type EmailModule } from '@/lib/email-modules'
+import { addEmailUtm } from '@/lib/email-utm'
 
 export type MarketingExperience = {
   id: string
@@ -114,7 +115,7 @@ export function buildEmailModules(exp: MarketingExperience): EmailModule[] {
   modules.push({
     ...createModule('button'),
     label: 'See on FIBI',
-    url: discoverUrl(exp.slug),
+    url: addEmailUtm(discoverUrl(exp.slug), 'content_studio'),
   })
 
   return modules

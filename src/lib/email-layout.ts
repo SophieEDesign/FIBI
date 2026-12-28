@@ -133,7 +133,25 @@ export function wrapEmailWithLayout(
   options?: WrapEmailOptions
 ): string {
   if (!htmlContent || !htmlContent.trim()) return htmlContent
-  if (hasEmailLayout(htmlContent)) return htmlContent
+  if (hasEmailLayout(htmlContent)) {
+    const unsubscribeUrl = options?.unsubscribeUrl
+    if (!unsubscribeUrl) return htmlContent
+    const href = unsubscribeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    const pattern = /href=(["'])(?:https?:\/\/[^"'/]+)?\/unsubscribe\/?\1/gi
+    if (pattern.test(htmlContent)) {
+      return htmlContent.replace(pattern, () => `href="${href}"`)
+    }
+    if (htmlContent.includes(unsubscribeUrl) || htmlContent.includes(href)) return htmlContent
+    // Legacy shells may have no unsubscribe link at all.
+    const footer = getFooterTable({
+      unsubscribeUrl: href,
+      footerAddress: options?.footerAddress,
+      reason: options?.reason,
+    })
+    return /<\/body>/i.test(htmlContent)
+      ? htmlContent.replace(/<\/body>/i, () => `${footer}</body>`)
+      : `${htmlContent}${footer}`
+  }
 
   const t = EMAIL_TOKENS
   const inner = extractBodyContent(htmlContent)

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { personalizeEmailContent } from '@/lib/email-personalize'
 import { sendEmail } from '@/lib/resend'
+import { findAccountIdByEmail } from '@/lib/admin-manual-email'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,6 +51,7 @@ export async function POST(
       subject,
       html,
       from: FROM_EMAIL,
+      userId: await findAccountIdByEmail(admin, to),
     })
 
     return NextResponse.json({ success: true, message: `Test email sent to ${to}` })

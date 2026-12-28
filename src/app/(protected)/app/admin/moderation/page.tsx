@@ -131,6 +131,13 @@ export default function AdminModerationPage() {
     void loadQueues()
   }, [loadQueues])
 
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    const keys: TabKey[] = ['submissions', 'duplicates', 'boards', 'claims', 'reports']
+    const match = keys.find((key) => key === requested)
+    if (match) setTab(match)
+  }, [])
+
   const actOnSubmission = async (id: string, body: Record<string, unknown>) => {
     setBusyId(id)
     setError(null)

@@ -8,6 +8,7 @@ type ResendWebhookBody = {
   type?: string
   data?: {
     email_id?: string
+    to?: string[]
     created_at?: string
     click?: { link?: string; timestamp?: string; ipAddress?: string; userAgent?: string }
   }
@@ -17,7 +18,7 @@ async function findLogByResendId(emailId: string) {
   const admin = getAdminSupabase()
   const { data, error } = await admin
     .from('email_logs')
-    .select('id, user_id, campaign_id, opened_at, bounced_at, complained_at, delivered_at')
+    .select('id, user_id, recipient_email, campaign_id, opened_at, bounced_at, complained_at, delivered_at')
     .eq('resend_email_id', emailId)
     .maybeSingle()
   if (error) {
@@ -26,7 +27,8 @@ async function findLogByResendId(emailId: string) {
   }
   return data as {
     id: string
-    user_id: string
+    user_id: string | null
+    recipient_email: string | null
     campaign_id: string | null
     opened_at: string | null
     bounced_at: string | null
@@ -55,11 +57,19 @@ async function bumpCampaignCount(
 }
 
 async function suppressMarketing(
-  userId: string,
-  source: 'complaint' | 'bounce'
+  log: { user_id: string | null; recipient_email: string | null },
+  source: 'complaint' | 'bounce',
+  fallbackEmail?: string
 ) {
-  const { applyMarketingUnsubscribe } = await import('@/lib/marketing-unsubscribe')
-  await applyMarketingUnsubscribe(userId, source)
+  const { applyMarketingUnsubscribe, applyGuestSuppression } = await import(
+    '@/lib/marketing-unsubscribe'
+  )
+  if (log.user_id) {
+    await applyMarketingUnsubscribe(log.user_id, source)
+    return
+  }
+  const email = log.recipient_email || fallbackEmail
+  if (email) await applyGuestSuppression(email, source)
 }
 
 /**
@@ -157,7 +167,7 @@ export async function POST(request: NextRequest) {
       await admin.from('email_logs').update({ bounced_at: eventAt }).eq('id', logRow.id)
       await bumpCampaignCount(logRow.campaign_id, 'bounced_count')
     }
-    await suppressMarketing(logRow.user_id, 'bounce')
+    await suppressMarketing(logRow, 'bounce', body.data?.to?.[0])
     return NextResponse.json({ ok: true })
   }
 
@@ -166,7 +176,7 @@ export async function POST(request: NextRequest) {
       await admin.from('email_logs').update({ complained_at: eventAt }).eq('id', logRow.id)
       await bumpCampaignCount(logRow.campaign_id, 'bounced_count')
     }
-    await suppressMarketing(logRow.user_id, 'complaint')
+    await suppressMarketing(logRow, 'complaint', body.data?.to?.[0])
     return NextResponse.json({ ok: true })
   }
 

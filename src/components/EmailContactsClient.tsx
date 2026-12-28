@@ -39,7 +39,11 @@ export default function EmailContactsClient({
   embedded?: boolean
 }) {
   const router = useRouter()
-  const [tab, setTab] = useState<Tab>('accounts')
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'website'
+      ? 'website'
+      : 'accounts'
+  )
   const [users, setUsers] = useState<AdminPersonRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -305,8 +309,8 @@ function WebsiteSignupsPane() {
   return (
     <div>
       <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-        Website signups are separate from opted-in account holders. Campaigns currently send to
-        account audiences only.
+        Website signups stay pending until they confirm by email. To include confirmed subscribers,
+        choose Mailing list subscribers or Both in an email&apos;s Recipients.
       </p>
       <MailingListPane />
     </div>

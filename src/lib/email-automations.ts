@@ -216,7 +216,7 @@ export async function fetchUsersWithStats(
   }})
 }
 
-function isEligibleForMarketing(u: UserWithStats, optedOutEmails: Set<string>): boolean {
+export function isEligibleForMarketing(u: UserWithStats, optedOutEmails: Set<string>): boolean {
   if (!u.email || !u.marketing_opt_in) return false
   return !optedOutEmails.has(u.email.trim().toLowerCase())
 }

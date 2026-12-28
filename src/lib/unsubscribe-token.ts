@@ -5,7 +5,8 @@ import { createHmac, timingSafeEqual } from 'crypto'
  * Uses EMAIL_UNSUB_SECRET if set, otherwise CONFIRM_EMAIL_SECRET.
  */
 const ALGORITHM = 'sha256'
-const TTL_MS = 2 * 365 * 24 * 60 * 60 * 1000 // 2 years
+const DAY_MS = 24 * 60 * 60 * 1000
+const TTL_MS = 2 * 365 * DAY_MS // 2 years
 
 function getSecret(): string {
   const secret = process.env.EMAIL_UNSUB_SECRET || process.env.CONFIRM_EMAIL_SECRET
@@ -27,7 +28,8 @@ export function createUnsubscribeToken(userId: string): string {
   const payload = JSON.stringify({
     purpose: 'unsub',
     userId,
-    exp: Date.now() + TTL_MS,
+    // Rounded to the day so a retried send produces the same email.
+    exp: Math.floor(Date.now() / DAY_MS) * DAY_MS + TTL_MS,
   })
   const payloadB64 = base64UrlEncode(Buffer.from(payload, 'utf8'))
   const signature = createHmac(ALGORITHM, getSecret()).update(payloadB64).digest()

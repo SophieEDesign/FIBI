@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       sent: result.sent,
       skipped: result.skipped,
+      skippedRecent: result.skippedRecent ?? 0,
       failed: result.failed,
       limitReached: result.limitReached,
       errors: result.errors,

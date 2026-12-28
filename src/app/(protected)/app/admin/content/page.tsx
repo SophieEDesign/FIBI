@@ -451,6 +451,14 @@ export default function ContentStudioPage() {
               Generate
             </button>
           </div>
+          {typeof marketingPreview?.campaign_id === 'string' ? (
+            <Link
+              href={`/app/admin/emails/campaigns/${marketingPreview.campaign_id}`}
+              className="inline-block text-sm font-medium text-[#2E9EE8] hover:underline"
+            >
+              Open this email draft
+            </Link>
+          ) : null}
           {marketingPreview ? (
             <pre className="max-h-64 overflow-auto rounded-lg bg-[#F5F2EC] p-3 text-xs text-[#5C574C] whitespace-pre-wrap">
               {JSON.stringify(marketingPreview, null, 2)}

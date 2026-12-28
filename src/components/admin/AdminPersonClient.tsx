@@ -18,6 +18,8 @@ interface PersonDetail {
   trips_count: number
   welcome_email_sent: boolean
   onboarding_nudge_sent: boolean
+  marketing_opt_in?: boolean
+  email_suppressed?: boolean
   state: PersonLifecycleState
   welcome_opened_at: string | null
   welcome_sent_at: string | null
@@ -217,8 +219,15 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
     )
   }
 
-  const canWelcome = !!user.email_confirmed_at && !user.welcome_email_sent
-  const welcomeDisabledReason = !user.email_confirmed_at
+  const consentReason =
+    user.marketing_opt_in !== true || user.email_suppressed
+      ? "This person hasn't opted in to product emails"
+      : null
+
+  const canWelcome = !consentReason && !!user.email_confirmed_at && !user.welcome_email_sent
+  const welcomeDisabledReason = consentReason
+    ? consentReason
+    : !user.email_confirmed_at
     ? 'Not needed — email not confirmed yet'
     : user.welcome_email_sent
       ? 'Already sent'
@@ -226,8 +235,14 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
 
   const nudgeAgeOk = Date.now() - new Date(user.created_at).getTime() >= NUDGE_ELIGIBLE_AGE_MS
   const canNudge =
-    !!user.email_confirmed_at && !user.onboarding_nudge_sent && nudgeAgeOk && user.places_count === 0
-  const nudgeDisabledReason = !user.email_confirmed_at
+    !consentReason &&
+    !!user.email_confirmed_at &&
+    !user.onboarding_nudge_sent &&
+    nudgeAgeOk &&
+    user.places_count === 0
+  const nudgeDisabledReason = consentReason
+    ? consentReason
+    : !user.email_confirmed_at
     ? 'Not needed — email not confirmed yet'
     : user.onboarding_nudge_sent
       ? 'Already sent'

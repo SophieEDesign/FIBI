@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { UUID_REGEX } from '@/lib/utils'
-import { sendEmail } from '@/lib/resend'
+import {
+  canReceiveMarketing,
+  NOT_OPTED_IN_MESSAGE,
+  sendManualMarketingEmail,
+} from '@/lib/admin-manual-email'
 import {
   ADMIN_WELCOME_EMAIL_SUBJECT,
   getAdminWelcomeEmailHtml,
@@ -45,6 +49,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (!(await canReceiveMarketing(admin, userId, row.email))) {
+      return NextResponse.json({ error: NOT_OPTED_IN_MESSAGE }, { status: 400 })
+    }
+
     if (row.email_confirmed_at == null || row.welcome_email_sent === true) {
       return NextResponse.json(
         { error: 'User not eligible for welcome email' },
@@ -52,11 +60,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const html = getAdminWelcomeEmailHtml()
-    await sendEmail({
-      to: row.email,
+    await sendManualMarketingEmail(admin, {
+      userId,
+      email: row.email,
+      templateSlug: 'welcome',
       subject: ADMIN_WELCOME_EMAIL_SUBJECT,
-      html,
+      html: getAdminWelcomeEmailHtml(),
     })
 
     const { error: updateError } = await admin

@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import type { AutomationConditions } from '@/lib/email-automations'
+import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
+import { getEmailFooterAddress } from '@/lib/site-settings'
 
 export const dynamic = 'force-dynamic'
 
-function parseFilters(raw: unknown): AutomationConditions | null {
+type CampaignFilters = AutomationConditions & { audience?: CampaignAudience }
+
+function parseFilters(raw: unknown): CampaignFilters | null {
   if (!raw || typeof raw !== 'object') return null
   const f = raw as Record<string, unknown>
-  const filters: AutomationConditions = {}
+  const filters: CampaignFilters = {}
+  const audience = audienceFromFilters(f)
+  if (audience !== 'accounts') filters.audience = audience
   if (typeof f.confirmed === 'boolean') filters.confirmed = f.confirmed
   if (typeof f.places_count_gt === 'number') filters.places_count_gt = f.places_count_gt
   if (typeof f.places_count_lt === 'number') filters.places_count_lt = f.places_count_lt
@@ -45,7 +51,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to load campaigns' }, { status: 500 })
     }
 
-    return NextResponse.json({ campaigns: data ?? [] })
+    const footerAddress = await getEmailFooterAddress()
+    return NextResponse.json({ campaigns: data ?? [], footer_address_set: Boolean(footerAddress.trim()) })
   } catch (e) {
     console.error('campaigns GET', e)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -71,6 +78,7 @@ export async function POST(request: NextRequest) {
       reply_to?: string | null
       html_content?: string | null
       modules_json?: unknown
+      start_from?: string
     }
     try {
       body = await request.json()
@@ -107,6 +115,15 @@ export async function POST(request: NextRequest) {
     const segmentId =
       typeof body.segment_id === 'string' && body.segment_id.trim() ? body.segment_id.trim() : null
 
+    if (body.start_from === 'board_digest') {
+      const { buildBoardDigest } = await import('@/lib/board-digest')
+      const digest = await buildBoardDigest(admin)
+      body.subject = digest.subject
+      body.preview_text = digest.previewText
+      body.html_content = digest.html
+      body.modules_json = digest.modules
+    }
+
     const subject = optionalString(body.subject) ?? template.subject
     const htmlContent = optionalString(body.html_content) ?? template.html_content ?? null
     const modulesJson = Array.isArray(body.modules_json)
@@ -121,7 +138,9 @@ export async function POST(request: NextRequest) {
         name,
         template_slug: templateSlug,
         segment_id: segmentId,
-        filters: segmentId ? null : parseFilters(body.filters),
+        filters: segmentId
+          ? parseFilters({ audience: audienceFromFilters(body.filters) })
+          : parseFilters(body.filters),
         status,
         scheduled_at: scheduledAt,
         subject,

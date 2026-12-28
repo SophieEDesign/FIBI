@@ -19,6 +19,14 @@ import {
   isEmailModules,
   type EmailModule,
 } from '@/lib/email-modules'
+import {
+  audienceFromFilters,
+  CAMPAIGN_AUDIENCE_LABELS,
+  isPartlySent,
+  isStuckSending,
+  parseCampaignAudience,
+  type CampaignAudience,
+} from '@/lib/campaign-options'
 
 interface Campaign {
   id: string
@@ -146,6 +154,9 @@ export default function EmailCampaignDetailClient({
   const [view, setView] = useState<ViewMode>('edit')
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [recipientCount, setRecipientCount] = useState<number | null>(null)
+  const [audience, setAudience] = useState<CampaignAudience>('accounts')
+  const [audienceError, setAudienceError] = useState<string | null>(null)
+  const [footerAddress, setFooterAddress] = useState('')
 
   const getAuthHeaders = useCallback(async () => getAdminAuthHeaders(), [])
 
@@ -159,6 +170,7 @@ export default function EmailCampaignDetailClient({
     setTemplateSlug(c.template_slug || '')
     setSegmentId(c.segment_id || '')
     setConditions(conditionsToForm(c.filters ?? {}))
+    setAudience(audienceFromFilters(c.filters))
     if (c.status === 'scheduled' && c.scheduled_at) {
       setScheduleMode('later')
       setScheduledAt(toDatetimeLocalValue(c.scheduled_at))
@@ -169,12 +181,12 @@ export default function EmailCampaignDetailClient({
     if (c.status === 'sent' || c.status === 'sending') setView('report')
   }
 
-  const refreshWrappedPreview = (body: string, preview: string | null) => {
+  const refreshWrappedPreview = (body: string, preview: string | null, footer = footerAddress) => {
     const withPre =
       preview?.trim()
         ? `<div style="display:none;font-size:1px;color:#fff;max-height:0;overflow:hidden;">${preview.replace(/</g, '')}</div>${body}`
         : body
-    setHtmlPreview(wrapEmailWithLayout(withPre || ''))
+    setHtmlPreview(wrapEmailWithLayout(withPre || '', footer ? { footerAddress: footer } : undefined))
   }
 
   const loadPreview = async (
@@ -182,7 +194,8 @@ export default function EmailCampaignDetailClient({
     slug: string,
     preview: string | null,
     campaignHtml?: string | null,
-    campaignModules?: EmailModule[] | null
+    campaignModules?: EmailModule[] | null,
+    footer?: string
   ) => {
     let body =
       typeof campaignHtml === 'string' && campaignHtml.trim() ? campaignHtml : ''
@@ -202,7 +215,7 @@ export default function EmailCampaignDetailClient({
     }
     setHtmlContent(body)
     setModules(nextModules ?? htmlToModules(body))
-    refreshWrappedPreview(body, preview)
+    refreshWrappedPreview(body, preview, footer)
   }
 
   const load = useCallback(async () => {
@@ -222,6 +235,8 @@ export default function EmailCampaignDetailClient({
       const data = await cRes.json()
       const c = data.campaign as Campaign
       setCampaign(c)
+      const footer = typeof data.footer_address === 'string' ? data.footer_address : ''
+      setFooterAddress(footer)
       applyCampaignToForm(c)
 
       if (tRes.ok) {
@@ -249,7 +264,8 @@ export default function EmailCampaignDetailClient({
         c.template_slug,
         c.preview_text,
         c.html_content,
-        c.modules_json
+        c.modules_json,
+        footer
       )
 
       const rRes = await fetch(`/api/admin/emails/campaigns/${campaignId}/report`, {
@@ -281,7 +297,10 @@ export default function EmailCampaignDetailClient({
   }, [load])
 
   const canEdit = campaign ? ['draft', 'scheduled', 'failed'].includes(campaign.status) : false
-  const canSend = campaign ? ['draft', 'scheduled', 'failed'].includes(campaign.status) : false
+  const stuck = campaign ? isStuckSending(campaign) : false
+  const partlySent = campaign ? isPartlySent(campaign) : false
+  const canSend = campaign ? ['draft', 'scheduled', 'failed'].includes(campaign.status) || stuck : false
+  const hasFooter = Boolean(footerAddress.trim())
   const canCancel = campaign ? ['draft', 'scheduled'].includes(campaign.status) : false
 
   const checklist = useMemo(() => {
@@ -296,9 +315,10 @@ export default function EmailCampaignDetailClient({
   }, [name, segmentId, conditions, fromName, fromEmail, subject, htmlContent, templateSlug, scheduleMode, scheduledAt])
 
   const allReady =
-    checklist.details && checklist.send && checklist.content && checklist.schedule
+    checklist.details && checklist.send && checklist.content && checklist.schedule && hasFooter
 
-  const previewAudience = async () => {
+  const previewAudience = async (nextAudience: CampaignAudience = audience) => {
+    setAudienceError(null)
     const headers = await getAuthHeaders()
     let qs = ''
     if (segmentId) {
@@ -335,13 +355,18 @@ export default function EmailCampaignDetailClient({
       if (typeof f.created_days_lt === 'number') params.set('created_days_lt', String(f.created_days_lt))
       qs = params.toString()
     }
-    const res = await fetch(`/api/admin/emails/recipients${qs ? `?${qs}` : ''}`, {
+    const query = new URLSearchParams(qs)
+    query.set('audience', nextAudience)
+    const res = await fetch(`/api/admin/emails/recipients?${query}`, {
       credentials: 'include',
       headers,
     })
+    const data = await res.json().catch(() => ({}))
     if (res.ok) {
-      const data = await res.json()
       setRecipientCount(data.count ?? 0)
+    } else {
+      setRecipientCount(null)
+      setAudienceError(data.error || 'Could not count recipients')
     }
   }
 
@@ -386,7 +411,7 @@ export default function EmailCampaignDetailClient({
         reply_to: replyTo.trim() || null,
         template_slug: templateSlug,
         segment_id: segmentId || null,
-        filters: segmentId ? null : formToConditions(conditions),
+        filters: { ...(segmentId ? {} : formToConditions(conditions)), audience },
         html_content: htmlContent,
         modules_json: modules,
       }
@@ -422,7 +447,9 @@ export default function EmailCampaignDetailClient({
   }
 
   const sendNow = async () => {
-    if (!campaign || !confirm('Send this email now?')) return
+    if (!campaign || !hasFooter) return
+    const prompt = partlySent || stuck ? 'Resume sending to the people still waiting?' : 'Send this email now?'
+    if (!confirm(prompt)) return
     setSending(true)
     setActionMessage(null)
     try {
@@ -446,9 +473,13 @@ export default function EmailCampaignDetailClient({
         await load()
         return
       }
-      setActionMessage(`Sent ${data.sent ?? 0}, skipped ${data.skipped ?? 0}, failed ${data.failed ?? 0}`)
+      setActionMessage(
+        data.limitReached
+          ? `Sent ${data.sent ?? 0} this time. The rest will follow on the next daily run, or you can resume now.`
+          : `Sent ${data.sent ?? 0}, skipped ${data.skipped ?? 0}, failed ${data.failed ?? 0}`
+      )
       await load()
-      setView('report')
+      setView(data.limitReached ? 'edit' : 'report')
     } finally {
       setSending(false)
     }
@@ -568,9 +599,11 @@ export default function EmailCampaignDetailClient({
     setOpenPanel((current) => (current === panel ? null : panel))
   }
 
-  const segmentLabel = segmentId
-    ? segments.find((s) => s.id === segmentId)?.name || 'Segment'
-    : 'All opted-in / custom filters'
+  const audienceLabel = CAMPAIGN_AUDIENCE_LABELS[audience]
+  const segmentLabel =
+    segmentId && audience !== 'mailing_list'
+      ? `${audienceLabel} · ${segments.find((s) => s.id === segmentId)?.name || 'Segment'}`
+      : audienceLabel
 
   return (
     <div className="flex min-h-[calc(100vh-8rem)] flex-col">
@@ -648,11 +681,25 @@ export default function EmailCampaignDetailClient({
                 disabled={sending || (view === 'review' && !allReady)}
                 className="rounded-full bg-[#2E9EE8] px-4 py-1.5 text-sm font-medium text-white hover:bg-[#1B80C7] disabled:opacity-50"
               >
-                {sending ? 'Sending…' : view === 'review' ? 'Send now' : 'Review and send'}
+                {sending
+                  ? 'Sending…'
+                  : view === 'review'
+                    ? partlySent || stuck
+                      ? 'Resume sending'
+                      : 'Send now'
+                    : partlySent || stuck
+                      ? 'Review and resume'
+                      : 'Review and send'}
               </button>
             )}
           </div>
         </div>
+        {(partlySent || stuck) && (
+          <p className="mt-2 text-sm text-amber-800" role="status">
+            Partly sent: {campaign.sent_count} of {campaign.audience_count}
+            {campaign.status === 'scheduled' ? '. The rest will go out on the next daily run.' : ''}
+          </p>
+        )}
         {(actionMessage || saveError) && (
           <p
             className={`mt-2 text-sm ${saveError ? 'text-red-600' : 'text-emerald-700'}`}
@@ -726,8 +773,16 @@ export default function EmailCampaignDetailClient({
           <div className="space-y-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
             <h2 className="text-base font-semibold text-gray-900">Review before you send</h2>
             <p className="text-sm text-gray-600">
-              Check each item, then send. Audience is always limited to marketing opt-in.
+              Check each item, then send. Audience is always limited to people who opted in.
             </p>
+            {!hasFooter && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="alert">
+                Add your business name and postal address before sending.{' '}
+                <Link href="/app/admin/settings" className="font-medium underline">
+                  Open Settings
+                </Link>
+              </p>
+            )}
             <ul className="space-y-2 text-sm">
               {[
                 { ok: checklist.details, label: `Name: ${name || '—'}` },
@@ -851,6 +906,31 @@ export default function EmailCampaignDetailClient({
               {openPanel === 'recipients' && (
                 <div className="space-y-3 border-t border-gray-100 px-3 py-3 text-sm">
                   <label className="block">
+                    <span className="text-xs text-gray-500">Audience</span>
+                    <select
+                      value={audience}
+                      disabled={!canEdit}
+                      onChange={(e) => {
+                        const next = parseCampaignAudience(e.target.value)
+                        setAudience(next)
+                        setRecipientCount(null)
+                        void previewAudience(next)
+                      }}
+                      className="mt-1 w-full rounded-lg border border-gray-200 px-2.5 py-1.5 disabled:bg-gray-50"
+                    >
+                      {(Object.keys(CAMPAIGN_AUDIENCE_LABELS) as CampaignAudience[]).map((key) => (
+                        <option key={key} value={key}>
+                          {CAMPAIGN_AUDIENCE_LABELS[key]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {audience === 'both' && (
+                    <p className="text-xs text-gray-500">
+                      Segments and filters apply to accounts. Each address gets one email.
+                    </p>
+                  )}
+                  <label className={audience === 'mailing_list' ? 'hidden' : 'block'}>
                     <span className="text-xs text-gray-500">Segment</span>
                     <select
                       value={segmentId}
@@ -869,7 +949,7 @@ export default function EmailCampaignDetailClient({
                       ))}
                     </select>
                   </label>
-                  {!segmentId && (
+                  {!segmentId && audience !== 'mailing_list' && (
                     <AudienceConditionsForm
                       value={conditions}
                       onChange={(c) => {
@@ -881,13 +961,18 @@ export default function EmailCampaignDetailClient({
                   )}
                   <button
                     type="button"
-                    onClick={previewAudience}
+                    onClick={() => void previewAudience()}
                     className="text-xs underline text-gray-600"
                   >
                     Preview count
                   </button>
                   {recipientCount != null && (
                     <p className="text-xs text-gray-600">{recipientCount} recipients</p>
+                  )}
+                  {audienceError && (
+                    <p className="text-xs text-red-600" role="alert">
+                      {audienceError}
+                    </p>
                   )}
                 </div>
               )}

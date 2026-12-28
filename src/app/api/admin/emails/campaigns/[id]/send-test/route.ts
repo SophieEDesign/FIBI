@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { personalizeEmailContent } from '@/lib/email-personalize'
 import { sendEmail } from '@/lib/resend'
+import { findAccountIdByEmail } from '@/lib/admin-manual-email'
+import { addUtmToEmailHtml } from '@/lib/email-utm'
 
 export const dynamic = 'force-dynamic'
 
@@ -81,9 +83,12 @@ export async function POST(
     await sendEmail({
       to,
       subject: personalizeEmailContent(`[Test] ${subjectBase}`, { firstName: 'there' }),
-      html: personalizeEmailContent(withPre, { firstName: 'there' }),
+      html: personalizeEmailContent(addUtmToEmailHtml(withPre, campaign.name || id), {
+        firstName: 'there',
+      }),
       from,
       replyTo,
+      userId: await findAccountIdByEmail(admin, to),
     })
 
     return NextResponse.json({ success: true, message: `Test email sent to ${to}` })

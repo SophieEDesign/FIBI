@@ -7,7 +7,7 @@ import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 
 interface LogEntry {
   id: string
-  user_id: string
+  user_id: string | null
   recipient_email: string | null
   recipient_name: string | null
   template_slug: string
@@ -27,7 +27,7 @@ function recipientLabel(row: LogEntry): { primary: string; secondary: string | n
   const email = row.recipient_email?.trim() || null
   const name = row.recipient_name?.trim() || null
   if (name && email) return { primary: name, secondary: email }
-  if (email) return { primary: email, secondary: null }
+  if (email) return { primary: email, secondary: row.user_id ? null : 'Mailing list' }
   if (name) return { primary: name, secondary: null }
   return { primary: 'Unknown recipient', secondary: null }
 }

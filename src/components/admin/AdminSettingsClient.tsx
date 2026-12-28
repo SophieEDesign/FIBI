@@ -107,14 +107,15 @@ export default function AdminSettingsClient() {
               Email footer address
             </label>
             <p className="mt-1 text-xs text-[#8A857A]">
-              Physical address shown at the bottom of emails (CAN-SPAM).
+              Your business name and postal address, shown at the bottom of emails. For example:
+              [BUSINESS NAME], [POSTAL ADDRESS]. Campaign emails can&apos;t be sent until this is set.
             </p>
             <input
               id="footer"
               type="text"
               value={emailFooterAddress}
               onChange={(e) => setEmailFooterAddress(e.target.value)}
-              placeholder="e.g. FIBI, 123 Street, City, Country"
+              placeholder="[BUSINESS NAME], [POSTAL ADDRESS]"
               className="mt-2 w-full rounded-full border border-[#E5E5E5] px-4 py-2 text-sm focus:border-[#2E9EE8] focus:outline-none focus:ring-2 focus:ring-[#2E9EE8]/30"
             />
           </div>

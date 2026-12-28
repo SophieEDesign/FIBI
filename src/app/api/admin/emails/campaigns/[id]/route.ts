@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import type { AutomationConditions } from '@/lib/email-automations'
+import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
+import { getEmailFooterAddress } from '@/lib/site-settings'
 
 export const dynamic = 'force-dynamic'
 
-function parseFilters(raw: unknown): AutomationConditions | null {
+type CampaignFilters = AutomationConditions & { audience?: CampaignAudience }
+
+function parseFilters(raw: unknown): CampaignFilters | null {
   if (!raw || typeof raw !== 'object') return null
   const f = raw as Record<string, unknown>
-  const filters: AutomationConditions = {}
+  const filters: CampaignFilters = {}
+  const audience = audienceFromFilters(f)
+  if (audience !== 'accounts') filters.audience = audience
   if (typeof f.confirmed === 'boolean') filters.confirmed = f.confirmed
   if (typeof f.places_count_gt === 'number') filters.places_count_gt = f.places_count_gt
   if (typeof f.places_count_lt === 'number') filters.places_count_lt = f.places_count_lt
@@ -33,7 +39,8 @@ export async function GET(
       return NextResponse.json({ error: 'Failed to load campaign' }, { status: 500 })
     }
     if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ campaign: data })
+    const footerAddress = await getEmailFooterAddress()
+    return NextResponse.json({ campaign: data, footer_address: footerAddress })
   } catch (e) {
     console.error('campaigns/[id] GET', e)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -155,6 +162,7 @@ export async function PATCH(
       .from('email_campaigns')
       .update(patch)
       .eq('id', id)
+      .in('status', ['draft', 'scheduled', 'failed'])
       .select('*')
       .single()
 

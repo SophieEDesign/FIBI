@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { loadAllAdminPeople, metricsFromPeople } from '@/lib/admin-users-data'
+import { loadAdminAttention, loadAffiliateClicks, loadSignupSources } from '@/lib/admin-attention'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,12 @@ export async function GET(request: NextRequest) {
     const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
     const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
     const since14d = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
+
+    const extras = Promise.all([
+      loadAdminAttention(admin),
+      loadSignupSources(admin, since30d),
+      loadAffiliateClicks(admin, since7d, since30d),
+    ])
 
     const [
       failedSendsRes,
@@ -121,7 +128,12 @@ export async function GET(request: NextRequest) {
       places_count: u.places_count,
     }))
 
+    const [attention, signupSources, affiliateClicks] = await extras
+
     return NextResponse.json({
+      attention,
+      signupSources,
+      affiliateClicks,
       failedSends: failedSendsRes.count ?? 0,
       blockedSignups: blockedSignupsRes.count ?? 0,
       lastRun: mapRun(lastRunRes.data),

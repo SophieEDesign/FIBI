@@ -22,6 +22,7 @@ import {
   getUsersForOneOff,
 } from '@/lib/email-automations'
 import { personalizeEmailContent } from '@/lib/email-personalize'
+import { GETTING_STARTED_SLUG } from '@/lib/getting-started-email'
 
 const MAX_SEND_PER_RUN = 200
 const MAX_ONE_OFF_PER_RUN = 500
@@ -41,6 +42,8 @@ export type RunResult = {
   failed: number
   errors: string[]
   limitReached: boolean
+  /** One-off sends: people skipped because they got this template in the last 24 hours. */
+  skippedRecent?: number
 }
 
 function verifyCronKey(request: Request): boolean {
@@ -68,6 +71,8 @@ async function getThrottledUserIds(
   const { data, error } = await adminClient
     .from('email_logs')
     .select('user_id')
+    .not('user_id', 'is', null)
+    .neq('template_slug', GETTING_STARTED_SLUG)
     .gte('sent_at', cutoff)
 
   if (error) {
@@ -88,6 +93,8 @@ async function getUsersAtLifecycleLimit(
   const { data, error } = await adminClient
     .from('email_logs')
     .select('user_id')
+    .not('user_id', 'is', null)
+    .neq('template_slug', GETTING_STARTED_SLUG)
     .eq('status', 'sent')
 
   if (error) {
@@ -237,12 +244,14 @@ export async function runSingleAutomation(automationId: string): Promise<RunResu
 
 /**
  * Run a one-off send: send a template to all users matching filters (e.g. confirmed only).
- * Always restricts to marketing_opt_in. No throttle or "already sent" check; logs to email_logs with automation_id null.
+ * Always restricts to marketing_opt_in. Skips anyone who got this template in the last 24 hours.
  */
 export async function runOneOffSend(
   templateSlug: string,
-  filters: AutomationConditions | null | undefined
+  filters: AutomationConditions | null | undefined,
+  options: { delayMs?: number } = {}
 ): Promise<RunResult> {
+  const delayMs = options.delayMs ?? DELAY_BETWEEN_SENDS_MS
   const result: RunResult = {
     sent: 0,
     skipped: 0,
@@ -272,7 +281,36 @@ export async function runOneOffSend(
     return result
   }
 
+  const recentIds = new Set<string>()
+  const recentEmails = new Set<string>()
+  const since = new Date(Date.now() - 24 * MS_PER_HOUR).toISOString()
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await adminClient
+      .from('email_logs')
+      .select('id, user_id, recipient_email')
+      .eq('template_slug', templateSlug)
+      .eq('status', 'sent')
+      .gte('sent_at', since)
+      .order('id', { ascending: true })
+      .range(from, from + 999)
+    if (error) {
+      result.errors.push(`Could not check recent sends: ${error.message}`)
+      return result
+    }
+    for (const row of (data ?? []) as { user_id: string | null; recipient_email: string | null }[]) {
+      if (row.user_id) recentIds.add(row.user_id)
+      if (row.recipient_email) recentEmails.add(row.recipient_email.trim().toLowerCase())
+    }
+    if ((data?.length ?? 0) < 1000) break
+  }
+  result.skippedRecent = 0
+
   for (const user of users) {
+    if (user.email && (recentIds.has(user.id) || recentEmails.has(user.email.trim().toLowerCase()))) {
+      result.skipped += 1
+      result.skippedRecent += 1
+      continue
+    }
     if (result.sent >= MAX_ONE_OFF_PER_RUN) {
       result.limitReached = true
       result.errors.push(`Stopped: max ${MAX_ONE_OFF_PER_RUN} one-off emails per run`)
@@ -301,7 +339,7 @@ export async function runOneOffSend(
         resend_email_id: resendData?.id ?? null,
       })
       result.sent += 1
-      await delay(DELAY_BETWEEN_SENDS_MS)
+      await delay(delayMs)
     } catch (err) {
       result.failed += 1
       result.errors.push(`User ${user.email}: ${err instanceof Error ? err.message : String(err)}`)
@@ -317,7 +355,7 @@ export async function runOneOffSend(
       } catch {
         /* ignore */
       }
-      await delay(DELAY_BETWEEN_SENDS_MS)
+      await delay(delayMs)
     }
   }
 

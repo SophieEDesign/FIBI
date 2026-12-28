@@ -10,6 +10,12 @@ export const dynamic = 'force-dynamic'
 
 const VALID_SOURCES = new Set<MailingListSource>(['popup', 'footer', 'admin', 'import'])
 
+// Same answer for every address, so the form doesn't reveal who is on the list.
+const NEUTRAL_RESPONSE = {
+  ok: true,
+  message: "Check your inbox. If this address can join, there's a link to confirm.",
+}
+
 /**
  * POST /api/mailing-list — public signup for occasional product updates.
  * Body: { email, source?, website? } — `website` is a honeypot.
@@ -34,7 +40,7 @@ export async function POST(request: NextRequest) {
   // Honeypot — bots fill hidden fields; humans leave them empty.
   const honeypot = typeof body.website === 'string' ? body.website.trim() : ''
   if (honeypot) {
-    return NextResponse.json({ ok: true, alreadySubscribed: false })
+    return NextResponse.json(NEUTRAL_RESPONSE)
   }
 
   const email = typeof body.email === 'string' ? body.email : ''
@@ -59,13 +65,7 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       )
     }
-    return NextResponse.json({
-      ok: true,
-      alreadySubscribed: result.alreadySubscribed,
-      message: result.alreadySubscribed
-        ? "You're already on the list."
-        : "You're on the list. We'll be in touch when there's something useful.",
-    })
+    return NextResponse.json(NEUTRAL_RESPONSE)
   } catch (err) {
     console.error('[mailing-list] POST', err)
     return NextResponse.json({ error: "That didn't work. Try again." }, { status: 500 })

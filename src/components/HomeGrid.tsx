@@ -683,7 +683,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
         {emailVerified === false && !showConfirmedMessage && (
           <div className="mb-6 bg-amber-50 text-amber-800 px-4 py-3 rounded-2xl shadow-soft flex items-center justify-between flex-wrap gap-2">
             <span className="flex-1 min-w-0">
-              {resendMessage ?? 'Please confirm your email to get travel tips and updates. Check your inbox for the link.'}
+              {resendMessage ?? 'Please confirm your email address. Check your inbox for the link.'}
             </span>
             <div className="flex items-center gap-3 flex-shrink-0">
               <button

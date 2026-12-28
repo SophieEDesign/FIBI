@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { UUID_REGEX } from '@/lib/utils'
-import { sendEmail } from '@/lib/resend'
+import {
+  canReceiveMarketing,
+  NOT_OPTED_IN_MESSAGE,
+  sendManualMarketingEmail,
+} from '@/lib/admin-manual-email'
 import {
   NUDGE_FIRST_PLACE_SUBJECT,
   NUDGE_NICE_START_SUBJECT,
@@ -49,6 +53,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (!(await canReceiveMarketing(admin, userId, row.email))) {
+      return NextResponse.json({ error: NOT_OPTED_IN_MESSAGE }, { status: 400 })
+    }
+
     if (row.email_confirmed_at == null) {
       return NextResponse.json(
         { error: 'User has not confirmed email' },
@@ -74,19 +82,13 @@ export async function POST(request: NextRequest) {
 
     const placesCount = typeof row.places_count === 'number' ? row.places_count : 0
 
-    if (placesCount === 0) {
-      await sendEmail({
-        to: row.email,
-        subject: NUDGE_FIRST_PLACE_SUBJECT,
-        html: getNudgeFirstPlaceEmailHtml(),
-      })
-    } else {
-      await sendEmail({
-        to: row.email,
-        subject: NUDGE_NICE_START_SUBJECT,
-        html: getNudgeNiceStartEmailHtml(),
-      })
-    }
+    await sendManualMarketingEmail(admin, {
+      userId,
+      email: row.email,
+      templateSlug: 'onboarding-nudge',
+      subject: placesCount === 0 ? NUDGE_FIRST_PLACE_SUBJECT : NUDGE_NICE_START_SUBJECT,
+      html: placesCount === 0 ? getNudgeFirstPlaceEmailHtml() : getNudgeNiceStartEmailHtml(),
+    })
 
     const { error: updateError } = await admin
       .from('profiles')

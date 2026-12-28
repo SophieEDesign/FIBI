@@ -242,7 +242,7 @@ export async function sendWelcomeEmail({
 export function getConfirmEmailTemplate({ confirmUrl }: { confirmUrl: string }): string {
   const body = `
 ${heading('Confirm your email')}
-${p('Thanks for signing up to FIBI. Confirm your email to get travel tips, updates and the most out of your saved places.')}
+${p('Thanks for signing up to FIBI. Confirm your email so we know this address is yours.')}
 ${emailCtaButtonHtml('Confirm email', confirmUrl, 'left')}
 ${p(
   `Or copy this link into your browser:<br /><a href="${confirmUrl}" style="${emailLinkStyle()}word-break:break-all;">${confirmUrl}</a>`,
@@ -250,9 +250,7 @@ ${p(
 )}
 `.trim()
 
-  return wrapEmailWithLayout(body, {
-    preheader: 'One tap to confirm your email',
-  })
+  return body
 }
 
 export async function sendConfirmEmail({
@@ -268,6 +266,9 @@ export async function sendConfirmEmail({
     subject: 'Confirm your email – FIBI',
     html,
     from: 'FIBI <hello@fibi.world>',
+    transactional: true,
+    preheader: 'One tap to confirm your email',
+    footerReason: 'This message was sent because a FIBI account was created with this address.',
   })
 }
 
@@ -345,4 +346,76 @@ ${p('Was there something specific that frustrates you about planning trips?')}
 ${p('You can just reply to this email — I read every response.')}
 ${p('– Sophie', 'color:' + t.text + ';')}
 `.trim()
+}
+
+// --- Service emails (body fragments; sent as transactional) ---
+
+export const GETTING_STARTED_EMAIL_SUBJECT = 'Getting started with FIBI'
+
+export function getGettingStartedEmailHtml(siteUrl: string): string {
+  const base = siteUrl.replace(/\/+$/, '')
+  return `
+${heading('Your FIBI account is ready')}
+${p('FIBI keeps the places you find in one calm place, so you can come back to them and plan a trip.')}
+${p(`<strong style="color:${t.text};">Save a place from TikTok or Instagram</strong>`)}
+<ul style="margin:0 0 20px 0;padding-left:20px;color:${t.textSecondary};font-size:16px;line-height:1.6;">
+  <li style="margin-bottom:8px;">Copy the link to the post, open FIBI and paste it in.</li>
+  <li>If FIBI is on your phone&apos;s home screen and shows in your share sheet, tap Share and choose FIBI.</li>
+</ul>
+${emailCtaButtonHtml('Add a place', `${base}/app/add`, 'left')}
+${p(`You can also look through <a href="${base}/collections" style="${emailLinkStyle()}">ready-made boards</a> to see how places fit together.`)}
+`.trim()
+}
+
+export function getGettingStartedEmailText(siteUrl: string): string {
+  const base = siteUrl.replace(/\/+$/, '')
+  return [
+    'Your FIBI account is ready',
+    '',
+    'FIBI keeps the places you find in one calm place, so you can come back to them and plan a trip.',
+    '',
+    'Save a place from TikTok or Instagram:',
+    '- Copy the link to the post, open FIBI and paste it in.',
+    "- If FIBI is on your phone's home screen and shows in your share sheet, tap Share and choose FIBI.",
+    '',
+    `Add a place: ${base}/app/add`,
+    `Ready-made boards: ${base}/collections`,
+  ].join('\n')
+}
+
+export async function sendMailingListConfirmEmail({
+  to,
+  confirmUrl,
+}: {
+  to: string
+  confirmUrl: string
+}) {
+  const body = `
+${heading('Confirm your subscription')}
+${p('Someone asked to get occasional FIBI updates at this address. If that was you, confirm below.')}
+${emailCtaButtonHtml('Confirm subscription', confirmUrl, 'left')}
+${p(
+  `Or copy this link into your browser:<br /><a href="${confirmUrl}" style="${emailLinkStyle()}word-break:break-all;">${confirmUrl}</a>`,
+  'font-size:14px;color:' + t.textMuted + ';'
+)}
+${p('If you didn&apos;t ask for this, you can ignore this email. You won&apos;t be added to the list.', 'font-size:14px;')}
+`.trim()
+
+  return sendEmail({
+    to,
+    subject: 'Confirm your FIBI subscription',
+    html: body,
+    text: [
+      'Confirm your subscription',
+      '',
+      'Someone asked to get occasional FIBI updates at this address. If that was you, confirm here:',
+      confirmUrl,
+      '',
+      "If you didn't ask for this, you can ignore this email. You won't be added to the list.",
+    ].join('\n'),
+    from: 'FIBI <hello@fibi.world>',
+    transactional: true,
+    preheader: 'One step left to join the FIBI list',
+    footerReason: 'This message was sent because this address was entered on the FIBI updates form.',
+  })
 }

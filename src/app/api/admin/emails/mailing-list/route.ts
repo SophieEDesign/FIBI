@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     .order('subscribed_at', { ascending: false })
     .limit(limit)
 
-  if (status === 'subscribed' || status === 'unsubscribed') {
+  if (status === 'subscribed' || status === 'unsubscribed' || status === 'pending') {
     query = query.eq('status', status)
   }
 
@@ -43,12 +43,18 @@ export async function GET(request: NextRequest) {
     .select('*', { count: 'exact', head: true })
     .eq('status', 'unsubscribed')
 
+  const { count: pendingTotal } = await admin
+    .from('mailing_list_subscribers')
+    .select('*', { count: 'exact', head: true })
+    .eq('status', 'pending')
+
   return NextResponse.json({
     subscribers: data ?? [],
     count: count ?? 0,
     totals: {
       subscribed: subscribedTotal ?? 0,
       unsubscribed: unsubscribedTotal ?? 0,
+      pending: pendingTotal ?? 0,
     },
   })
 }

@@ -49,7 +49,7 @@ export default function EmailTemplatesClient({ embedded = false }: { embedded?: 
   const [recipientCount, setRecipientCount] = useState<number | null>(null)
   const [loadingRecipients, setLoadingRecipients] = useState(false)
   const [sendingOneOff, setSendingOneOff] = useState(false)
-  const [oneOffResult, setOneOffResult] = useState<{ sent: number; skipped: number; failed: number; errors: string[] } | null>(null)
+  const [oneOffResult, setOneOffResult] = useState<{ sent: number; skipped: number; skippedRecent: number; failed: number; errors: string[] } | null>(null)
   const [showOneOff, setShowOneOff] = useState(false)
 
 
@@ -178,6 +178,7 @@ export default function EmailTemplatesClient({ embedded = false }: { embedded?: 
       setOneOffResult({
         sent: data.sent ?? 0,
         skipped: data.skipped ?? 0,
+        skippedRecent: data.skippedRecent ?? 0,
         failed: data.failed ?? 0,
         errors: Array.isArray(data.errors) ? data.errors : [],
       })
@@ -533,6 +534,8 @@ export default function EmailTemplatesClient({ embedded = false }: { embedded?: 
                     <p className="mt-3 text-sm text-gray-700">
                       Sent {oneOffResult.sent}, skipped {oneOffResult.skipped}, failed{' '}
                       {oneOffResult.failed}
+                      {oneOffResult.skippedRecent > 0 &&
+                        `. ${oneOffResult.skippedRecent} skipped because they had this email in the last 24 hours.`}
                     </p>
                   )}
                 </>

@@ -82,7 +82,9 @@ export async function POST(
     const notifyTo =
       process.env.BOARD_CLAIMS_NOTIFY_EMAIL?.trim() || 'hello@fibi.world'
     const boardName = board.name || slug
-    const boardUrl = `${(process.env.NEXT_PUBLIC_SITE_URL || 'https://fibi.world').replace(/\/$/, '')}/board/${slug}`
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://fibi.world').replace(/\/$/, '')
+    const boardUrl = `${siteUrl}/board/${slug}`
+    const claimsUrl = `${siteUrl}/app/admin/moderation?tab=claims`
 
     try {
       await sendEmail({
@@ -100,7 +102,7 @@ export async function POST(
               ? `<p><strong>Message:</strong><br />${escapeHtml(sanitized.data.message)}</p>`
               : ''
           }
-          <p>Review this in Admin → Directory moderation → Claims. Approving credit does not transfer ownership.</p>
+          <p>Review this in <a href="${escapeHtml(claimsUrl)}">Admin → Moderation → Claims</a>. Approving credit does not transfer ownership.</p>
         `,
         text: [
           'A creator asked to claim a FIBI board.',
@@ -110,6 +112,7 @@ export async function POST(
           `Email: ${sanitized.data.claimant_email}`,
           `Handle: ${sanitized.data.claimant_handle || '—'}`,
           sanitized.data.message ? `Message: ${sanitized.data.message}` : '',
+          `Review this in Admin → Moderation → Claims: ${claimsUrl}`,
         ]
           .filter(Boolean)
           .join('\n'),

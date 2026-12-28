@@ -27,7 +27,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className="flex min-h-screen bg-[color:var(--bg-page)]">
+    <div className="flex min-h-screen flex-col bg-[color:var(--bg-page)] md:flex-row">
       <AdminSidebar adminEmail={user?.email ?? null} />
       <main className="min-w-0 flex-1 overflow-x-auto">{children}</main>
     </div>

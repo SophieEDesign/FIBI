@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { derivePersonState } from '@/lib/admin-metrics'
+import { isEmailOptedOut } from '@/lib/marketing-unsubscribe'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .from('email_logs')
       .select('opened_at, sent_at')
       .eq('user_id', id)
-      .eq('template_slug', 'welcome')
+      .in('template_slug', ['welcome', 'getting-started'])
       .eq('status', 'sent')
       .order('sent_at', { ascending: false })
       .limit(1)
@@ -91,6 +92,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         onboarding_nudge_sent: profile?.onboarding_nudge_sent ?? false,
         founding_followup_sent: profile?.founding_followup_sent ?? false,
         marketing_opt_in: profile?.marketing_opt_in ?? false,
+        email_suppressed: authUser.email ? await isEmailOptedOut(authUser.email) : false,
         role: profile?.role ?? 'user',
         state,
         welcome_opened_at: welcomeOpen?.opened_at ?? null,

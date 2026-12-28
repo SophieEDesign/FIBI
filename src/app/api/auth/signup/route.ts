@@ -10,6 +10,7 @@ import {
 import { createConfirmEmailToken } from '@/lib/confirm-email-token'
 import { sendConfirmEmail } from '@/lib/email-templates'
 import { applySignupGuideAttribution } from '@/lib/apply-signup-guide-attribution'
+import { sendGettingStartedEmail } from '@/lib/getting-started-email'
 
 export const dynamic = 'force-dynamic'
 
@@ -194,9 +195,11 @@ export async function POST(request: NextRequest) {
     // Don't fail signup – user can still use app
   }
 
+  await sendGettingStartedEmail(data.user)
+
   return NextResponse.json({
     message: confirmationSent
-      ? "Account created! You can sign in now. We've sent an email to confirm your address for updates and tips."
+      ? "Account created! You can sign in now. We've sent an email to confirm your address."
       : 'Account created! You can sign in now.',
   })
 }

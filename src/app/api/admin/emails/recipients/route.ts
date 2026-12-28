@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { getUsersForOneOff } from '@/lib/email-automations'
+import { resolveCampaignRecipients } from '@/lib/campaign-audience'
+import { parseCampaignAudience } from '@/lib/campaign-options'
 import type { AutomationConditions } from '@/lib/email-automations'
 
 export const dynamic = 'force-dynamic'
@@ -59,6 +61,26 @@ export async function GET(request: NextRequest) {
 
     const filters = parseFilters(request.nextUrl.searchParams)
     const admin = getAdminSupabase()
+    const audienceParam = request.nextUrl.searchParams.get('audience')
+    if (audienceParam) {
+      try {
+        const recipients = await resolveCampaignRecipients(
+          admin,
+          parseCampaignAudience(audienceParam),
+          Object.keys(filters).length ? filters : null
+        )
+        return NextResponse.json({
+          count: recipients.length,
+          accounts: recipients.filter((r) => r.kind === 'account').length,
+          mailing_list: recipients.filter((r) => r.kind === 'guest').length,
+        })
+      } catch (err) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : 'Could not count recipients' },
+          { status: 400 }
+        )
+      }
+    }
     const users = await getUsersForOneOff(admin, Object.keys(filters).length ? filters : null)
 
     const { count: marketingOptInTotal } = await admin

@@ -32,7 +32,7 @@ export async function GET(
 
     const { data: logs } = await admin
       .from('email_logs')
-      .select('id, status, recipient_email, user_id, opened_at, clicked_at, bounced_at')
+      .select('id, status, recipient_email, user_id, opened_at, bounced_at')
       .eq('campaign_id', id)
       .order('sent_at', { ascending: false })
       .limit(200)
@@ -43,12 +43,12 @@ export async function GET(
     if (logIds.length > 0) {
       const { data: clicks } = await admin
         .from('email_link_clicks')
-        .select('url, email_log_id')
+        .select('link_url, email_log_id')
         .in('email_log_id', logIds)
 
       const counts = new Map<string, number>()
       for (const row of clicks ?? []) {
-        const url = typeof row.url === 'string' ? row.url : ''
+        const url = typeof row.link_url === 'string' ? row.link_url : ''
         if (!url) continue
         counts.set(url, (counts.get(url) ?? 0) + 1)
       }
@@ -80,7 +80,6 @@ export async function GET(
         userId: l.user_id,
         status: l.status,
         openedAt: l.opened_at,
-        clickedAt: l.clicked_at,
         bouncedAt: l.bounced_at,
       })),
     })

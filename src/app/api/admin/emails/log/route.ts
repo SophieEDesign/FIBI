@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 
 type EmailLogRow = {
   id: string
-  user_id: string
+  user_id: string | null
   recipient_email: string | null
   template_slug: string
   automation_id: string | null
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
     const bounced30 = (recent ?? []).filter((r: { bounced_at: string | null }) => r.bounced_at).length
     const unsub30 = (recent ?? []).filter((r: { unsubscribed_at: string | null }) => r.unsubscribed_at).length
 
-    const userIds = [...new Set(logs.map((r) => r.user_id).filter(Boolean))]
+    const userIds = [...new Set(logs.map((r) => r.user_id).filter((id): id is string => Boolean(id)))]
     const emailByUser = new Map<string, string | null>()
     const nameByUser = new Map<string, string | null>()
 
@@ -171,12 +171,12 @@ export async function GET(request: NextRequest) {
     }
 
     const items = logs.map((row) => {
-      const resolvedEmail = row.recipient_email ?? emailByUser.get(row.user_id) ?? null
+      const resolvedEmail = row.recipient_email ?? (row.user_id ? emailByUser.get(row.user_id) : null) ?? null
       return {
         id: row.id,
         user_id: row.user_id,
         recipient_email: resolvedEmail,
-        recipient_name: nameByUser.get(row.user_id) ?? null,
+        recipient_name: (row.user_id ? nameByUser.get(row.user_id) : null) ?? null,
         template_slug: row.template_slug,
         automation_id: row.automation_id ?? null,
         campaign_id: row.campaign_id ?? null,

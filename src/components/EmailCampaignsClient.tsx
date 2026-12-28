@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
+import { isPartlySent, isStuckSending } from '@/lib/campaign-options'
 
 interface Campaign {
   id: string
@@ -73,6 +74,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
   const [q, setQ] = useState('')
   const [sendingId, setSendingId] = useState<string | null>(null)
   const [copyingId, setCopyingId] = useState<string | null>(null)
+  const [footerSet, setFooterSet] = useState(true)
 
   const refresh = useCallback(async () => {
     const headers = await getAdminAuthHeaders()
@@ -86,6 +88,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
     }
     const cData = await cRes.json()
     setCampaigns(cData.campaigns ?? [])
+    setFooterSet(cData.footer_address_set !== false)
     if (tRes.ok) {
       const tData = await tRes.json()
       setTemplates(
@@ -129,7 +132,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
     })
   }, [campaigns, statusFilter, q])
 
-  const createEmail = async () => {
+  const createEmail = async (startFrom?: 'board_digest') => {
     setError(null)
     const template = templates[0]
     if (!template) {
@@ -144,9 +147,10 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'Untitled email',
+          ...(startFrom
+            ? { name: 'Board digest', start_from: startFrom }
+            : { name: 'Untitled email', subject: template.subject || 'Untitled email' }),
           template_slug: template.slug,
-          subject: template.subject || 'Untitled email',
           from_name: 'Sophie at FIBI',
           from_email: 'hello@fibi.world',
           status: 'draft',
@@ -170,8 +174,13 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
     }
   }
 
-  const sendNow = async (id: string) => {
-    if (!window.confirm('Send this email now to the matched audience?')) return
+  const sendNow = async (c: Campaign) => {
+    const id = c.id
+    const resume = isPartlySent(c) || isStuckSending(c)
+    const prompt = resume
+      ? 'Resume sending to the people still waiting?'
+      : 'Send this email now to the matched audience?'
+    if (!window.confirm(prompt)) return
     setSendingId(id)
     try {
       const headers = await getAdminAuthHeaders()
@@ -230,15 +239,34 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
             <p className="mt-1 text-sm text-gray-600">Create, preview, and send marketing emails.</p>
           </div>
         )}
-        <button
-          type="button"
-          onClick={createEmail}
-          disabled={creating}
-          className={`rounded-full bg-[#2E9EE8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1B80C7] disabled:opacity-50 ${embedded ? 'ml-auto' : ''}`}
-        >
-          {creating ? 'Creating…' : 'Create email'}
-        </button>
+        <div className={`flex flex-wrap gap-2 ${embedded ? 'ml-auto' : ''}`}>
+          <button
+            type="button"
+            onClick={() => void createEmail('board_digest')}
+            disabled={creating}
+            className="rounded-full border border-[#2E9EE8] px-4 py-2 text-sm font-medium text-[#1B80C7] hover:bg-[#E4F4FE] disabled:opacity-50"
+          >
+            Start from: Board digest
+          </button>
+          <button
+            type="button"
+            onClick={() => void createEmail()}
+            disabled={creating}
+            className="rounded-full bg-[#2E9EE8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1B80C7] disabled:opacity-50"
+          >
+            {creating ? 'Creating…' : 'Create email'}
+          </button>
+        </div>
       </div>
+
+      {!footerSet && (
+        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+          Add your business name and postal address before sending emails.{' '}
+          <Link href="/app/admin/settings" className="font-medium underline">
+            Open Settings
+          </Link>
+        </p>
+      )}
 
       {error && (
         <p className="mb-4 text-sm text-red-600" role="alert">
@@ -335,6 +363,11 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
                       >
                         {c.status}
                       </span>
+                      {(isPartlySent(c) || isStuckSending(c)) && (
+                        <p className="mt-1 whitespace-nowrap text-xs text-amber-800">
+                          Partly sent: {c.sent_count} of {c.audience_count}
+                        </p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-sm text-gray-600">
                       {formatCampaignDate(c)}
@@ -370,14 +403,18 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
                       >
                         {copyingId === c.id ? 'Copying…' : 'Copy'}
                       </button>
-                      {(c.status === 'draft' || c.status === 'scheduled' || c.status === 'failed') && (
+                      {(c.status === 'draft' || c.status === 'scheduled' || c.status === 'failed' || isStuckSending(c)) && (
                         <button
                           type="button"
-                          onClick={() => sendNow(c.id)}
-                          disabled={sendingId === c.id}
+                          onClick={() => sendNow(c)}
+                          disabled={sendingId === c.id || !footerSet}
                           className="text-gray-700 underline hover:text-gray-900 disabled:opacity-50"
                         >
-                          {sendingId === c.id ? 'Sending…' : 'Send'}
+                          {sendingId === c.id
+                            ? 'Sending…'
+                            : isPartlySent(c) || isStuckSending(c)
+                              ? 'Resume sending'
+                              : 'Send'}
                         </button>
                       )}
                     </td>
