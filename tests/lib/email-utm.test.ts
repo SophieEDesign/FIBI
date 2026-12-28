@@ -70,4 +70,21 @@ describe('board digest', () => {
     expect(all).not.toContain('/discover/fallback')
     expect(modules.find((m) => m.type === 'image')?.src).toMatch(/^https:\/\/www\.fibi\.world\//)
   })
+
+  it('uses the chosen board over the featured one', () => {
+    const board = (id: string, featured: boolean) => ({
+      id, name: id, public_description: null, cover_image_url: null, published_at: '',
+      public_slug: id, author_name: 'A', place_count: 4, directory_featured: featured, primary_city: null,
+    })
+    const { modules, subject } = buildBoardDigestModules(
+      [board('star', true), board('chosen', false)],
+      [],
+      'https://www.fibi.world',
+      'chosen'
+    )
+    const all = JSON.stringify(modules)
+    expect(all).toContain('/board/chosen')
+    expect(all).not.toContain('/board/star')
+    expect(subject).toBe('chosen and a few more places')
+  })
 })

@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
       html_content?: string | null
       modules_json?: unknown
       start_from?: string
+      board_id?: string | null
     }
     try {
       body = await request.json()
@@ -117,7 +118,10 @@ export async function POST(request: NextRequest) {
 
     if (body.start_from === 'board_digest') {
       const { buildBoardDigest } = await import('@/lib/board-digest')
-      const digest = await buildBoardDigest(admin)
+      const digest = await buildBoardDigest(admin, optionalString(body.board_id))
+      if (!digest) {
+        return NextResponse.json({ error: 'That board is no longer available. Choose another.' }, { status: 400 })
+      }
       body.subject = digest.subject
       body.preview_text = digest.previewText
       body.html_content = digest.html

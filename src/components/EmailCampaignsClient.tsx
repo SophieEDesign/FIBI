@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import BoardDigestPicker from '@/components/admin/BoardDigestPicker'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import { isPartlySent, isStuckSending } from '@/lib/campaign-options'
 
@@ -75,6 +76,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
   const [sendingId, setSendingId] = useState<string | null>(null)
   const [copyingId, setCopyingId] = useState<string | null>(null)
   const [footerSet, setFooterSet] = useState(true)
+  const [choosingBoard, setChoosingBoard] = useState(false)
 
   const refresh = useCallback(async () => {
     const headers = await getAdminAuthHeaders()
@@ -132,7 +134,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
     })
   }, [campaigns, statusFilter, q])
 
-  const createEmail = async (startFrom?: 'board_digest') => {
+  const createEmail = async (digestBoard?: { id: string; name: string }) => {
     setError(null)
     const template = templates[0]
     if (!template) {
@@ -147,8 +149,8 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
         credentials: 'include',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(startFrom
-            ? { name: 'Board digest', start_from: startFrom }
+          ...(digestBoard
+            ? { name: `Board digest: ${digestBoard.name}`, start_from: 'board_digest', board_id: digestBoard.id }
             : { name: 'Untitled email', subject: template.subject || 'Untitled email' }),
           template_slug: template.slug,
           from_name: 'Sophie at FIBI',
@@ -242,7 +244,11 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
         <div className={`flex flex-wrap gap-2 ${embedded ? 'ml-auto' : ''}`}>
           <button
             type="button"
-            onClick={() => void createEmail('board_digest')}
+            onClick={() => {
+              setError(null)
+              setChoosingBoard((open) => !open)
+            }}
+            aria-expanded={choosingBoard}
             disabled={creating}
             className="rounded-full border border-[#2E9EE8] px-4 py-2 text-sm font-medium text-[#1B80C7] hover:bg-[#E4F4FE] disabled:opacity-50"
           >
@@ -254,10 +260,18 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
             disabled={creating}
             className="rounded-full bg-[#2E9EE8] px-4 py-2 text-sm font-medium text-white hover:bg-[#1B80C7] disabled:opacity-50"
           >
-            {creating ? 'Creating…' : 'Create email'}
+            {creating && !choosingBoard ? 'Creating…' : 'Create email'}
           </button>
         </div>
       </div>
+
+      {choosingBoard && (
+        <BoardDigestPicker
+          creating={creating}
+          onChoose={(board) => void createEmail(board)}
+          onCancel={() => setChoosingBoard(false)}
+        />
+      )}
 
       {!footerSet && (
         <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">

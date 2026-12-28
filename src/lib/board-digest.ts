@@ -24,10 +24,13 @@ function text(html: string): EmailModule {
 export function buildBoardDigestModules(
   boards: ApprovedDirectoryBoard[],
   places: CatalogueItem[],
-  siteUrl: string
+  siteUrl: string,
+  boardId?: string | null
 ): { modules: EmailModule[]; subject: string; previewText: string } {
   const base = siteUrl.replace(/\/+$/, '')
-  const board = boards.find((b) => b.directory_featured) ?? boards[0]
+  const board = boardId
+    ? boards.find((b) => b.id === boardId)
+    : (boards.find((b) => b.directory_featured) ?? boards[0])
   const published = places.filter((p) => p.experienceId).slice(0, 3)
 
   const modules: EmailModule[] = [
@@ -75,11 +78,13 @@ export function buildBoardDigestModules(
   }
 }
 
-export async function buildBoardDigest(admin: SupabaseClient) {
+/** Returns null when the chosen board is no longer available. */
+export async function buildBoardDigest(admin: SupabaseClient, boardId?: string | null) {
   const [boards, places] = await Promise.all([
     listApprovedDirectoryBoards(admin),
     listPublishedCatalogueItems(admin),
   ])
-  const digest = buildBoardDigestModules(boards, places, getSiteBaseUrl())
+  if (boardId && !boards.some((b) => b.id === boardId)) return null
+  const digest = buildBoardDigestModules(boards, places, getSiteBaseUrl(), boardId)
   return { ...digest, html: modulesToHtml(digest.modules) }
 }
