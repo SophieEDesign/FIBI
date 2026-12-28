@@ -16,6 +16,11 @@ export interface DiscoverSearchDefaults {
   hours: string
   /** Free-text search from the homepage explorer. */
   q: string
+  /** Quick filters kept when the form is sent again. */
+  free?: string
+  family?: string
+  adultsOnly?: string
+  place?: string
 }
 
 export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
@@ -29,4 +34,21 @@ export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
   miles: '',
   hours: '',
   q: '',
+  free: '',
+  family: '',
+  adultsOnly: '',
+  place: '',
+}
+
+/** Quick filter values read from Discover search params. */
+export function quickFilterDefaults(read: (key: string) => string): Pick<
+  DiscoverSearchDefaults,
+  'free' | 'family' | 'adultsOnly' | 'place'
+> {
+  return {
+    free: read('free') === '1' ? '1' : '',
+    family: read('family') === '1' ? '1' : '',
+    adultsOnly: read('adults_only') === '1' ? '1' : '',
+    place: read('place'),
+  }
 }

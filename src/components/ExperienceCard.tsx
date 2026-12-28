@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { formatDuration } from '@/lib/costing/distance'
-import { formatPriceRange } from '@/lib/costing/currency'
+import { formatGbp, formatGbpWhole, formatPriceRange } from '@/lib/costing/currency'
 import { coverForExperience } from '@/lib/discover/editorial-images'
+import { isFreeExperience } from '@/lib/discover/quick-filters'
 import { CATEGORY_LABELS, type CatalogueItem, type DiscoverResult, type Verdict } from '@/lib/discover/types'
 import SaveExperienceButton from '@/components/SaveExperienceButton'
 
@@ -42,11 +43,13 @@ export default function ExperienceCard({
   detailHref,
   hasOrigin,
   featured = false,
+  initiallySaved = false,
 }: {
   result: DiscoverResult
   detailHref: string
   hasOrigin: boolean
   featured?: boolean
+  initiallySaved?: boolean
 }) {
   const { item, best, distance, verdict, missing } = result
   const e = best.estimate
@@ -54,6 +57,7 @@ export default function ExperienceCard({
   const cover = coverForExperience(item)
   const schedule = describeSchedule(item)
   const showSchedule = item.schedule.type !== 'permanent'
+  const ticket = item.adultTicketPence
 
   return (
     <article
@@ -74,6 +78,11 @@ export default function ExperienceCard({
           <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-night-950/55 backdrop-blur text-xs font-medium text-mist">
             {CATEGORY_LABELS[item.category]}
           </span>
+          {item.familyFriendly === true ? (
+            <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-night-950/55 backdrop-blur text-xs text-mist">
+              Family-friendly
+            </span>
+          ) : null}
           {showSchedule ? (
             <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-night-950/55 backdrop-blur text-xs text-mist-muted">
               {schedule}
@@ -106,8 +115,16 @@ export default function ExperienceCard({
             <span className="font-semibold tracking-tight">{formatPriceRange(e.totalLowPence!, e.totalHighPence!)}</span>
             <span className="text-mist-muted"> estimated for your party</span>
           </p>
-        ) : item.adultTicketPence === 0 ? (
+        ) : isFreeExperience(item) ? (
           <p className="text-sm text-mist-muted">Free to enter</p>
+        ) : ticket != null && ticket > 0 ? (
+          <p className="text-sm text-mist-muted">
+            From{' '}
+            <span className="font-semibold text-mist">
+              {ticket % 100 === 0 ? formatGbpWhole(ticket) : formatGbp(Math.round(ticket))}
+            </span>{' '}
+            per adult
+          </p>
         ) : (
           <p className="text-sm text-mist-faint">Plan when you&apos;re ready</p>
         )}
@@ -119,7 +136,7 @@ export default function ExperienceCard({
           >
             View experience
           </Link>
-          <SaveExperienceButton item={item} estimate={{ input: best.input, result: best.estimate }} label="Save" />
+          <SaveExperienceButton item={item} estimate={{ input: best.input, result: best.estimate }} label="Save" initiallySaved={initiallySaved} />
         </div>
       </div>
     </article>

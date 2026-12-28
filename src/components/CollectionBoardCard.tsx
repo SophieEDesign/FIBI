@@ -1,20 +1,9 @@
 import Link from 'next/link'
+import { REGION_BY_SLUG } from '@/lib/discover/board-regions'
 import type { ApprovedDirectoryBoard } from '@/types/database'
 
 const FALLBACK_DESCRIPTION =
   'A ready-made board of places worth keeping. Open it, then add it to your own plans.'
-
-/** Prefer a region label over a single tiny place name from the first saved item. */
-const REGION_BY_SLUG: Record<string, string> = {
-  'hampshire-adventures': 'Hampshire',
-  'discover-the-dorset-coast': 'Dorset',
-  'cornwall-escapes': 'Cornwall',
-  'rainy-day-adventures': 'UK days out',
-  'your-2027-festival-bucket-list': 'UK festivals',
-  'europe-beyond-the-obvious': 'Europe',
-  'a-little-time-for-yourself': 'UK escapes',
-  'somewhere-completely-different': 'Further afield',
-}
 
 const COVER_BY_SLUG: Record<string, string> = {
   'hampshire-adventures': '/editorial/forest.jpg',
@@ -38,7 +27,7 @@ const COVER_FALLBACKS = [
   '/editorial/relax.jpg',
 ]
 
-function coverForBoard(board: ApprovedDirectoryBoard): string {
+export function coverForBoard(board: ApprovedDirectoryBoard): string {
   if (board.cover_image_url) return board.cover_image_url
   if (COVER_BY_SLUG[board.public_slug]) return COVER_BY_SLUG[board.public_slug]
   let hash = 0
@@ -54,8 +43,11 @@ function regionLabel(board: ApprovedDirectoryBoard): string | null {
 
 export default function CollectionBoardCard({
   board,
+  reason,
 }: {
   board: ApprovedDirectoryBoard
+  /** Why this board was picked for the person looking. */
+  reason?: string | null
 }) {
   const description = board.public_description?.trim() || FALLBACK_DESCRIPTION
   const placeLabel = `${board.place_count} ${board.place_count === 1 ? 'place' : 'places'}`
@@ -99,6 +91,7 @@ export default function CollectionBoardCard({
             {board.name}
           </h2>
           <p className="text-sm text-mist-muted leading-relaxed line-clamp-3">{description}</p>
+          {reason ? <p className="text-xs font-medium text-sky-300">{reason}</p> : null}
         </div>
 
         <div className="space-y-2 pt-1 border-t border-night-700">

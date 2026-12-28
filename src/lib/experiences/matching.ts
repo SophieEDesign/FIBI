@@ -3,7 +3,7 @@ import { isSocialPlatformUrl, normalizeOfficialUrl } from '@/lib/experiences/nor
 import {
   createPublicDirectoryClient,
   isMissingDirectoryTableError,
-  PUBLIC_EXPERIENCE_COLUMNS,
+  selectPublicExperiences,
 } from '@/lib/experiences/repository'
 import type {
   Experience,
@@ -465,11 +465,13 @@ export async function findCanonicalExperienceMatches(
   if (!supabase) return { decision: 'no_match', topMatch: null, candidates: [] }
 
   try {
-    const { data: rows, error } = await supabase
-      .from('experiences')
-      .select(PUBLIC_EXPERIENCE_COLUMNS)
-      .eq('status', 'published')
-      .limit(500)
+    const { data: rows, error } = await selectPublicExperiences((columns) =>
+      supabase
+        .from('experiences')
+        .select(columns)
+        .eq('status', 'published')
+        .limit(500)
+    )
 
     if (isMissingDirectoryTableError(error) || error || !rows || rows.length === 0) {
       return { decision: 'no_match', topMatch: null, candidates: [] }

@@ -1,11 +1,27 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
+import CollectionBoardCard from '@/components/CollectionBoardCard'
+import DiscoverFilterChips, { FilterChip } from '@/components/DiscoverFilterChips'
 import DiscoverHeroMontage from '@/components/DiscoverHeroMontage'
+import GuideCardLink from '@/components/guides/GuideCardLink'
 import DiscoverSearch from '@/components/DiscoverSearch'
 import ExperienceCard from '@/components/ExperienceCard'
 import { InspirationRail, MoodTile } from '@/components/InspirationRail'
 import { formatGbpWhole } from '@/lib/costing/currency'
+import { availableInMonth } from '@/lib/discover/afford'
+import {
+  activeFilters,
+  availableCategories,
+  currentMonthParam,
+  DISCOVER_PARAMS,
+  listPlaceOptions,
+  placeChips,
+  QUICK_FILTER_PARAMS,
+  quickFilterChips,
+} from '@/lib/discover/quick-filters'
+import { loadSavedRows, savedChecker } from '@/lib/discover/saved-state'
+import { listPublishedGuides } from '@/lib/travel-guides'
 import { MOOD_TILES } from '@/lib/discover/editorial-images'
 import {
   markUsed,
@@ -21,9 +37,9 @@ import {
   withoutIds,
 } from '@/lib/discover/rails'
 import { listExperienceDestinationHubs } from '@/lib/discover/destinations'
-import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
+import { EMPTY_DEFAULTS, quickFilterDefaults, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 import { runDiscover } from '@/lib/discover/parse'
-import type { DiscoverResult } from '@/lib/discover/types'
+import { CATEGORY_LABELS, type CatalogueItem, type DiscoverResult } from '@/lib/discover/types'
 import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 
 export const dynamic = 'force-dynamic'
@@ -49,7 +65,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const sp = await searchParams
   const personalised = Boolean(
-    one(sp.from) || one(sp.budget) || one(sp.mpg) || one(sp.fuel) || one(sp.adults) || one(sp.children)
+    one(sp.from) ||
+      one(sp.budget) ||
+      one(sp.mpg) ||
+      one(sp.fuel) ||
+      one(sp.adults) ||
+      one(sp.children) ||
+      QUICK_FILTER_PARAMS.some((key) => one(sp[key]))
   )
   const siteUrl = getSiteUrl()
   return {
@@ -62,7 +84,7 @@ export async function generateMetadata({
 
 function carryParams(sp: SearchParams): string {
   const out = new URLSearchParams()
-  for (const key of ['from', 'when', 'adults', 'children', 'budget', 'mpg', 'fuel', 'category', 'stay', 'miles', 'hours', 'q']) {
+  for (const key of DISCOVER_PARAMS) {
     const value = one(sp[key])
     if (value) out.set(key, value)
   }
@@ -83,6 +105,7 @@ function Section({
   results,
   hrefFor,
   hasOrigin,
+  isSaved,
   featuredFirst = false,
 }: {
   title: string
@@ -90,6 +113,7 @@ function Section({
   results: DiscoverResult[]
   hrefFor: (id: string) => string
   hasOrigin: boolean
+  isSaved: (item: CatalogueItem) => boolean
   featuredFirst?: boolean
 }) {
   if (results.length === 0) return null
@@ -107,6 +131,7 @@ function Section({
             detailHref={hrefFor(r.item.id)}
             hasOrigin={hasOrigin}
             featured={featuredFirst && index === 0}
+            initiallySaved={isSaved(r.item)}
           />
         ))}
       </div>
@@ -116,11 +141,21 @@ function Section({
 
 export default async function DiscoverPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams
-  const [response, approvedBoards, destinationHubs] = await Promise.all([
-    runDiscover(sp),
+  const [response, approvedBoards, destinationHubs, guides, savedRows] = await Promise.all([
+    runDiscover(sp, { withCatalogue: true }),
     listApprovedDirectoryBoards(),
     listExperienceDestinationHubs().catch(() => []),
+    listPublishedGuides({ limit: 3 }).catch(() => []),
+    loadSavedRows(),
   ])
+  const catalogue = response.catalogue ?? []
+  const isSaved = savedChecker(savedRows, catalogue)
+  const now = new Date()
+  const places = listPlaceOptions(catalogue)
+  const quickChips = quickFilterChips(catalogue, sp, { now, availableInMonth })
+  const pills = activeFilters(sp, places)
+  const quick = quickFilterDefaults((key) => one(sp[key]))
+  const hasQuickFilters = Boolean(quick.free || quick.family || quick.adultsOnly || quick.place)
   const { query, results, located, hiddenByDate } = response
   const featuredBoards = approvedBoards.slice(0, 3)
   const browsePlaces = destinationHubs.slice(0, 10)
@@ -128,7 +163,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const hrefFor = (id: string) => `/discover/${id}${carry}`
   const stayFilter = one(sp.stay)
   const whenFilter = one(sp.when)
-  const hasFilters = Boolean(
+  const hasPanelFilters = Boolean(
     one(sp.from) ||
       one(sp.budget) ||
       one(sp.category) ||
@@ -137,6 +172,17 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
       one(sp.hours) ||
       one(sp.q) ||
       (whenFilter && whenFilter !== 'any')
+  )
+  const hasFilters = hasPanelFilters || hasQuickFilters
+  // Quick chips alone leave the full filter panel closed.
+  const openPanel = Boolean(
+    one(sp.from) ||
+      one(sp.budget) ||
+      (stayFilter && stayFilter !== 'any') ||
+      one(sp.miles) ||
+      one(sp.hours) ||
+      one(sp.q) ||
+      (whenFilter && whenFilter !== 'any' && whenFilter !== currentMonthParam(now))
   )
 
   const defaults: DiscoverSearchDefaults = {
@@ -151,7 +197,26 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     miles: one(sp.miles),
     hours: one(sp.hours),
     q: one(sp.q),
+    ...quick,
   }
+
+  const emptyState = (
+    <div className="mt-10 rounded-[22px] border border-night-700 bg-night-800/80 p-6 sm:p-8">
+      <p className="text-lg font-medium text-mist">Nothing matches those filters yet.</p>
+      <p className="mt-1.5 text-sm text-mist-muted">Try fewer filters, or start again with one of these.</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Link
+          href="/discover"
+          className="inline-flex h-9 items-center rounded-full bg-sky-400 px-4 text-[13px] font-medium text-night-950 hover:bg-sky-300 transition-colors"
+        >
+          Clear filters
+        </Link>
+        {availableCategories(catalogue).map((c) => (
+          <FilterChip key={c} href={`/discover?category=${c}`} label={CATEGORY_LABELS[c]} />
+        ))}
+      </div>
+    </div>
+  )
 
   const budgetSet = query.budgetPence != null
   const grouped = located && budgetSet
@@ -216,10 +281,33 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
-      <div className="max-w-[1180px] mx-auto px-5 sm:px-8 -mt-4 relative z-10">
+      <div className="max-w-[1180px] mx-auto px-5 sm:px-8 relative z-10">
+        <div className="space-y-2 pt-4 pb-4">
+          <DiscoverFilterChips label="Quick filters" chips={quickChips} />
+          <DiscoverFilterChips label="Filter by place" lead="Place" chips={placeChips(places, sp)} />
+          {pills.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 pt-2" aria-label="Active filters" role="group">
+              {pills.map((pill) => (
+                <Link
+                  key={pill.key}
+                  href={pill.href}
+                  scroll={false}
+                  aria-label={`Remove filter: ${pill.label}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-400/40 bg-night-800 px-3 text-xs font-medium text-sky-300 hover:bg-night-700"
+                >
+                  {pill.label}
+                  <span aria-hidden>×</span>
+                </Link>
+              ))}
+              <Link href="/discover" scroll={false} className="px-1 text-xs font-medium text-mist-muted hover:text-mist">
+                Clear all
+              </Link>
+            </div>
+          ) : null}
+        </div>
         <details
           className="rounded-2xl border border-night-700 bg-night-800/95 backdrop-blur shadow-soft-lg overflow-hidden"
-          open={hasFilters}
+          open={openPanel}
         >
           <summary className="cursor-pointer select-none list-none px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
             <span className="text-sm font-medium text-mist">
@@ -228,7 +316,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             <span className="text-xs text-sky-300">{hasFilters ? 'Edit' : 'Open'}</span>
           </summary>
           <div className="border-t border-night-700 px-4 sm:px-6 py-5">
-            <DiscoverSearch defaults={defaults} idPrefix="page" />
+            <DiscoverSearch key={carry} defaults={defaults} idPrefix="page" />
           </div>
         </details>
       </div>
@@ -269,20 +357,20 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
 
         {grouped ? (
           <>
-            <Section title="Fits your plan" subtitle="Even the top of the estimate fits." results={fits} hrefFor={hrefFor} hasOrigin={located} featuredFirst />
-            <Section title="Close to your plan" subtitle="The low end fits. The high end does not." results={borderline} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Almost ready to estimate" subtitle="A figure is still missing." results={might} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Fits your plan" subtitle="Even the top of the estimate fits." results={fits} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} featuredFirst />
+            <Section title="Close to your plan" subtitle="The low end fits. The high end does not." results={borderline} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Almost ready to estimate" subtitle="A figure is still missing." results={might} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
             {over.length > 0 ? (
               <details className="mt-12">
                 <summary className="cursor-pointer text-sm text-sky-300 select-none">Show {over.length} above your budget</summary>
                 <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {over.map((r) => (
-                    <ExperienceCard key={r.item.id} result={r} detailHref={hrefFor(r.item.id)} hasOrigin={located} />
+                    <ExperienceCard key={r.item.id} result={r} detailHref={hrefFor(r.item.id)} hasOrigin={located} initiallySaved={isSaved(r.item)} />
                   ))}
                 </div>
               </details>
             ) : null}
-            {results.length === 0 ? <p className="mt-10 text-mist-muted">Nothing matches those filters yet. Try a wider browse.</p> : null}
+            {results.length === 0 ? emptyState : null}
           </>
         ) : hasFilters ? (
           results.length > 0 ? (
@@ -291,12 +379,11 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               results={results}
               hrefFor={hrefFor}
               hasOrigin={located}
+              isSaved={isSaved}
               featuredFirst
             />
           ) : (
-            <p className="mt-10 text-mist-muted">
-              Nothing matches that search yet. Try a wider word, or browse by mood above.
-            </p>
+            emptyState
           )
         ) : (
           <>
@@ -306,6 +393,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               results={fibiPicks}
               hrefFor={hrefFor}
               hasOrigin={located}
+              isSaved={isSaved}
               featuredFirst
             />
             <Section
@@ -314,6 +402,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               results={recentlyAdded}
               hrefFor={hrefFor}
               hasOrigin={located}
+              isSaved={isSaved}
             />
             <Section
               title={located ? 'Closer to you' : 'Popular near home'}
@@ -325,13 +414,14 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               results={nearOrPopular}
               hrefFor={hrefFor}
               hasOrigin={located}
+              isSaved={isSaved}
             />
-            <Section title="Make some memories" subtitle="Festivals, concerts and events worth planning around." results={events} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Worth the journey" subtitle="Weekends and escapes that repay the miles." results={worthJourney} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Places to stay" subtitle="Calm bases near the experiences you love." results={placesToStay} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Food & drink" subtitle="Markets, meals and places worth tasting." results={foodDrink} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Something for the kids" subtitle="Days out that work for mixed ages." results={forKids} hrefFor={hrefFor} hasOrigin={located} />
-            <Section title="Free things to do" subtitle="The experience is the point. Entry costs little or nothing." results={freeThings} hrefFor={hrefFor} hasOrigin={located} />
+            <Section title="Make some memories" subtitle="Festivals, concerts and events worth planning around." results={events} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Worth the journey" subtitle="Weekends and escapes that repay the miles." results={worthJourney} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Places to stay" subtitle="Calm bases near the experiences you love." results={placesToStay} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Food & drink" subtitle="Markets, meals and places worth tasting." results={foodDrink} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Something for the kids" subtitle="Days out that work for mixed ages." results={forKids} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
+            <Section title="Free things to do" subtitle="The experience is the point. Entry costs little or nothing." results={freeThings} hrefFor={hrefFor} hasOrigin={located} isSaved={isSaved} />
           </>
         )}
 
@@ -372,31 +462,28 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
                 See all →
               </Link>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {featuredBoards.map((board) => (
-                <Link
-                  key={board.id}
-                  href={`/board/${board.public_slug}`}
-                  className="rounded-[22px] border border-night-700 bg-night-800 p-5 hover:border-sky-400/50 transition-colors flex flex-col justify-between gap-3 min-h-[180px]"
-                >
-                  <div>
-                    <p className="text-xs font-medium text-sky-300">Ready-made board</p>
-                    <h3 className="mt-1.5 text-base font-semibold text-mist">{board.name}</h3>
-                    <p className="mt-1.5 text-sm text-mist-muted line-clamp-3 leading-relaxed">
-                      {board.public_description?.trim() ||
-                        'A curated set of places you can add straight into your own plans.'}
-                    </p>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-xs text-mist-faint">
-                      {board.place_count} {board.place_count === 1 ? 'place' : 'places'}
-                      {board.primary_city ? ` · ${board.primary_city}` : ''}
-                      {' · '}
-                      By {board.author_name}
-                    </p>
-                    <p className="text-xs font-medium text-sky-300">Open board →</p>
-                  </div>
-                </Link>
+                <CollectionBoardCard key={board.id} board={board} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {guides.length > 0 ? (
+          <section className="mt-16" aria-label="Destination guides">
+            <div className="flex items-baseline justify-between gap-3 flex-wrap mb-5">
+              <div>
+                <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Destination guides</h2>
+                <p className="text-sm text-mist-muted mt-1 max-w-xl">Longer reads for places worth knowing.</p>
+              </div>
+              <Link href="/travel-guides" className="text-sm text-sky-300 hover:text-sky-200">
+                See all guides →
+              </Link>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {guides.slice(0, 3).map((guide) => (
+                <GuideCardLink key={guide.id} guide={guide} />
               ))}
             </div>
           </section>

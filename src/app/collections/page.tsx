@@ -1,6 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import CollectionBoardCard from '@/components/CollectionBoardCard'
+import ForYouTrack from '@/components/ForYouTrack'
+import GuideCardLink from '@/components/guides/GuideCardLink'
+import SaveExperienceButton from '@/components/SaveExperienceButton'
+import TasteChips from '@/components/TasteChips'
+import { isAnonymousUser } from '@/lib/anonymous-auth'
 import { buildForYouFeed } from '@/lib/discover/for-you'
 import { CATEGORY_LABELS } from '@/lib/discover/types'
 import { coverForExperience } from '@/lib/discover/editorial-images'
@@ -27,18 +32,33 @@ export default async function CollectionsPage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const [boards, feed] = await Promise.all([
-    listApprovedDirectoryBoards(),
-    user ? buildForYouFeed(supabase, user.id) : null,
-  ])
+  const member = user && !isAnonymousUser(user) ? user : null
 
-  const shortlist = feed?.personalised && feed.items.length > 0 ? feed : null
-  const leadBoards = shortlist ? boards.slice(0, LEAD_BOARD_COUNT) : boards
-  const moreBoards = shortlist ? boards.slice(LEAD_BOARD_COUNT) : []
+  const boards = await listApprovedDirectoryBoards()
+  const feed = member ? await buildForYouFeed(supabase, member.id, boards) : null
 
-  const intro = shortlist
-    ? 'Ready-made boards you can add to your plans, plus a few places chosen from what you have saved.'
-    : user
+  const personal = feed?.personalised ? feed : null
+  const shortlist = personal && personal.picks.length > 0 ? personal : null
+  const guides = personal?.guides ?? []
+  const split = Boolean(shortlist || guides.length > 0)
+  const orderedBoards = personal
+    ? personal.boards
+    : boards.map((board) => ({ item: board, score: 0, reason: null, reasonKind: null }))
+  const leadBoards = split ? orderedBoards.slice(0, LEAD_BOARD_COUNT) : orderedBoards
+  const moreBoards = split ? orderedBoards.slice(LEAD_BOARD_COUNT) : []
+
+  const renderBoard = ({ item: board, reason, reasonKind }: (typeof orderedBoards)[number]) =>
+    personal ? (
+      <ForYouTrack key={board.id} kind="board" reason={reasonKind}>
+        <CollectionBoardCard board={board} reason={reason} />
+      </ForYouTrack>
+    ) : (
+      <CollectionBoardCard key={board.id} board={board} />
+    )
+
+  const intro = personal
+    ? 'Ready-made boards you can add to your plans, with a few places chosen around what you love.'
+    : member
       ? 'Ready-made boards you can add to your plans. Save a few places and you will see picks shaped around you here.'
       : 'Ready-made boards of places worth keeping. Sign in to see picks shaped around you.'
 
@@ -68,6 +88,10 @@ export default async function CollectionsPage() {
           </Link>
         </div>
 
+        {feed?.tasteAvailable ? (
+          <TasteChips initialChips={feed.chips} coldStart={!feed.personalised} hasHome={feed.hasHome} />
+        ) : null}
+
         <section className="mt-12" aria-label="Ready-made boards">
           <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">
             Ready-made boards
@@ -94,9 +118,7 @@ export default async function CollectionsPage() {
             </div>
           ) : (
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {leadBoards.map((board) => (
-                <CollectionBoardCard key={board.id} board={board} />
-              ))}
+              {leadBoards.map(renderBoard)}
             </div>
           )}
         </section>
@@ -110,34 +132,61 @@ export default async function CollectionsPage() {
               <p className="mt-1.5 text-sm text-mist-muted">{shortlist.reason}</p>
             </div>
             <div className="-mx-5 sm:-mx-8 flex gap-4 overflow-x-auto snap-x scroll-px-5 sm:scroll-px-8 px-5 sm:px-8 pb-3 [scrollbar-width:thin]">
-              {shortlist.items.map((item) => {
+              {shortlist.picks.map(({ item, reason, reasonKind }) => {
                 const cover = coverForExperience(item)
                 return (
-                  <Link
+                  <ForYouTrack
                     key={item.id}
-                    href={`/discover/${item.slug || item.id}`}
-                    className="group relative block shrink-0 snap-start overflow-hidden rounded-[20px] border border-night-700 bg-night-900 h-[220px] w-[168px] sm:h-[240px] sm:w-[190px] hover:border-sky-400/50 transition-colors"
+                    kind="experience"
+                    reason={reasonKind}
+                    className="flex shrink-0 snap-start flex-col gap-2 w-[168px] sm:w-[190px]"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={cover.src}
-                      alt={cover.alt}
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/25 to-transparent" />
-                    <span className="absolute left-2.5 top-2.5 inline-flex h-6 items-center rounded-full bg-night-950/55 px-2 text-[11px] font-medium backdrop-blur">
-                      {CATEGORY_LABELS[item.category]}
-                    </span>
-                    <div className="absolute inset-x-0 bottom-0 p-3">
-                      <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">
-                        {item.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-mist-muted truncate">{item.where}</p>
-                    </div>
-                  </Link>
+                    <Link
+                      href={`/discover/${item.slug || item.id}`}
+                      className="group relative block overflow-hidden rounded-[20px] border border-night-700 bg-night-900 h-[220px] w-full sm:h-[240px] hover:border-sky-400/50 transition-colors"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cover.src}
+                        alt={cover.alt}
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        loading="lazy"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/25 to-transparent" />
+                      <span className="absolute left-2.5 top-2.5 inline-flex h-6 items-center rounded-full bg-night-950/55 px-2 text-[11px] font-medium backdrop-blur">
+                        {CATEGORY_LABELS[item.category]}
+                      </span>
+                      <div className="absolute inset-x-0 bottom-0 p-3">
+                        <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 text-xs text-mist-muted truncate">{item.where}</p>
+                      </div>
+                    </Link>
+                    {reason ? <p className="text-xs leading-snug text-sky-300 line-clamp-2">{reason}</p> : null}
+                    <SaveExperienceButton item={item} label="Save" size="sm" className="mt-auto" />
+                  </ForYouTrack>
                 )
               })}
+            </div>
+          </section>
+        ) : null}
+
+        {guides.length > 0 ? (
+          <section className="mt-14" aria-label="Guides for you">
+            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Guides for you</h2>
+              <Link href="/travel-guides" className="text-sm text-sky-300 hover:text-sky-200">
+                Explore guides →
+              </Link>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {guides.map(({ item: guide, reason, reasonKind }) => (
+                <ForYouTrack key={guide.id} kind="guide" reason={reasonKind} className="flex flex-col gap-2">
+                  <GuideCardLink guide={guide} />
+                  {reason ? <p className="text-xs text-sky-300">{reason}</p> : null}
+                </ForYouTrack>
+              ))}
             </div>
           </section>
         ) : null}
@@ -148,9 +197,7 @@ export default async function CollectionsPage() {
               More boards
             </h2>
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {moreBoards.map((board) => (
-                <CollectionBoardCard key={board.id} board={board} />
-              ))}
+              {moreBoards.map(renderBoard)}
             </div>
           </section>
         ) : null}

@@ -2,12 +2,20 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
+import CollectionBoardCard from '@/components/CollectionBoardCard'
 import DiscoverSearch from '@/components/DiscoverSearch'
+import GuideCardLink from '@/components/guides/GuideCardLink'
+import SaveExperienceButton from '@/components/SaveExperienceButton'
 import TrackedOutboundLink from '@/components/TrackedOutboundLink'
-import { EMPTY_DEFAULTS } from '@/lib/discover/search-defaults'
+import { EMPTY_DEFAULTS, quickFilterDefaults } from '@/lib/discover/search-defaults'
+import { listExperienceDestinationHubs } from '@/lib/discover/destinations'
+import { DISCOVER_PARAMS, QUICK_FILTER_PARAMS } from '@/lib/discover/quick-filters'
+import { relatedBoards, relatedExperiences, relatedGuides, relatedHub } from '@/lib/discover/related'
+import { loadSavedRows, savedChecker } from '@/lib/discover/saved-state'
+import { listPublishedGuides } from '@/lib/travel-guides'
 import ExperienceCostPanel from '@/components/ExperienceCostPanel'
 import ExperienceMediaGallery from '@/components/ExperienceMediaGallery'
-import { describeSchedule } from '@/components/ExperienceCard'
+import ExperienceCard, { describeSchedule } from '@/components/ExperienceCard'
 import { coverForExperience } from '@/lib/discover/editorial-images'
 import { formatDuration } from '@/lib/costing/distance'
 import { estimateRoute, metresToMiles } from '@/lib/costing/providers/route'
@@ -15,6 +23,8 @@ import { priceItem } from '@/lib/discover/afford'
 import {
   getPublishedExperienceDetail,
   getPublishedSuggestedByCredit,
+  listApprovedDirectoryBoards,
+  listPublishedCatalogueItems,
 } from '@/lib/experiences/repository'
 import { parseDiscoverQuery } from '@/lib/discover/parse'
 import { CATEGORY_LABELS } from '@/lib/discover/types'
@@ -95,7 +105,13 @@ export async function generateMetadata({
   const slug = lookup.canonicalSlug || item.slug || item.id
   const phrase = CATEGORY_TITLE_PHRASE[item.category] || 'worth planning'
   const personalised = Boolean(
-    one(sp.from) || one(sp.budget) || one(sp.mpg) || one(sp.fuel) || one(sp.adults) || one(sp.children)
+    one(sp.from) ||
+      one(sp.budget) ||
+      one(sp.mpg) ||
+      one(sp.fuel) ||
+      one(sp.adults) ||
+      one(sp.children) ||
+      QUICK_FILTER_PARAMS.some((key) => one(sp[key]))
   )
   const cover = coverForExperience(item)
   const siteUrl = getSiteUrl()
@@ -144,7 +160,15 @@ export default async function ExperiencePage({
 
   const { item, venueItem, venueChildEvents } = lookup
 
-  const query = await parseDiscoverQuery(sp)
+  const [query, catalogue, boards, guides, hubs, savedRows] = await Promise.all([
+    parseDiscoverQuery(sp),
+    listPublishedCatalogueItems(),
+    listApprovedDirectoryBoards().catch(() => []),
+    listPublishedGuides({ limit: 60 }).catch(() => []),
+    listExperienceDestinationHubs().catch(() => []),
+    loadSavedRows(),
+  ])
+  const isSaved = savedChecker(savedRows, catalogue)
   if (query.adults + query.childAges.length < 1) query.adults = 1
   const located = query.origin != null
   const result = priceItem(item, query)
@@ -179,15 +203,20 @@ export default async function ExperiencePage({
   }
 
   const back = new URLSearchParams()
-  for (const key of ['from', 'when', 'adults', 'children', 'budget']) {
+  for (const key of DISCOVER_PARAMS) {
     const v = one(sp[key])
     if (v) back.set(key, v)
   }
-  const backHref = `/discover${back.toString() ? `?${back.toString()}` : ''}`
+  const carry = back.toString() ? `?${back.toString()}` : ''
+  const backHref = `/discover${carry}`
+  const moreLikeThis = relatedExperiences(item, catalogue).map((other) => priceItem(other, query))
+  const placeBoards = relatedBoards(item, boards)
+  const placeGuides = relatedGuides(item, guides)
+  const hub = relatedHub(item, hubs)
 
   const carryForOccurrence = (occId: string | null) => {
     const next = new URLSearchParams()
-    for (const key of ['from', 'when', 'adults', 'children', 'budget', 'mpg', 'fuel']) {
+    for (const key of DISCOVER_PARAMS) {
       const v = one(sp[key])
       if (v) next.set(key, v)
     }
@@ -340,7 +369,8 @@ export default async function ExperiencePage({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-start gap-3">
+            <SaveExperienceButton item={item} initiallySaved={isSaved(item)} />
             {item.officialUrl ? (
               <a
                 href={item.officialUrl}
@@ -429,7 +459,7 @@ export default async function ExperiencePage({
                   </p>
                   <DiscoverSearch
                     action={`/discover/${item.slug || item.id}`}
-                    defaults={{ ...EMPTY_DEFAULTS, adults: query.adults }}
+                    defaults={{ ...EMPTY_DEFAULTS, adults: query.adults, ...quickFilterDefaults((key) => one(sp[key])) }}
                     submitLabel="Update estimate"
                     compact
                     idPrefix="item"
@@ -444,6 +474,60 @@ export default async function ExperiencePage({
             </div>
           </details>
         </div>
+
+        {moreLikeThis.length > 0 ? (
+          <section className="mt-16" aria-label="More like this">
+            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">More like this</h2>
+              {hub ? (
+                <Link href={`/discover/in/${hub.slug}`} className="text-sm text-sky-300 hover:text-sky-200">
+                  More in {hub.label} →
+                </Link>
+              ) : null}
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {moreLikeThis.map((other) => (
+                <ExperienceCard
+                  key={other.item.id}
+                  result={other}
+                  detailHref={`/discover/${other.item.slug || other.item.id}${carry}`}
+                  hasOrigin={located}
+                  initiallySaved={isSaved(other.item)}
+                />
+              ))}
+            </div>
+          </section>
+        ) : hub ? (
+          <p className="mt-12">
+            <Link href={`/discover/in/${hub.slug}`} className="text-sm text-sky-300 hover:text-sky-200">
+              More in {hub.label} →
+            </Link>
+          </p>
+        ) : null}
+
+        {placeBoards.length > 0 ? (
+          <section className="mt-14" aria-label="Ready-made boards">
+            <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Ready-made boards</h2>
+            <p className="mt-1.5 text-mist-muted">More places to keep around {item.where}.</p>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {placeBoards.map((board) => (
+                <CollectionBoardCard key={board.id} board={board} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {placeGuides.length > 0 ? (
+          <section className="mt-14" aria-label="Guides">
+            <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Guides</h2>
+            <p className="mt-1.5 text-mist-muted">Longer reading for {item.where}.</p>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {placeGuides.map((guide) => (
+                <GuideCardLink key={guide.id} guide={guide} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   )

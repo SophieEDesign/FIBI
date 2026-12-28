@@ -14,7 +14,7 @@ import type {
 } from '@/types/database'
 
 /** Explicit public column projection. Never selects user IDs or internal moderation data. */
-export const PUBLIC_EXPERIENCE_COLUMNS = [
+const BASE_PUBLIC_EXPERIENCE_COLUMNS = [
   'id',
   'slug',
   'venue_experience_id',
@@ -82,6 +82,24 @@ export const PUBLIC_EXPERIENCE_COLUMNS = [
   'created_at',
   'updated_at',
 ].join(', ')
+
+/** Tags arrive with migration 084. Older databases are read without them. */
+export const PUBLIC_EXPERIENCE_COLUMNS = `${BASE_PUBLIC_EXPERIENCE_COLUMNS}, tags`
+
+function tagsColumnMissing(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  const msg = error.message || ''
+  return (error.code === '42703' || /column .* does not exist|schema cache/i.test(msg)) && /\btags\b/i.test(msg)
+}
+
+/** Run a public experiences select, retrying without `tags` when that column is absent. */
+export async function selectPublicExperiences<R extends { error: { code?: string; message?: string } | null }>(
+  run: (columns: string) => PromiseLike<R>
+): Promise<R> {
+  const first = await run(PUBLIC_EXPERIENCE_COLUMNS)
+  if (tagsColumnMissing(first.error)) return run(BASE_PUBLIC_EXPERIENCE_COLUMNS)
+  return first
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -151,12 +169,14 @@ export async function listPublishedCatalogueItems(
   if (!supabase) return CATALOGUE
 
   try {
-    const { data: rows, error } = await supabase
-      .from('experiences')
-      .select(PUBLIC_EXPERIENCE_COLUMNS)
-      .eq('status', 'published')
-      .order('featured', { ascending: false })
-      .order('published_at', { ascending: false })
+    const { data: rows, error } = await selectPublicExperiences((columns) =>
+      supabase
+        .from('experiences')
+        .select(columns)
+        .eq('status', 'published')
+        .order('featured', { ascending: false })
+        .order('published_at', { ascending: false })
+    )
 
     if (isMissingDirectoryTableError(error)) return CATALOGUE
     if (error || !rows || rows.length === 0) return CATALOGUE
@@ -229,14 +249,15 @@ export async function getPublishedExperienceDetail(
 
   try {
     const byUuid = isUuid(slugOrId)
-    const query = supabase
-      .from('experiences')
-      .select(PUBLIC_EXPERIENCE_COLUMNS)
-      .eq('status', 'published')
-
-    const { data: row, error } = await (byUuid
-      ? query.eq('id', slugOrId).maybeSingle()
-      : query.eq('slug', slugOrId).maybeSingle())
+    const { data: row, error } = await selectPublicExperiences((columns) => {
+      const query = supabase
+        .from('experiences')
+        .select(columns)
+        .eq('status', 'published')
+      return byUuid
+        ? query.eq('id', slugOrId).maybeSingle()
+        : query.eq('slug', slugOrId).maybeSingle()
+    })
 
     if (isMissingDirectoryTableError(error)) {
       const fallback = getCatalogueItem(slugOrId)
@@ -342,12 +363,14 @@ export async function fetchCanonicalBaselineForSavedItem(
 ): Promise<CanonicalExperienceCostBaseline | null> {
   if (!experienceId) return null
   try {
-    const { data: expRow, error } = await supabase
-      .from('experiences')
-      .select(PUBLIC_EXPERIENCE_COLUMNS)
-      .eq('id', experienceId)
-      .eq('status', 'published')
-      .maybeSingle()
+    const { data: expRow, error } = await selectPublicExperiences((columns) =>
+      supabase
+        .from('experiences')
+        .select(columns)
+        .eq('id', experienceId)
+        .eq('status', 'published')
+        .maybeSingle()
+    )
 
     if (error || !expRow) return null
     const exp = expRow as unknown as Experience

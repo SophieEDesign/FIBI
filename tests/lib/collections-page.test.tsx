@@ -6,7 +6,7 @@ import type { CatalogueItem } from '@/lib/discover/types'
 import type { ApprovedDirectoryBoard } from '@/types/database'
 
 const state = vi.hoisted(() => ({
-  user: null as { id: string } | null,
+  user: null as { id: string; is_anonymous?: boolean } | null,
   boards: [] as unknown[],
   feed: null as unknown,
   feedCalls: 0,
@@ -34,6 +34,14 @@ vi.mock('@/lib/discover/for-you', () => ({
   },
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: () => {} }),
+}))
+
+vi.mock('@/components/SaveExperienceButton', () => ({
+  default: ({ label }: { label: string }) => createElement('button', null, label),
+}))
+
 import CollectionsPage from '@/app/collections/page'
 
 function boards(count: number): ApprovedDirectoryBoard[] {
@@ -58,8 +66,19 @@ const place = {
   category: 'day_out',
 } as CatalogueItem
 
-function feed(personalised: boolean): ForYouFeed {
-  return { personalised, items: [place], reason: 'Because of your saves.' }
+function feed(personalised: boolean, overrides: Partial<ForYouFeed> = {}): ForYouFeed {
+  return {
+    personalised,
+    items: personalised ? [place] : [],
+    picks: personalised ? [{ item: place, reason: 'More days out', reasonKind: 'category' }] : [],
+    reason: 'Because of your saves.',
+    boards: (state.boards as ApprovedDirectoryBoard[]).map((item) => ({ item, score: 0, reason: null, reasonKind: null })),
+    guides: [],
+    chips: [],
+    tasteAvailable: true,
+    hasHome: false,
+    ...overrides,
+  }
 }
 
 async function render() {
@@ -81,6 +100,48 @@ describe('collections page', () => {
     expect(html).not.toContain('Chosen for you')
     expect(html).not.toContain('More boards')
     expect(html).toContain('/board/board-7')
+    expect(html).not.toContain('Tune your For you')
+  })
+
+  it('treats anonymous sessions as signed out', async () => {
+    state.user = { id: 'u1', is_anonymous: true }
+    const html = await render()
+    expect(state.feedCalls).toBe(0)
+    expect(html).not.toContain('Tune your For you')
+    expect(html).toContain('Sign in to see picks shaped around you.')
+  })
+
+  it('opens the taste chips for cold-start users', async () => {
+    state.feed = feed(false)
+    const html = await render()
+    expect(html).toContain('Pick a few things you love')
+    expect(html).toContain('aria-pressed="false"')
+    expect(html.indexOf('Tune your For you')).toBeLessThan(html.indexOf('Ready-made boards</h2>'))
+  })
+
+  it('collapses saved picks and hides chips before the migration', async () => {
+    state.feed = feed(true, { chips: ['coast_nature'], hasHome: true })
+    const html = await render()
+    expect(html).toContain('Your picks:')
+    expect(html).not.toContain('Set your home')
+    state.feed = feed(true, { tasteAvailable: false })
+    expect(await render()).not.toContain('Tune your For you')
+  })
+
+  it('shows reasons and follows the personalised board order', async () => {
+    const list = boards(8)
+    state.boards = list
+    state.feed = feed(true, {
+      boards: [
+        { item: list[7], score: 10, reason: 'Because you saved places in Cornwall', reasonKind: 'saved_place' },
+        ...list.slice(0, 7).map((item) => ({ item, score: 0, reason: null, reasonKind: null })),
+      ],
+    })
+    const html = await render()
+    expect(html.indexOf('/board/board-7')).toBeLessThan(html.indexOf('/board/board-0'))
+    expect(html).toContain('Because you saved places in Cornwall')
+    expect(html).toContain('More days out')
+    expect(html).toContain('<button>Save</button>')
   })
 
   it('hides the shortlist when it is not personalised', async () => {
@@ -100,6 +161,7 @@ describe('collections page', () => {
 
   it('keeps the shortlist last when there are few boards', async () => {
     state.boards = boards(3)
+    state.feed = feed(true)
     const html = await render()
     expect(html.indexOf('/board/board-2')).toBeLessThan(html.indexOf('Chosen for you'))
     expect(html).not.toContain('More boards')
@@ -107,6 +169,7 @@ describe('collections page', () => {
 
   it('shows the empty state and the shortlist when there are no boards', async () => {
     state.boards = []
+    state.feed = feed(true)
     const html = await render()
     expect(html).toContain('No collections here yet.')
     expect(html).toContain('Coastal walk')

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { CATALOGUE } from '@/lib/discover/catalogue'
 import { discover, priceItem, seasonMultiplier } from '@/lib/discover/afford'
 import { parseChildAges, parseMonth } from '@/lib/discover/parse'
-import type { DiscoverQuery } from '@/lib/discover/types'
+import type { CatalogueItem, DiscoverQuery } from '@/lib/discover/types'
+import { activeFilters, discoverHref, listPlaceOptions, quickFilterChips } from '@/lib/discover/quick-filters'
+import { relatedBoards, relatedExperiences, relatedGuides } from '@/lib/discover/related'
 
 const eastleigh = { lat: 50.9697, lng: -1.3504 }
 
@@ -142,5 +144,72 @@ describe('discover', () => {
 
     const bath = discover({ ...bare, textQuery: 'bath' })
     expect(bath.results.some((r) => /bath/i.test(r.item.title))).toBe(true)
+  })
+})
+
+describe('discover quick filters', () => {
+  const base = CATALOGUE[0]
+  const make = (id: string, overrides: Partial<CatalogueItem>): CatalogueItem => ({
+    ...base,
+    id,
+    title: id,
+    schedule: { type: 'permanent' },
+    adultTicketPence: 1200,
+    priceStatus: 'estimated',
+    ...overrides,
+  })
+  const items = [
+    make('eden', { where: 'Cornwall' }),
+    make('free', { where: 'Dorset', adultTicketPence: 0 }),
+    make('status-free', { where: 'Kent', adultTicketPence: null, priceStatus: 'free' }),
+    make('kids', { where: 'Newquay', region: 'Cornwall', familyFriendly: true }),
+    make('tagged', { where: 'York', tags: ['family'] }),
+    make('grown', { where: 'Bath', adultsOnly: true }),
+  ]
+  const ids = (overrides: Partial<DiscoverQuery>) =>
+    discover(query({ origin: null, budgetPence: null, ...overrides }), items).results.map((r) => r.item.id).sort()
+
+  it('filters by place across where, city and region', () => {
+    expect(ids({ place: 'cornwall' })).toEqual(['eden', 'kids'])
+    expect(ids({ place: 'nowhere' })).toEqual([])
+  })
+
+  it('filters free, family and adults-only experiences', () => {
+    expect(ids({ free: true })).toEqual(['free', 'status-free'])
+    expect(ids({ family: true })).toEqual(['kids', 'tagged'])
+    expect(ids({ adultsOnly: true })).toEqual(['grown'])
+  })
+
+  it('offers only chips that have results', () => {
+    const keys = quickFilterChips([items[0]], {}, { now: new Date('2026-12-28T00:00:00Z') }).map((c) => c.key)
+    expect(keys).not.toContain('free')
+    expect(keys).not.toContain('family')
+    expect(keys).not.toContain('adults_only')
+    const month = quickFilterChips(items, {}, { now: new Date('2026-12-28T00:00:00Z') }).find((c) => c.key === 'when')
+    expect(month?.href).toBe('/discover?when=2026-12')
+  })
+
+  it('counts places and builds removable filters', () => {
+    const places = listPlaceOptions(items)
+    expect(places[0]).toEqual({ slug: 'cornwall', label: 'Cornwall', count: 2 })
+    const sp = { place: 'cornwall', free: '1', from: 'SO50 5AA' }
+    const pills = activeFilters(sp, places)
+    expect(pills.map((p) => p.label)).toEqual(['Cornwall', 'Free', 'From SO50 5AA'])
+    expect(pills[0].href).toBe('/discover?from=SO50+5AA&free=1')
+    expect(discoverHref({}, { family: '1' })).toBe('/discover?family=1')
+  })
+
+  it('finds related experiences, boards and guides for a place', () => {
+    expect(relatedExperiences(items[0], items)[0].id).toBe('kids')
+    const board = (public_slug: string, primary_city: string | null) => ({
+      id: public_slug, name: public_slug, public_description: null, cover_image_url: null,
+      published_at: '', public_slug, author_name: 'FIBI', place_count: 1, directory_featured: false, primary_city,
+    })
+    expect(relatedBoards(items[0], [board('cornwall-escapes', 'Marazion'), board('blank', null)]).map((b) => b.id)).toEqual(['cornwall-escapes'])
+    const guide = (slug: string, destination_name: string) => ({
+      id: slug, title: slug, slug, excerpt: null, destination_name, city: null, country: 'United Kingdom',
+      cover_image_url: null, featured: false, published_at: null, updated_at: '',
+    })
+    expect(relatedGuides(make('w', { where: 'Wales' }), [guide('nw', 'North Wales'), guide('c', 'Cornwall')]).map((g) => g.slug)).toEqual(['nw'])
   })
 })

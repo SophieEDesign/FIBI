@@ -3,6 +3,12 @@ import { estimateRoad } from '@/lib/costing/distance'
 import type { CostEstimateInput, LineKey, PriceStatus, TransportMode } from '@/lib/costing/types'
 import { CATALOGUE } from '@/lib/discover/catalogue'
 import {
+  isAdultsOnlyExperience,
+  isFamilyExperience,
+  isFreeExperience,
+  matchesPlace,
+} from '@/lib/discover/quick-filters'
+import {
   CATEGORY_LABELS,
   type CatalogueItem,
   type DiscoverQuery,
@@ -222,7 +228,7 @@ function monthInSpan(month: number, startMonth: number, endMonth: number): boole
   return month >= startMonth || month <= endMonth
 }
 
-function availableInMonth(item: CatalogueItem, month: number | null): boolean {
+export function availableInMonth(item: CatalogueItem, month: number | null): boolean {
   if (month == null) return true
   if (item.occurrences && item.occurrences.length > 0) {
     const active = item.occurrences.filter((o) => o.status !== 'cancelled')
@@ -254,6 +260,10 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
     if (query.categories.length > 0 && !query.categories.includes(item.category)) continue
     if (query.stay === 'day' && item.nights > 0) continue
     if (query.stay === 'overnight' && item.nights === 0) continue
+    if (query.free && !isFreeExperience(item)) continue
+    if (query.family && !isFamilyExperience(item)) continue
+    if (query.adultsOnly && !isAdultsOnlyExperience(item)) continue
+    if (query.place && !matchesPlace(item, query.place)) continue
     if (!availableInMonth(item, query.month)) {
       hiddenByDate += 1
       continue

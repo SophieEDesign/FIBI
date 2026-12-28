@@ -44,4 +44,6 @@ export const AnalyticsEvents = {
   calculateTripForMe: 'calculate_trip_for_me',
   affiliateClick: 'affiliate_click',
   bookingClick: 'booking_click',
+  forYouTasteUpdate: 'for_you_taste_update',
+  forYouItemOpen: 'for_you_item_open',
 } as const

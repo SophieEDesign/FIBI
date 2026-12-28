@@ -197,5 +197,13 @@ export function mapExperienceRowToCatalogueItem(
     affiliateGoHref: options?.affiliateGoHref ?? null,
     media: options?.media ?? [],
     occurrences,
+    tags: Array.isArray(row.tags)
+      ? row.tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim().toLowerCase())
+      : [],
+    familyFriendly: row.family_friendly ?? null,
+    adultsOnly: row.adults_only ?? null,
+    city: row.city ?? null,
+    region: row.region ?? null,
+    country: row.country ?? null,
   }
 }

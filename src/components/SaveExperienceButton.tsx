@@ -20,19 +20,28 @@ export default function SaveExperienceButton({
   tone = 'night',
   className = '',
   label = 'Save this experience',
+  initiallySaved = false,
+  size = 'md',
 }: {
   item: CatalogueItem
   estimate?: { input: CostEstimateInput; result: CostEstimate }
   tone?: 'night' | 'app'
   className?: string
   label?: string
+  /** True when the signed-in person has already saved this. */
+  initiallySaved?: boolean
+  size?: 'sm' | 'md'
 }) {
-  const [state, setState] = useState<State>('idle')
+  const [state, setState] = useState<State>(initiallySaved ? 'saved' : 'idle')
   const [note, setNote] = useState<string | null>(null)
 
   useEffect(() => {
+    if (initiallySaved) {
+      setState('saved')
+      return
+    }
     if (getGuestSaves().some((s) => s.url === item.officialUrl)) setState('guest')
-  }, [item.officialUrl])
+  }, [item.officialUrl, initiallySaved])
 
   async function onClick() {
     if (state === 'saving' || state === 'saved' || state === 'guest') return
@@ -58,6 +67,10 @@ export default function SaveExperienceButton({
   const base = tone === 'night' ? 'border-night-600 text-mist hover:bg-night-700' : 'border-gray-300 text-gray-800 hover:bg-gray-50'
   const done = tone === 'night' ? 'border-sky-400/50 text-sky-300' : 'border-sky-300 text-sky-700'
 
+  const text =
+    state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'guest' ? 'Saved on this device' : label
+  const sizing = size === 'sm' ? 'h-9 px-3.5 text-xs' : 'h-11 px-4 text-sm'
+
   return (
     <div className={className}>
       <button
@@ -65,11 +78,12 @@ export default function SaveExperienceButton({
         onClick={onClick}
         disabled={state === 'saving'}
         aria-pressed={state === 'saved' || state === 'guest'}
-        className={`h-11 px-4 rounded-full border text-sm font-medium transition-colors disabled:opacity-60 ${
+        aria-label={`${text}: ${item.title}`}
+        className={`${sizing} rounded-full border font-medium transition-colors disabled:opacity-60 ${
           state === 'saved' || state === 'guest' ? done : base
         }`}
       >
-        {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : state === 'guest' ? 'Saved on this device' : label}
+        {text}
       </button>
       {state === 'guest' ? (
         <p className={`mt-2 text-xs ${tone === 'night' ? 'text-mist-muted' : 'text-gray-500'}`}>

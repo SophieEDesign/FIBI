@@ -101,6 +101,12 @@ export interface CatalogueItem {
   affiliateGoHref?: string | null
   media?: ExperienceMedia[]
   occurrences?: ExperienceOccurrence[]
+  tags?: string[]
+  familyFriendly?: boolean | null
+  adultsOnly?: boolean | null
+  city?: string | null
+  region?: string | null
+  country?: string | null
 }
 
 export type Verdict = 'fits' | 'borderline' | 'over' | 'might_fit' | 'no_budget'
@@ -131,6 +137,12 @@ export interface DiscoverQuery {
   month: number | null
   /** Free-text inspiration search across title, place and summary. */
   textQuery?: string | null
+  /** Quick filters from the Discover chip row. */
+  free?: boolean
+  family?: boolean
+  adultsOnly?: boolean
+  /** Place slug, for example "cornwall". */
+  place?: string | null
   vehicle?: VehicleInput
 }
 

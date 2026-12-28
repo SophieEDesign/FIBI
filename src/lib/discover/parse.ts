@@ -8,6 +8,7 @@ import {
 import { listPublishedCatalogueItems } from '@/lib/experiences/repository'
 import {
   isExperienceCategory,
+  type CatalogueItem,
   type DiscoverOriginSource,
   type DiscoverQuery,
   type DiscoverResponse,
@@ -181,15 +182,26 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
     maxMinutes,
     month: parseMonth(get(params, 'when')),
     textQuery,
+    free: get(params, 'free') === '1',
+    family: get(params, 'family') === '1',
+    adultsOnly: get(params, 'adults_only') === '1',
+    place: (get(params, 'place') ?? '').trim().slice(0, 60) || null,
     vehicle,
   }
 }
 
-export async function runDiscover(params: Params): Promise<DiscoverResponse & { fromGiven: boolean }> {
+export async function runDiscover(
+  params: Params,
+  options: { withCatalogue?: boolean } = {}
+): Promise<DiscoverResponse & { fromGiven: boolean; catalogue?: CatalogueItem[] }> {
   const [query, catalogue] = await Promise.all([
     parseDiscoverQuery(params),
     listPublishedCatalogueItems(),
   ])
   if (query.adults + query.childAges.length < 1) query.adults = 1
-  return { ...discover(query, catalogue), fromGiven: Boolean(get(params, 'from')?.trim()) }
+  return {
+    ...discover(query, catalogue),
+    fromGiven: Boolean(get(params, 'from')?.trim()),
+    ...(options.withCatalogue ? { catalogue } : {}),
+  }
 }
