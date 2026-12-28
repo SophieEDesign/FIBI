@@ -37,7 +37,10 @@ import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
 import { validateTripDates } from '@/lib/trip-days'
-import { removePlaceFromTrip } from '@/lib/trip-place-writes'
+import { persistTripPositions, removePlaceFromTrip } from '@/lib/trip-place-writes'
+import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
+import TripBoardMap from '@/components/CalendarView/TripRouteMap'
+import AddFromSavedModal from '@/components/CalendarView/AddFromSavedModal'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 
@@ -76,6 +79,8 @@ export default function CalendarView({
   const [shareCollaborators, setShareCollaborators] = useState<ShareePerson[]>([])
   /** Collaborate sharees keyed by itinerary id — for plan card initials. */
   const [collaboratorsByItinerary, setCollaboratorsByItinerary] = useState<Record<string, ShareePerson[]>>({})
+  /** Trip ids whose collaborators have been loaded successfully. */
+  const [collaboratorsLoadedFor, setCollaboratorsLoadedFor] = useState<Set<string>>(() => new Set())
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
   const [shareCostsVisible, setShareCostsVisible] = useState(false)
@@ -117,6 +122,9 @@ export default function CalendarView({
   const [isUnplannedExpanded, setIsUnplannedExpanded] = useState(false) // Mobile dropdown state
   const [tripPickerOpen, setTripPickerOpen] = useState(false) // Mobile trip switcher overlay
   const [tripBoardFilter, setTripBoardFilter] = useState<TripBoardFilter>('all')
+  const [justCreatedTripId, setJustCreatedTripId] = useState<string | null>(null)
+  const [planTogetherTripId, setPlanTogetherTripId] = useState<string | null>(null)
+  const [showAddFromSaved, setShowAddFromSaved] = useState(false)
   const [locationSearch, setLocationSearch] = useState('')
   const [categorySearch, setCategorySearch] = useState('')
   const locationDropdownRef = useRef<HTMLDivElement>(null)
@@ -304,8 +312,13 @@ export default function CalendarView({
         .select('itinerary_id, user_id, invited_email')
         .in('itinerary_id', itineraryIds)
 
-      if (error || !rows?.length) {
+      if (error) {
         setCollaboratorsByItinerary({})
+        return
+      }
+      if (!rows?.length) {
+        setCollaboratorsByItinerary({})
+        setCollaboratorsLoadedFor(new Set(itineraryIds))
         return
       }
       const userIds = [...new Set(rows.map((r) => r.user_id).filter(Boolean) as string[])]
@@ -327,11 +340,19 @@ export default function CalendarView({
         })
       }
       setCollaboratorsByItinerary(next)
+      setCollaboratorsLoadedFor(new Set(itineraryIds))
     } catch (err) {
       console.error('Error loading trip collaborators:', err)
       setCollaboratorsByItinerary({})
     }
   }
+
+  const itineraryIdsKey = itineraries.map((t) => t.id).join(',')
+  useEffect(() => {
+    if (!user) return
+    void loadCollaboratorsForItineraries(itineraryIdsKey ? itineraryIdsKey.split(',') : [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, itineraryIdsKey])
 
   const loadItineraries = async () => {
     if (!user) return
@@ -347,9 +368,7 @@ export default function CalendarView({
         setItineraries([])
         setCollaboratorsByItinerary({})
       } else {
-        const list = data || []
-        setItineraries(list)
-        await loadCollaboratorsForItineraries(list.map((t) => t.id))
+        setItineraries(data || [])
       }
     } catch (error) {
       console.error('Error loading itineraries:', error)
@@ -472,20 +491,21 @@ export default function CalendarView({
   }
 
   const handleCreateItinerary = async () => {
-    if (!newItineraryName.trim()) return
+    if (!newItineraryName.trim() || creatingItinerary) return
 
     setCreatingItinerary(true)
     const newItinerary = await createItinerary(newItineraryName)
     setCreatingItinerary(false)
 
     if (newItinerary) {
+      setJustCreatedTripId(newItinerary.id)
       setSelectedItineraryId(newItinerary.id)
       setShowCreateItineraryModal(false)
       setNewItineraryName('')
     }
   }
 
-  const handleShareItinerary = async () => {
+  const handleShareItinerary = async (initialType: 'copy' | 'collaborate' = 'copy') => {
     if (!selectedItineraryId) {
       console.warn('Cannot share: No itinerary selected')
       return
@@ -493,7 +513,9 @@ export default function CalendarView({
     setShareStep('choose')
     setShareUrl(null)
     setShareToken(null)
-    setShareType('copy')
+    setShareType(initialType)
+    setCopied(false)
+    trackEvent(AnalyticsEvents.shareOpen, { source: 'plans' })
     const current = itineraries.find((i) => i.id === selectedItineraryId)
     setShareCostsVisible(current?.share_costs_visible === true)
     setInviteError(null)
@@ -547,10 +569,15 @@ export default function CalendarView({
           )
         )
         setBoardUrl(data.board_url || null)
+        trackEvent(AnalyticsEvents.tripPublish)
         if (data.board_url && navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(data.board_url)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 2000)
+          try {
+            await navigator.clipboard.writeText(data.board_url)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          } catch {
+            // The board is published; the link can still be copied by hand.
+          }
         }
       }
     } catch (err: unknown) {
@@ -611,15 +638,19 @@ export default function CalendarView({
 
   const handleCopyLink = async () => {
     if (!shareUrl) return
+    await copyToClipboard(shareUrl)
+  }
+
+  const copyToClipboard = async (link: string) => {
 
     try {
       // Fallback for older browsers
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(shareUrl)
+        await navigator.clipboard.writeText(link)
       } else {
         // Fallback: create temporary textarea element
         const textarea = document.createElement('textarea')
-        textarea.value = shareUrl
+        textarea.value = link
         textarea.style.position = 'fixed'
         textarea.style.opacity = '0'
         document.body.appendChild(textarea)
@@ -634,7 +665,7 @@ export default function CalendarView({
       // Try fallback method
       try {
         const textarea = document.createElement('textarea')
-        textarea.value = shareUrl
+        textarea.value = link
         textarea.style.position = 'fixed'
         textarea.style.opacity = '0'
         document.body.appendChild(textarea)
@@ -875,6 +906,41 @@ export default function CalendarView({
     })
   }, [selectedItineraryId, filteredItems])
 
+  // "Plan this with someone" nudge: once per owned trip with no collaborators.
+  const planTogetherEligible =
+    !!selectedItinerary &&
+    selectedItinerary.user_id === user?.id &&
+    collaboratorsLoadedFor.has(selectedItinerary.id) &&
+    (collaboratorsByItinerary[selectedItinerary.id] ?? []).length === 0 &&
+    (tripPlacesOrdered.length > 0 || justCreatedTripId === selectedItinerary.id)
+
+  const planTogetherRef = useRef<string | null>(null)
+  const dismissPlanTogether = () => {
+    planTogetherRef.current = null
+    setPlanTogetherTripId(null)
+  }
+
+  useEffect(() => {
+    if (planTogetherRef.current !== selectedItineraryId) {
+      planTogetherRef.current = null
+      setPlanTogetherTripId(null)
+    }
+    if (!selectedItineraryId || !planTogetherEligible || planTogetherRef.current) return
+    const key = `fibi_plan_together_dismissed_${selectedItineraryId}`
+    try {
+      if (localStorage.getItem(key)) return
+      localStorage.setItem(key, 'true')
+    } catch {
+      // Storage unavailable: still show it for this visit.
+    }
+    planTogetherRef.current = selectedItineraryId
+    setPlanTogetherTripId(selectedItineraryId)
+  }, [selectedItineraryId, planTogetherEligible])
+
+  useEffect(() => {
+    setShowAddFromSaved(false)
+  }, [selectedItineraryId])
+
   // Board display: sorted flat list or grouped by category/location (for Board tab only)
   type BoardGroup = { label: string; items: SavedItem[] }
   const boardDisplay = useMemo((): { flat: SavedItem[] } | { groups: BoardGroup[] } => {
@@ -960,6 +1026,70 @@ export default function CalendarView({
     }
     return { flat: sorted }
   }, [selectedItineraryId, tripPlacesOrdered, boardSort, boardGroupBy])
+
+  const handleAddFromSaved = async (itemIds: string[]) => {
+    if (!selectedItineraryId || itemIds.length === 0) return
+    const tripId = selectedItineraryId
+    const existing = tripPlacesOrdered
+    try {
+      const positions = new Map<string, number>()
+      let next = 0
+      if (existing.some((p) => p.trip_position == null)) {
+        // Unnumbered places sort last, so number the current order before appending.
+        const { error } = await persistTripPositions(supabase, existing)
+        if (error) throw error
+        existing.forEach((p, i) => positions.set(p.id, i))
+        next = existing.length
+      } else {
+        const { data: maxRow, error } = await supabase
+          .from('saved_items')
+          .select('trip_position')
+          .eq('itinerary_id', tripId)
+          .not('trip_position', 'is', null)
+          .order('trip_position', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        if (error) throw error
+        next = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
+      }
+
+      const added = new Map(itemIds.map((id, i) => [id, next + i]))
+      const results = await Promise.all(
+        [...added].map(([id, trip_position]) =>
+          supabase
+            .from('saved_items')
+            .update({ itinerary_id: tripId, trip_position, planned_date: null })
+            .eq('id', id)
+            .eq('user_id', user.id)
+            .select('id')
+        )
+      )
+      const failed = results.find((r) => r.error || !r.data?.length)
+      if (failed) throw failed.error ?? new Error('Place was not added')
+
+      setItems((prev) =>
+        prev.map((item) => {
+          const addedPos = added.get(item.id)
+          if (addedPos !== undefined) {
+            return { ...item, itinerary_id: tripId, trip_position: addedPos, planned_date: null }
+          }
+          const pos = positions.get(item.id)
+          return pos === undefined ? item : { ...item, trip_position: pos }
+        })
+      )
+      setShowAddFromSaved(false)
+    } catch (err) {
+      console.error('Error adding saved places to trip:', err)
+      alert("That didn't work. Try again.")
+      setShowAddFromSaved(false)
+      await loadItems()
+    }
+  }
+
+  const boardOrder = useMemo(
+    () => ('flat' in boardDisplay ? boardDisplay.flat : boardDisplay.groups.flatMap((g) => g.items)),
+    [boardDisplay]
+  )
 
   // Generate calendar days for current month (kept for reference but not rendered in new UI)
   const calendarDays = useMemo(() => {
@@ -1288,6 +1418,7 @@ export default function CalendarView({
   }, [showLocationDropdown, showCategoryDropdown])
 
   const hasPlacesNoTrips = !loading && items.length > 0 && itineraries.length === 0
+  const hasNothingYet = !loading && items.length === 0 && itineraries.length === 0
 
   const filteredItineraries = useMemo(
     () => itineraries.filter((t) => matchesTripFilter(t, tripBoardFilter, user?.id)),
@@ -1313,6 +1444,34 @@ export default function CalendarView({
             >
               Create your first trip
             </button>
+            <div className="mt-4">
+              <Link href="/collections" className="text-sm font-medium text-accent hover:underline">
+                Or start from a ready-made board
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Empty state: no places and no trips */}
+        {hasNothingYet && (
+          <div className="max-w-xl mx-auto text-center py-14 md:py-20">
+            <h2 className="text-2xl md:text-3xl font-medium text-charcoal mb-3 leading-tight tracking-[-0.02em]">
+              Start with somewhere you love.
+            </h2>
+            <p className="text-base text-secondary mb-8 leading-relaxed">
+              Save a place first. Then gather your favourites into a trip.
+            </p>
+            <Link
+              href="/add"
+              className="inline-block bg-accent text-white px-8 py-3 rounded-full font-medium hover:bg-accent-hover shadow-soft transition-colors duration-fast"
+            >
+              Add your first place
+            </Link>
+            <div className="mt-4">
+              <Link href="/collections" className="text-sm font-medium text-accent hover:underline">
+                Browse ready-made boards
+              </Link>
+            </div>
           </div>
         )}
 
@@ -1599,7 +1758,7 @@ export default function CalendarView({
           </div>
         )}
 
-        {!hasPlacesNoTrips && !selectedItineraryId && (
+        {!hasPlacesNoTrips && !hasNothingYet && !selectedItineraryId && (
             /* All trips landing: equal visual grid — outside DndContext so taps stay clean */
             <div className="mb-8 space-y-6">
               {filteredItineraries.length === 0 ? (
@@ -1745,20 +1904,21 @@ export default function CalendarView({
                             type="button"
                             onClick={() => handleShareItinerary()}
                             disabled={loadingShare}
-                            className="p-2 rounded-xl text-[#6b7280] hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-2 text-sm font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             title="Share trip"
                             aria-label="Share trip"
                           >
                             {loadingShare ? (
-                              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <svg className="w-4 h-4 animate-spin" aria-hidden fill="none" viewBox="0 0 24 24">
                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                               </svg>
                             ) : (
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <svg className="w-4 h-4" aria-hidden fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                               </svg>
                             )}
+                            Share
                           </button>
                           {trip.user_id === user?.id && (
                             <button
@@ -1835,20 +1995,21 @@ export default function CalendarView({
                           type="button"
                           onClick={() => handleShareItinerary()}
                           disabled={loadingShare}
-                          className="p-2 rounded-xl text-[#6b7280] hover:bg-gray-100 transition-colors relative group disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-2 text-sm font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           title="Share trip"
                           aria-label="Share trip"
                         >
                           {loadingShare ? (
-                            <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <svg className="w-4 h-4 animate-spin" aria-hidden fill="none" viewBox="0 0 24 24">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
                           ) : (
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-4 h-4" aria-hidden fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                             </svg>
                           )}
+                          Share
                         </button>
                         {trip.user_id === user?.id && (
                           <button
@@ -1895,6 +2056,35 @@ export default function CalendarView({
                   </div>
                 )
               })()}
+
+              {planTogetherEligible && planTogetherTripId === selectedItineraryId && (
+                <div className="mb-4 flex items-start gap-3 rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-4 py-3 shadow-soft">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-charcoal">Plan this with someone</p>
+                      <p className="text-xs text-secondary">Invite a friend to add places and plan together.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        dismissPlanTogether()
+                        void handleShareItinerary('collaborate')
+                      }}
+                      className="rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-accent hover:opacity-80 transition-opacity"
+                    >
+                      Invite someone
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={dismissPlanTogether}
+                    aria-label="Dismiss"
+                    className="-mr-1 shrink-0 px-1 text-lg leading-none text-secondary hover:text-charcoal"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
 
               {selectedItineraryId && (
                 <TripCostSummary
@@ -2079,17 +2269,29 @@ export default function CalendarView({
                       <p className="text-base text-[#6b7280] mb-8 leading-relaxed">
                         Add places to build your board.
                       </p>
-                      <Link
-                        href={selectedItineraryId ? `/app/add?itinerary_id=${selectedItineraryId}` : '/app/add'}
-                        className="inline-block bg-[#1f2937] text-white px-8 py-3 rounded-xl font-medium hover:opacity-90 shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-opacity"
-                      >
-                        Add a place
-                      </Link>
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <Link
+                          href={selectedItineraryId ? `/app/add?itinerary_id=${selectedItineraryId}` : '/app/add'}
+                          className="inline-block bg-[#1f2937] text-white px-8 py-3 rounded-xl font-medium hover:opacity-90 shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)] transition-opacity"
+                        >
+                          Add a place
+                        </Link>
+                        {selectedItinerary && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAddFromSaved(true)}
+                            className="inline-block rounded-xl border border-[color:var(--border-subtle)] bg-white px-6 py-3 font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors"
+                          >
+                            Add from saved
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
                   {tripPlacesOrdered.length > 0 && (
                     <div className="mt-8">
+                      <TripBoardMap key={selectedItineraryId} places={boardOrder} />
                       {/* Sort and Group toolbar */}
                       <div className="flex flex-wrap items-center gap-3 mb-4">
                         <div className="flex items-center gap-2">
@@ -2119,6 +2321,15 @@ export default function CalendarView({
                             <option value="planned">Planned</option>
                           </select>
                         </div>
+                        {selectedItinerary && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAddFromSaved(true)}
+                            className="rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-1.5 text-sm font-medium text-charcoal hover:bg-[color:var(--bg-inset)] transition-colors sm:ml-auto"
+                          >
+                            Add from saved
+                          </button>
+                        )}
                       </div>
                       <MoodboardGrid
                         boardDisplay={boardDisplay}
@@ -2511,10 +2722,25 @@ export default function CalendarView({
           }}
         />
 
+        {showAddFromSaved && selectedItinerary && user && (
+          <AddFromSavedModal
+            key={selectedItinerary.id}
+            trip={selectedItinerary}
+            userId={user.id}
+            items={items}
+            itineraries={itineraries}
+            onConfirm={handleAddFromSaved}
+            onClose={() => setShowAddFromSaved(false)}
+          />
+        )}
+
         {/* Share trip modal */}
         {showShareModal && (
           <div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-trip-title"
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setShowShareModal(false)
@@ -2527,9 +2753,9 @@ export default function CalendarView({
               }
             }}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-xl font-semibold text-gray-900">Share trip</h2>
+            <div className="bg-white rounded-2xl max-w-md w-full max-h-[min(90dvh,100%)] overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6 shadow-xl">
+              <div className="sticky top-0 z-10 -mx-5 mb-2 flex items-center justify-between bg-white px-5 pb-3 pt-5 sm:-mx-6 sm:px-6">
+                <h2 id="share-trip-title" className="text-xl font-semibold text-gray-900">Share trip</h2>
                 <button
                   onClick={() => {
                     setShowShareModal(false)
@@ -2607,6 +2833,73 @@ export default function CalendarView({
                         'Continue'
                       )}
                     </button>
+                    {selectedItinerary && selectedItinerary.user_id === user?.id && (
+                      <div className="border-t border-[color:var(--border-subtle)] pt-4 space-y-3">
+                        {selectedItinerary.published_at ? (
+                          <>
+                            <div>
+                              <p className="text-sm font-medium text-charcoal">Public board</p>
+                              <p className="mt-0.5 text-xs text-secondary">Anyone with this link can see your board.</p>
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={boardUrl || ''}
+                                readOnly
+                                aria-label="Public board link"
+                                onClick={(e) => e.currentTarget.select()}
+                                className="min-w-0 flex-1 px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => boardUrl && void copyToClipboard(boardUrl)}
+                                disabled={!boardUrl}
+                                className="shrink-0 px-4 py-2 rounded-full border border-[color:var(--border-subtle)] bg-white text-sm font-medium text-charcoal hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50"
+                              >
+                                {copied ? 'Copied' : 'Copy'}
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              {boardUrl && (
+                                <a
+                                  href={boardUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sm font-medium text-accent hover:underline"
+                                >
+                                  Open public board
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handlePublishTripBoard()}
+                                disabled={publishingBoard}
+                                className="text-sm text-secondary hover:text-charcoal underline-offset-2 hover:underline disabled:opacity-50"
+                              >
+                                {publishingBoard ? 'Stopping…' : 'Stop sharing publicly'}
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <p className="text-sm font-medium text-charcoal">Public board</p>
+                              <p className="mt-0.5 text-xs text-secondary">
+                                Get a link anyone can open to see this board.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handlePublishTripBoard()}
+                              disabled={publishingBoard}
+                              className="w-full px-4 py-2 rounded-full border border-[color:var(--border-subtle)] bg-white text-sm font-medium text-charcoal hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50"
+                            >
+                              {publishingBoard ? 'Publishing…' : 'Publish as a public board'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
@@ -2619,7 +2912,7 @@ export default function CalendarView({
                       type="text"
                       value={shareUrl || ''}
                       readOnly
-                      className="flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent"
+                      className="min-w-0 flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent"
                       onClick={(e) => {
                         const target = e.target as HTMLInputElement
                         target.select()
@@ -2908,39 +3201,6 @@ title: 'Shared trip',
                 </button>
               </div>
             </div>
-          </div>
-        )}
-
-        {/* Empty States */}
-        {!loading && items.length === 0 && (
-          <div className="text-center py-12 md:py-16">
-            <div className="mb-4">
-              <svg
-                className="mx-auto h-12 w-12 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-            </div>
-            <h2 className="text-xl md:text-2xl font-semibold text-gray-900 mb-2">
-              No saved places yet
-            </h2>
-            <p className="text-sm md:text-base text-gray-600 mb-6">
-              Start with something you love.
-            </p>
-            <Link
-              href="/add"
-              className="inline-block bg-accent text-white px-6 py-2 rounded-full text-sm font-medium hover:bg-accent-hover transition-colors"
-            >
-              Add your first place
-            </Link>
           </div>
         )}
 

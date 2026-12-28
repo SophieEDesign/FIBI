@@ -4,6 +4,7 @@ import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import type { Itinerary, SavedItem } from '@/types/database'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import {
+  formatTripDates,
   tripCoverUrl,
   tripLocationHint,
   tripPlaces,
@@ -31,6 +32,7 @@ export default function TripBoardCard({
   const places = tripPlaces(itinerary.id, items)
   const coverUrl = tripCoverUrl(itinerary, places)
   const location = tripLocationHint(places)
+  const dates = formatTripDates(itinerary.start_date, itinerary.end_date)
   const status = tripStatusMeta(tripStatus(itinerary))
   const placeCount = places.length
   const proxiedCover = coverUrl ? getProxiedImageUrl(coverUrl) || coverUrl : null
@@ -51,6 +53,11 @@ export default function TripBoardCard({
             className="absolute inset-0 bg-gradient-to-t from-indigo-950/35 via-transparent to-transparent"
             aria-hidden
           />
+          {itinerary.published_at ? (
+            <span className="absolute left-2 top-2 rounded-full border border-[color:var(--border-subtle)] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-charcoal shadow-soft backdrop-blur-sm">
+              Public
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-1 flex-col gap-1.5 p-3.5 sm:p-4">
           <h3 className="truncate text-[15px] font-semibold tracking-[-0.018em] text-charcoal sm:text-base">
@@ -61,6 +68,9 @@ export default function TripBoardCard({
               <PinIcon />
               <span className="truncate">{location}</span>
             </p>
+          )}
+          {dates && (
+            <p className="truncate text-[11px] text-[color:var(--text-secondary)] sm:text-xs">{dates}</p>
           )}
           <div className="mt-auto flex items-center justify-between gap-2 pt-1">
             <span className="inline-flex items-center gap-1 text-[11px] text-[color:var(--text-secondary)]">

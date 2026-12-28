@@ -39,6 +39,28 @@ function parseDay(dateStr: string): Date {
   return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0)
 }
 
+/** en-GB trip dates, e.g. "12 Jun – 15 Jun 2026". Null when neither date is set. */
+export function formatTripDates(
+  start: string | null | undefined,
+  end: string | null | undefined
+): string | null {
+  const startDay = start ? parseDay(start.slice(0, 10)) : null
+  const endDay = end ? parseDay(end.slice(0, 10)) : null
+  const full = (d: Date) =>
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+  if (startDay && endDay) {
+    if (startDay.getTime() === endDay.getTime()) return full(startDay)
+    const first =
+      startDay.getFullYear() === endDay.getFullYear()
+        ? startDay.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+        : full(startDay)
+    return `${first} – ${full(endDay)}`
+  }
+  const only = startDay || endDay
+  return only ? full(only) : null
+}
+
 export function tripStatus(itinerary: Itinerary): TripBoardStatus {
   const today = new Date()
   today.setHours(12, 0, 0, 0)

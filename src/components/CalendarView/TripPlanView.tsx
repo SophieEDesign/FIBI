@@ -33,6 +33,7 @@ import { assignPlannedDate, movePlaceToDay } from '@/lib/trip-place-writes'
 import { createClient } from '@/lib/supabase/client'
 import { MAP_STYLE, useGoogleMaps } from '@/components/SharedItineraryView'
 import AssignDayModal from '@/components/CalendarView/AssignDayModal'
+import { TripRouteLink } from '@/components/CalendarView/TripRouteMap'
 import Link from 'next/link'
 
 type GoogleMapsMap = any
@@ -269,6 +270,7 @@ export default function TripPlanView({
           <div ref={mapRef} className="absolute inset-0" />
         </div>
       )}
+      <TripRouteLink places={visibleItems} />
 
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
         {tabList.map((d) => (

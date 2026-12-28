@@ -28,7 +28,7 @@ export default function CreateItineraryModal({
         }
       }}
     >
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+      <div className="bg-white rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-6 shadow-xl">
         <h2 className="text-xl font-semibold text-gray-900 mb-4">Start a new trip</h2>
         <div className="space-y-4">
           <div>
@@ -41,7 +41,7 @@ export default function CreateItineraryModal({
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && name.trim()) {
+                if (e.key === 'Enter' && name.trim() && !creating) {
                   onCreate()
                 }
               }}
