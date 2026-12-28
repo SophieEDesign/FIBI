@@ -1,5 +1,5 @@
-// Get version from API and set cache name
-let CACHE_NAME = 'fibi-v1'
+// Bump this name to clear every older fibi- cache.
+const CACHE_NAME = 'fibi-assets-2'
 let APP_VERSION = '0.1.0'
 
 // Fetch version on service worker startup
@@ -8,7 +8,6 @@ async function getAppVersion() {
     const response = await fetch('/api/version', { cache: 'no-store' })
     const data = await response.json()
     APP_VERSION = data.version || '0.1.0'
-    CACHE_NAME = `fibi-v${APP_VERSION.replace(/\./g, '-')}`
     return APP_VERSION
   } catch (error) {
     console.error('Failed to fetch version:', error)
@@ -183,6 +182,9 @@ self.addEventListener('fetch', (event) => {
   // Skip API routes, auth routes, and service worker itself
   // Always bypass cache for version endpoint to get latest version
   if (
+    // Next.js files are already cached by the browser. Holding on to them here
+    // can keep serving an old layout.
+    url.pathname.startsWith('/_next/') ||
     url.pathname.startsWith('/api') || 
     url.pathname.startsWith('/auth') ||
     url.pathname === '/sw.js' ||
@@ -201,7 +203,7 @@ self.addEventListener('fetch', (event) => {
 
   // Cache static assets only
   event.respondWith(
-    caches.match(event.request)
+    caches.match(event.request, { cacheName: CACHE_NAME })
       .then((response) => {
         if (response) {
           return response
@@ -229,7 +231,7 @@ self.addEventListener('fetch', (event) => {
           return networkResponse
         }).catch((error) => {
           // If fetch fails, try to return from cache
-          return caches.match(event.request).catch(() => {
+          return caches.match(event.request, { cacheName: CACHE_NAME }).catch(() => {
             // If cache match also fails, return network error
             throw error
           })

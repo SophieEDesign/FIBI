@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: {
+    // Same value in the client bundle and /api/version, so an open tab can tell it is out of date.
+    NEXT_PUBLIC_APP_BUILD: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || '',
+  },
   async redirects() {
     return [
       { source: '/guides', destination: '/travel-guides', permanent: true },

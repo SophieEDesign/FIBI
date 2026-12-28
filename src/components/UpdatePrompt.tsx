@@ -27,7 +27,7 @@ export default function UpdatePrompt({ onUpdate, onDismiss }: UpdatePromptProps)
   if (!isVisible) return null
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 md:left-auto md:right-4 md:w-96">
+    <div className="fixed bottom-24 left-4 right-4 z-50 md:bottom-4 md:left-auto md:right-4 md:w-96">
       <div className="bg-indigo-900 text-white rounded-2xl shadow-soft-md p-4 border border-indigo-700">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
