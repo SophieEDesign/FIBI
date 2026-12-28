@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
+import { refreshEmailStatuses } from '@/lib/email-status-sync'
 import type { AutomationConditions } from '@/lib/email-automations'
 import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
 import { getEmailFooterAddress } from '@/lib/site-settings'
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest) {
     const auth = await requireAdmin(request)
     if (auth instanceof NextResponse) return auth
 
+    await refreshEmailStatuses()
     const admin = getAdminSupabase()
     const { data, error } = await admin
       .from('email_campaigns')

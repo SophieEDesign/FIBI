@@ -43,6 +43,7 @@ export default function PrivacyPage() {
           <li><strong>Suggestions and reports:</strong> places or corrections you suggest and issues you report, linked to your account. A credit name is shown only if you choose to show one.</li>
           <li><strong>Board claim requests:</strong> the name, email address, handle and message you send when you ask to claim a board. We use these to review the request and contact you.</li>
           <li><strong>Mailing list:</strong> the email address you give us when you join our updates list, and whether you are still subscribed.</li>
+          <li><strong>Email activity:</strong> whether an email we sent you was delivered, bounced, marked as spam, opened or clicked. Our email provider records opens with a small, invisible image in the email, and records clicks when a link is followed. We keep a record of this alongside the email address it was sent to.</li>
           <li><strong>Push notifications:</strong> if you turn them on, the subscription details your browser creates and your browser type, so we can send notifications to that device.</li>
           <li><strong>AI-enriched details:</strong> when we fill in details for a link you save, we process that link and its public page content.</li>
           <li><strong>Technical and analytics data:</strong> IP addresses and device information used to run and protect the service. If you accept analytics, we also collect usage data through Google Analytics and record which campaign link first brought you to FIBI.</li>
@@ -52,7 +53,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="text-lg font-semibold text-[color:var(--text-primary)] mt-4 mb-2">How we use your data</h2>
         <p>
-          We use your data to provide the FIBI service (finding and saving places, planning and sharing trips, maps, and cost estimates), to review suggestions and board claims, to send you account-related emails (e.g. password reset, email confirmation) and, if you have opted in, product updates and tips by email or push notification (you can withdraw this at any time). We also use data to maintain security and prevent abuse, and, if you accept analytics, to understand how FIBI is used and how people find it.
+          We use your data to provide the FIBI service (finding and saving places, planning and sharing trips, maps, and cost estimates), to review suggestions and board claims, to send you account-related emails (e.g. password reset, email confirmation) and, if you have opted in, product updates and tips by email or push notification (you can withdraw this at any time). We use email activity to check that our emails arrive, to stop sending product updates after an email bounces or is marked as spam, and to understand which of our emails are useful. We also use data to maintain security and prevent abuse, and, if you accept analytics, to understand how FIBI is used and how people find it.
         </p>
       </section>
 
@@ -61,7 +62,7 @@ export default function PrivacyPage() {
         <p className="mb-2">We process your personal data only where we have a lawful basis:</p>
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Contract (Art. 6(1)(b)):</strong> account creation, providing the service, account-related emails (e.g. confirmation, password reset).</li>
-          <li><strong>Legitimate interests (Art. 6(1)(f)):</strong> security, preventing abuse, improving the service, necessary technical processing (e.g. cookies for login).</li>
+          <li><strong>Legitimate interests (Art. 6(1)(f)):</strong> security, preventing abuse, keeping email delivery working and stopping product emails after a bounce or spam complaint, improving the service, necessary technical processing (e.g. cookies for login).</li>
           <li><strong>Consent (Art. 6(1)(a)):</strong> marketing and product-update emails. You give consent when you tick the optional box at signup, or when you join the updates mailing list with your email; you can withdraw it anytime (e.g. via unsubscribe or by contacting us). Consent also covers Google Analytics, campaign-source and guide cookies, which you can change with Cookie settings, and push notifications, which you can turn off in your settings or browser.</li>
         </ul>
         <p className="mt-3">
@@ -75,7 +76,7 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Supabase:</strong> database, file storage and sign-in.</li>
           <li><strong>Vercel:</strong> website hosting.</li>
-          <li><strong>Resend:</strong> sending emails.</li>
+          <li><strong>Resend:</strong> sending emails and recording whether they were delivered, opened or clicked.</li>
           <li><strong>Google Analytics:</strong> website usage statistics, only if you accept analytics.</li>
           <li><strong>Google Maps and Google Places:</strong> showing maps and looking up places.</li>
           <li><strong>Google sign-in:</strong> if you choose to sign in with Google.</li>

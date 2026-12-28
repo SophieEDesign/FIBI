@@ -277,10 +277,16 @@ export default function EmailCampaignDetailClient({
         setTopLinks(rData.topLinks ?? [])
         setRecentRecipients(
           (rData.recentRecipients ?? []).map(
-            (r: { email: string; userId: string | null; status: string }) => ({
+            (r: {
+              email: string
+              userId: string | null
+              status: string
+              openedAt?: string | null
+              bouncedAt?: string | null
+            }) => ({
               email: r.email,
               userId: r.userId,
-              status: r.status,
+              status: r.bouncedAt ? 'bounced' : r.openedAt ? 'opened' : r.status,
             })
           )
         )

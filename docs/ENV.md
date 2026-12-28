@@ -58,11 +58,11 @@ Optional. When set, `POST /api/webhooks/resend` accepts Resend events and update
 
 | Variable | Required | Notes |
 |----------|----------|--------|
-| `RESEND_WEBHOOK_SECRET` | Optional | Webhook signing secret (starts with `whsec_`). Create a webhook in Resend Dashboard → Webhooks, subscribe to **email.clicked**, **email.opened**, **email.bounced**, **email.complained**, and **email.delivered**, and set the endpoint to `https://your-domain.com/api/webhooks/resend`. Enable **Open** and **Click** tracking for your domain in Resend. |
+| `RESEND_WEBHOOK_SECRET` | Optional | Webhook signing secret (starts with `whsec_`). Create a webhook in Resend Dashboard → Webhooks, subscribe to **email.clicked**, **email.opened**, **email.bounced**, **email.complained**, and **email.delivered**, and set the endpoint to `https://your-domain.com/api/webhooks/resend`. Enable **Open** and **Click** tracking for your domain in Resend. Without a webhook, `src/lib/email-status-sync.ts` pulls each email’s latest status daily and when admin email pages load. `RESEND_API_KEY` needs full access for this. |
 
 ## Cron (email automations + campaigns)
 
-Used by `GET /api/cron/email-automations` (daily 08:00 UTC) and `GET /api/cron/email-campaigns` (daily 09:00 UTC). Schedules live in `vercel.json`.
+Used by `GET /api/cron/email-status` (daily 07:00 UTC), `GET /api/cron/email-automations` (daily 08:00 UTC) and `GET /api/cron/email-campaigns` (daily 09:00 UTC). Schedules live in `vercel.json`.
 
 | Variable | Required | Notes |
 |----------|----------|--------|

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
+import { refreshEmailStatuses } from '@/lib/email-status-sync'
 import type { AutomationConditions } from '@/lib/email-automations'
 import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
 import { getEmailFooterAddress } from '@/lib/site-settings'
@@ -34,6 +35,8 @@ export async function GET(
     if (auth instanceof NextResponse) return auth
     const { id } = await params
     const admin = getAdminSupabase()
+    const { data: existing } = await admin.from('email_campaigns').select('sent_count').eq('id', id).maybeSingle()
+    if ((existing?.sent_count ?? 0) > 0) await refreshEmailStatuses()
     const { data, error } = await admin.from('email_campaigns').select('*').eq('id', id).maybeSingle()
     if (error) {
       return NextResponse.json({ error: 'Failed to load campaign' }, { status: 500 })

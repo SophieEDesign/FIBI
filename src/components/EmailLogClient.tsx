@@ -18,6 +18,8 @@ interface LogEntry {
   resend_email_id: string | null
   opened_at: string | null
   bounced_at: string | null
+  complained_at?: string | null
+  delivered_at?: string | null
   unsubscribed_at: string | null
   clicks: number
   error_detail?: string | null
@@ -53,9 +55,11 @@ function pct(rate: number | null): string {
 function outcomeLabel(row: LogEntry): string {
   if (row.status === 'failed') return 'Failed'
   if (row.bounced_at) return 'Bounced'
+  if (row.complained_at) return 'Marked as spam'
   if (row.unsubscribed_at) return 'Unsubscribed'
   if (row.clicks > 0) return 'Clicked'
   if (row.opened_at) return 'Opened'
+  if (row.delivered_at) return 'Delivered'
   return 'Sent'
 }
 

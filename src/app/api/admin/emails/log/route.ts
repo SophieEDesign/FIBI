@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
+import { refreshEmailStatuses } from '@/lib/email-status-sync'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
     const offset = Math.max(0, parseInt(searchParams.get('offset') ?? '0', 10) || 0)
     const statusFilter = searchParams.get('status')?.trim()
 
+    await refreshEmailStatuses()
     const admin = getAdminSupabase()
 
     type LogQueryResult = {
