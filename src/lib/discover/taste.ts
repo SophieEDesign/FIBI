@@ -379,7 +379,8 @@ export function buildTasteProfile(input: TasteInput): TasteProfile {
     const linked = row.experience_id ? byId.get(row.experience_id) : undefined
     const onTrip = Boolean(row.itinerary_id || row.planned)
 
-    const kind = row.experience_kind && isExperienceCategory(row.experience_kind) ? row.experience_kind : linked?.category
+    const savedKind = row.experience_kind === 'accommodation' ? 'places_to_stay' : row.experience_kind
+    const kind = savedKind && isExperienceCategory(savedKind) ? savedKind : linked?.category
     const rowTags = new Set<string>()
     if (kind) {
       bumpSignal(categories, kind, weight, title)

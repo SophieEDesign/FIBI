@@ -50,7 +50,8 @@ export async function generateMetadata({
       })
 
       return {
-        title: `${itinerary.name} - Shared trip | FIBI`,
+        title: `${itinerary.name} - Shared trip`,
+        robots: { index: false, follow: false },
         description: `View this shared travel trip: ${itinerary.name}`,
         openGraph: {
           title: `${itinerary.name} - Shared trip`,
@@ -80,7 +81,8 @@ export async function generateMetadata({
 
   // Fallback metadata
   return {
-    title: 'Shared trip | FIBI',
+    title: 'Shared trip',
+    robots: { index: false, follow: false },
     description: 'View this shared travel trip',
     openGraph: {
       title: 'Shared trip | FIBI',

@@ -1,3 +1,4 @@
+import { jsonLdHtml } from '@/lib/json-ld'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
@@ -277,7 +278,7 @@ export default async function ExperiencePage({
       <DiscoverViewBeacon experienceId={item.id} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={jsonLdHtml(structuredData)}
       />
       <div className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-8 pb-16">
         <Link href={backHref} className="text-sm text-sky-300 hover:text-sky-200">

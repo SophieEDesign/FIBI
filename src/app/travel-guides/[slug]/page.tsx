@@ -1,3 +1,4 @@
+import { jsonLdHtml } from '@/lib/json-ld'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import TravelGuideView from '@/components/guides/TravelGuideView'
@@ -162,16 +163,16 @@ export default async function TravelGuidePage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={jsonLdHtml(jsonLd)}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={jsonLdHtml(breadcrumbLd)}
       />
       {destinationLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(destinationLd) }}
+          dangerouslySetInnerHTML={jsonLdHtml(destinationLd)}
         />
       )}
       <TravelGuideView

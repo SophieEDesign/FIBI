@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addGuestSave, getGuestSaves } from '@/lib/guest-saves'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+import { savedExperienceKind } from '@/lib/saved-items/experience-kind'
 import { toRequestBody } from '@/lib/costing/form'
 import type { CostEstimate, CostEstimateInput } from '@/lib/costing/types'
 import type { CatalogueItem, ExperienceCategory } from '@/lib/discover/types'
@@ -114,7 +115,7 @@ export async function saveCatalogueItem(
       formatted_address: row.formatted_address,
       category: row.category,
       location_status: 'resolved',
-      experience_kind: item.category,
+      experience_kind: savedExperienceKind(item.category),
       official_url: item.officialUrl,
       venue_name: item.venueName || item.title,
       pricing_notes: item.priceNote,
@@ -160,7 +161,7 @@ export async function saveCatalogueItem(
   const base = savedRowFromItem(item, user.id)
   const withExperience = {
     ...base,
-    experience_kind: item.category,
+    experience_kind: savedExperienceKind(item.category),
     official_url: item.officialUrl,
     venue_name: item.venueName || item.title,
     location_confirmed: true,

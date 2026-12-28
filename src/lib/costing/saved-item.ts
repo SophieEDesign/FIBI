@@ -28,15 +28,19 @@ export interface SavedItemSeed {
 /** Nights are only guessed for kinds that are normally overnight. The person can change it. */
 export function defaultNights(kind: string | null | undefined, canonicalDefaultNights?: number | null): number {
   if (canonicalDefaultNights != null && canonicalDefaultNights >= 0) return canonicalDefaultNights
-  if (kind === 'places_to_stay' || kind === 'stay') return 2
+  if (isStayKind(kind)) return 2
   if (kind === 'weekend_break') return 2
   if (kind === 'holiday') return 7
   return 0
 }
 
+function isStayKind(kind: string | null | undefined): boolean {
+  return kind === 'accommodation' || kind === 'places_to_stay' || kind === 'stay'
+}
+
 /** Stay directory records use room/night rates, never admission tickets. */
 export function isStayCostKind(kind: string | null | undefined, experienceType?: string | null): boolean {
-  return experienceType === 'stay' || kind === 'places_to_stay' || kind === 'stay'
+  return experienceType === 'stay' || isStayKind(kind)
 }
 
 /**

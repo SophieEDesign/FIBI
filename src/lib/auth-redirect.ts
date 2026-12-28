@@ -3,6 +3,8 @@
  * Only allow relative same-origin paths (block open redirects).
  */
 
+const REDIRECT_BASE = 'https://fibi.invalid'
+
 export function safeRedirectPath(raw: string | null | undefined): string | null {
   if (!raw) return null
   let path = raw.trim()
@@ -13,6 +15,16 @@ export function safeRedirectPath(raw: string | null | undefined): string | null 
   }
   if (!path.startsWith('/') || path.startsWith('//')) return null
   if (path.includes('://')) return null
+  // Browsers read backslashes as slashes and drop tabs and newlines.
+  if (/[\\\p{Cc}]/u.test(path)) return null
+  try {
+    const resolved = new URL(path, REDIRECT_BASE)
+    if (resolved.origin !== REDIRECT_BASE) return null
+    // Dot segments must not normalise into a protocol-relative path.
+    if (resolved.pathname.startsWith('//')) return null
+  } catch {
+    return null
+  }
   return path
 }
 
@@ -44,4 +56,9 @@ export function setRedirectCookie(path: string): void {
   const safe = safeRedirectPath(path)
   if (!safe) return
   document.cookie = `${REDIRECT_COOKIE}=${encodeURIComponent(safe)}; path=/; max-age=${REDIRECT_COOKIE_MAX_AGE}; samesite=lax`
+}
+
+export function clearRedirectCookie(): void {
+  if (typeof document === 'undefined') return
+  document.cookie = `${REDIRECT_COOKIE}=; path=/; max-age=0; samesite=lax`
 }

@@ -85,7 +85,12 @@ async function finishSignIn(
 
   // Prefer ?next= (OAuth/magic-link) so shared URLs survive even if the cookie is missing
   const redirectCookie = request.cookies.get(REDIRECT_COOKIE)?.value
-  const fromCookie = redirectCookie ? decodeURIComponent(redirectCookie) : null
+  let fromCookie: string | null = null
+  try {
+    fromCookie = redirectCookie ? decodeURIComponent(redirectCookie) : null
+  } catch {
+    fromCookie = null
+  }
   const safePath = safeRedirectPath(nextParam) || safeRedirectPath(fromCookie)
 
   const redirectUrl = new URL(safePath || '/app', origin)

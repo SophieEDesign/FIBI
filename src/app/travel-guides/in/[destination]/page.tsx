@@ -1,3 +1,4 @@
+import { jsonLdHtml } from '@/lib/json-ld'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -79,7 +80,7 @@ export default async function DestinationGuidesPage({
     <div className="bg-aurora">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={jsonLdHtml(breadcrumbLd)}
       />
       <section className="max-w-[1120px] mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-16">
         <nav className="text-sm text-guide-muted mb-4" aria-label="Breadcrumb">

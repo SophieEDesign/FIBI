@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { sendInviteEmail } from '@/lib/email-templates'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+import { ensureShareLink } from '@/lib/itinerary-share-link'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,39 +64,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Itinerary not found' }, { status: 404 })
     }
 
-    // Get or create share token (with share_type)
-    const { data: existingShare, error: shareCheckError } = await supabase
-      .from('itinerary_shares')
-      .select('id, share_token')
-      .eq('itinerary_id', itinerary_id)
-      .is('revoked_at', null)
-      .maybeSingle()
-
-    let shareToken: string
-    if (!shareCheckError && existingShare) {
-      shareToken = existingShare.share_token
-      await supabase
-        .from('itinerary_shares')
-        .update({ share_type })
-        .eq('id', existingShare.id)
-    } else {
-      const { randomBytes } = await import('crypto')
-      const tokenBytes = randomBytes(32)
-      shareToken = tokenBytes.toString('hex')
-
-      const { error: shareError } = await supabase
-        .from('itinerary_shares')
-        .insert({
-          itinerary_id,
-          share_token: shareToken,
-          share_type,
-        })
-
-      if (shareError) {
-        console.error('Error creating share token:', shareError)
-        return NextResponse.json({ error: 'Failed to create share token' }, { status: 500 })
-      }
+    const link = await ensureShareLink(supabase, itinerary_id, share_type)
+    if (!link) {
+      return NextResponse.json({ error: 'Failed to create share token' }, { status: 500 })
     }
+    const shareToken = link.token
 
     // For collaborate, add recipient as invited collaborator
     if (share_type === 'collaborate') {
@@ -147,6 +120,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: true,
         message: 'Invite email sent successfully',
+        share_token: shareToken,
+        share_url: shareUrl,
       })
     } catch (emailError: any) {
       console.error('Error sending invite email:', emailError)

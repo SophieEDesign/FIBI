@@ -75,7 +75,7 @@ export default function ClaimBoardPanel({ slug }: { slug: string }) {
         </button>
       </div>
       <p className="text-xs text-mist-muted leading-relaxed">
-        Claiming lets you edit this board and choose whether your name appears on it.
+        Tell us this board is yours. We can add your name to it and talk through any changes.
         We&apos;ll write to you before anything changes.
       </p>
 

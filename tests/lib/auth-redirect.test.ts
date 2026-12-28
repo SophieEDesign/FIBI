@@ -16,3 +16,16 @@ describe('publicAuthHref', () => {
     expect(publicAuthHref('/signup', null)).toBe('/signup')
   })
 })
+
+describe('safeRedirectPath', () => {
+  it('keeps ordinary in-app paths', () => {
+    expect(safeRedirectPath('/app/calendar?trip=1')).toBe('/app/calendar?trip=1')
+    expect(safeRedirectPath('%2Fadd')).toBe('/add')
+  })
+
+  it('rejects paths that would leave the site', () => {
+    for (const path of ['https://example.com', '//example.com', '/\\example.com', '/\t/example.com', '/a/..//example.com', 'app']) {
+      expect(safeRedirectPath(path)).toBeNull()
+    }
+  })
+})

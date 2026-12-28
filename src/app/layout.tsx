@@ -1,3 +1,4 @@
+import { jsonLdHtml } from '@/lib/json-ld'
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { GeistSans } from "geist/font/sans";
@@ -149,7 +150,7 @@ export default function RootLayout({
       <body className={`${GeistSans.variable} ${GeistMono.variable} ${GeistSans.className}`}>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          dangerouslySetInnerHTML={jsonLdHtml(structuredData)}
         />
         {children}
         <CookieConsentBar />

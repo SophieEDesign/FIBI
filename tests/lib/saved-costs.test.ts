@@ -54,7 +54,9 @@ describe('saved item cost seed', () => {
     expect(seedForSavedItem(durdleDoor, null).roadMiles).toBeNull()
   })
 
-  it('assumes nights only for weekend breaks and holidays', () => {
+  it('assumes nights for stays, weekend breaks and holidays', () => {
+    expect(defaultNights('accommodation')).toBe(2)
+    expect(seedForSavedItem({ ...durdleDoor, experience_kind: 'accommodation' }, profile).input.nights).toBe(2)
     expect(defaultNights('day_out')).toBe(0)
     expect(defaultNights('weekend_break')).toBe(2)
     expect(defaultNights('holiday')).toBe(7)

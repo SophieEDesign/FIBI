@@ -7,7 +7,7 @@ import { getSiteUrl } from '@/lib/utils'
 import Link from 'next/link'
 import SocialAuthButtons from '@/components/SocialAuthButtons'
 import { mergeGuestSavesToAccount } from '@/lib/guest-saves'
-import { safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
+import { clearRedirectCookie, safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
 type ViewMode = 'login' | 'forgot-password' | 'magic-link'
@@ -85,6 +85,7 @@ export default function LoginClient() {
         if (!isMounted) return
 
         if (session && !isAnonymousUser(session.user)) {
+          clearRedirectCookie()
           router.replace(redirectParam || '/app')
         } else {
           setCheckingAuth(false)
@@ -214,6 +215,7 @@ export default function LoginClient() {
           await mergeGuestSavesToAccount(data.user.id, supabase)
         }
 
+        clearRedirectCookie()
         router.push(redirectParam || '/app')
       }
     } catch (err: unknown) {

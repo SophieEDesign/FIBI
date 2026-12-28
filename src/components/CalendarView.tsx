@@ -87,6 +87,7 @@ export default function CalendarView({
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
   const [existingShareType, setExistingShareType] = useState<'copy' | 'collaborate'>('copy')
+  const [replacesCopyLink, setReplacesCopyLink] = useState(false)
   const [showCollectionSettings, setShowCollectionSettings] = useState(false)
   const [shareCostsVisible, setShareCostsVisible] = useState(false)
   const [savingShareCosts, setSavingShareCosts] = useState(false)
@@ -515,6 +516,7 @@ export default function CalendarView({
       return
     }
     setShareStep('choose')
+    setReplacesCopyLink(Boolean(shareUrl) && existingShareType === 'copy')
     setShareUrl(null)
     setShareToken(null)
     setShareType(initialType)
@@ -631,6 +633,7 @@ export default function CalendarView({
       }
       setShareUrl(data.share_url)
       setShareToken(data.share_token)
+      setExistingShareType(shareType)
       setShareStep('link')
     } catch (error: any) {
       console.error('Error sharing itinerary:', error)
@@ -2487,6 +2490,11 @@ export default function CalendarView({
                         </div>
                       </label>
                     </div>
+                    {replacesCopyLink && shareType === 'collaborate' && (
+                      <p className="text-xs text-gray-600">
+                        This makes a new link. Your earlier copy link will stop working, so only the people you invite can join.
+                      </p>
+                    )}
                     <button
                       onClick={handleShareContinue}
                       disabled={loadingShare}
@@ -2742,6 +2750,10 @@ export default function CalendarView({
                             throw new Error(data.error || 'Failed to send invite')
                           }
 
+                          if (data.share_url && data.share_token) {
+                            setShareUrl(data.share_url)
+                            setShareToken(data.share_token)
+                          }
                           setInviteSent(true)
                           setInviteEmail('')
                           setInviteName('')

@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { deriveLocationStatus } from '@/lib/location-status'
+import { savedExperienceKind } from '@/lib/saved-items/experience-kind'
 
 export const GUEST_SAVES_KEY = 'fibi_guest_saves'
 export const GUEST_PENDING_BOARD_KEY = 'fibi_guest_pending_board'
@@ -190,7 +191,7 @@ export async function mergeGuestSavesToAccount(
 
   const fullRows = saves.map((s, index) => ({
     ...baseRows[index],
-    experience_kind: s.experience_kind ?? null,
+    experience_kind: savedExperienceKind(s.experience_kind),
     official_url: s.official_url ?? null,
     venue_name: s.venue_name ?? null,
     pricing_notes: s.pricing_notes ?? null,
@@ -222,6 +223,10 @@ export async function mergeGuestSavesToAccount(
 
   if (error) {
     console.error('mergeGuestSavesToAccount:', error)
+    if (itineraryId) {
+      // The guest saves stay queued, so drop this board rather than create another on retry.
+      await supabase.from('itineraries').delete().eq('id', itineraryId).eq('user_id', userId)
+    }
     return { merged: 0, error: error.message }
   }
 

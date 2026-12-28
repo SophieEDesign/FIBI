@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
-import { randomBytes } from 'crypto'
+import { ensureShareLink } from '@/lib/itinerary-share-link'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
 export const dynamic = 'force-dynamic'
@@ -74,48 +74,12 @@ export async function POST(request: NextRequest) {
       }, { status: 404 })
     }
 
-    // Check if a share token already exists for this itinerary
-    const { data: existingShare, error: shareCheckError } = await supabase
-      .from('itinerary_shares')
-      .select('id, share_token')
-      .eq('itinerary_id', itinerary_id)
-      .is('revoked_at', null)
-      .maybeSingle()
-
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ||
       request.headers.get('origin') ||
       (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
 
-    if (!shareCheckError && existingShare) {
-      // Optionally update share_type so the link reflects the latest choice
-      await supabase
-        .from('itinerary_shares')
-        .update({ share_type })
-        .eq('id', existingShare.id)
-      return NextResponse.json({
-        share_token: existingShare.share_token,
-        share_url: `${baseUrl}/share/itinerary/${existingShare.share_token}`,
-        share_type,
-      })
-    }
-
-    // Generate a secure, non-guessable token (32 bytes = 64 hex characters)
-    const tokenBytes = randomBytes(32)
-    const share_token = tokenBytes.toString('hex')
-
-    // Create the share record with share_type
-    const { data: share, error: shareError } = await supabase
-      .from('itinerary_shares')
-      .insert({
-        itinerary_id,
-        share_token,
-        share_type,
-      })
-      .select('share_token')
-      .single()
-
-    if (shareError || !share) {
-      console.error('Error creating share token:', shareError)
+    const link = await ensureShareLink(supabase, itinerary_id, share_type)
+    if (!link) {
       return NextResponse.json({ error: 'Failed to create share token' }, { status: 500 })
     }
 
@@ -134,10 +98,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const share_url = `${baseUrl}/share/itinerary/${share.share_token}`
+    const share_url = `${baseUrl}/share/itinerary/${link.token}`
 
     return NextResponse.json({
-      share_token: share.share_token,
+      share_token: link.token,
       share_url,
       share_type,
     })

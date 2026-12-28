@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { listExperienceDestinationHubs } from '@/lib/discover/destinations'
-import { listPublishedExperienceSlugs } from '@/lib/experiences/repository'
+import { listApprovedDirectoryBoards, listPublishedExperienceSlugs } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/server'
 import { destinationSlug, guideDestinationKey } from '@/lib/travel-guides'
 import { normalizeSiteUrl } from '@/lib/utils'
@@ -89,22 +89,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
-    const supabase = await createClient()
-    const { data: boards } = await supabase.rpc('list_published_board_slugs')
-
-    if (boards) {
-      for (const board of boards) {
-        if (!board.public_slug) continue
-        entries.push({
-          url: `${baseUrl}/board/${board.public_slug}`,
-          lastModified: board.published_at
-            ? new Date(board.published_at)
-            : new Date(),
-          changeFrequency: 'weekly',
-          priority: 0.7,
-        })
-      }
+    // Unlisted and pending boards are link-only and stay out of the sitemap.
+    const boards = await listApprovedDirectoryBoards()
+    for (const board of boards) {
+      if (!board.public_slug) continue
+      entries.push({
+        url: `${baseUrl}/board/${board.public_slug}`,
+        lastModified: board.published_at
+          ? new Date(board.published_at)
+          : new Date(),
+        changeFrequency: 'weekly',
+        priority: 0.7,
+      })
     }
+
+    const supabase = await createClient()
 
     const { data: guides } = await supabase
       .from('travel_guides')

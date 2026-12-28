@@ -72,6 +72,7 @@ export async function generateMetadata({
     return {
       title: 'Travel board',
       description: 'A shared travel board on FIBI',
+      robots: { index: false, follow: false },
     }
   }
 
@@ -105,6 +106,7 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: `${siteUrl}/board/${slug}` },
+    ...(board.directory_status === 'approved' ? {} : { robots: { index: false, follow: false } }),
     openGraph: {
       title: board.name,
       description,
