@@ -106,6 +106,8 @@ export async function POST(
           longitude: lng,
           formatted_address: item.formatted_address ?? null,
           category: item.category ?? null,
+          event_start_date: item.event_start_date ?? null,
+          event_end_date: item.event_end_date ?? null,
           notes: null,
           trip_position: (item.trip_position as number | null) ?? index,
           liked: false,

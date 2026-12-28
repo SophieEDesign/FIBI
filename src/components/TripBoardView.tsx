@@ -15,6 +15,7 @@ import PublicBoardPlaceCard from '@/components/PublicBoardPlaceCard'
 import { PlansIcon } from '@/components/CalendarView/icons'
 import { detailCard, focusRing, primaryButton, secondaryButton } from '@/components/CalendarView/styles'
 import { formatTripDates } from '@/lib/trip-board-meta'
+import { boardCategoryLabel, boardPlaceTitle, isBoardEventCategory } from '@/lib/board-place-labels'
 import { boardPlaceImageSrc, boardPlaceMapThumb } from '@/lib/board-place-image'
 import { boardCreditLine } from '@/lib/board-credit'
 import { hasFiniteCoords } from '@/lib/board-place-coords'
@@ -54,13 +55,15 @@ function isMappedPlace(item: { latitude: number | null; longitude: number | null
 }
 
 function placeTitle(item: BoardItem): string {
-  return item.title || item.place_name || getHostname(item.url)
+  return boardPlaceTitle(item) || getHostname(item.url)
 }
 
 function categoryLabel(category: string | null | undefined): string | undefined {
-  const value = category?.trim().replace(/_/g, ' ')
-  if (!value || value.toLowerCase() === 'other') return undefined
-  return value.charAt(0).toUpperCase() + value.slice(1)
+  return boardCategoryLabel(category)
+}
+
+function placeDates(item: BoardItem): string | undefined {
+  return formatTripDates(item.event_start_date, item.event_end_date) || undefined
 }
 
 function placeLocationLine(item: BoardItem): string {
@@ -574,6 +577,41 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
             </h2>
             {items.length === 0 ? (
               <p className={`${detailCard} p-6 text-center text-sm text-secondary`}>No places on this board yet.</p>
+            ) : slug === 'hampshire-adventures' ? (
+              <div className="space-y-8">
+                {(
+                  [
+                    ['Days out', plan.items.filter((item) => !isBoardEventCategory(item.category))],
+                    ['Events', plan.items.filter((item) => isBoardEventCategory(item.category))],
+                  ] as const
+                ).map(([heading, group]) =>
+                  group.length === 0 ? null : (
+                    <div key={heading}>
+                      <h2 className="mb-3 text-[15px] font-medium">{heading}</h2>
+                      <ul className="grid grid-cols-2 content-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-4">
+                        {group.map((item) => (
+                          <PublicBoardPlaceCard
+                            key={item.id}
+                            id={item.id}
+                            title={placeTitle(item)}
+                            location={placeLocationLine(item)}
+                            dates={placeDates(item)}
+                            blurb={item.description?.trim() || undefined}
+                            category={categoryLabel(item.category)}
+                            imageSrc={boardPlaceImageSrc(item)}
+                            mapThumb={mapThumbs.get(item.id)}
+                            url={item.url}
+                            experienceSlug={item.experience_slug}
+                            directionsUrl={directionsUrl(item)}
+                            number={stopNumberById.get(item.id)}
+                            onShowOnMap={isMappedPlace(item) ? () => focusStopOnMap(item) : undefined}
+                          />
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                )}
+              </div>
             ) : (
               <ul className="grid grid-cols-2 content-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:gap-4">
                 {plan.items.map((item) => (
@@ -582,6 +620,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                     id={item.id}
                     title={placeTitle(item)}
                     location={placeLocationLine(item)}
+                    dates={placeDates(item)}
                     blurb={item.description?.trim() || undefined}
                     category={categoryLabel(item.category)}
                     imageSrc={boardPlaceImageSrc(item)}

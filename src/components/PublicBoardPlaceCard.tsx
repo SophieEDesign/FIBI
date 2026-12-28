@@ -13,6 +13,7 @@ type Props = {
   id: string
   title: string
   location: string
+  dates?: string
   blurb?: string
   category?: string
   imageSrc: string
@@ -28,6 +29,7 @@ export default function PublicBoardPlaceCard({
   id,
   title,
   location,
+  dates,
   blurb,
   category,
   imageSrc,
@@ -119,6 +121,7 @@ export default function PublicBoardPlaceCard({
             )}
           </h3>
           {location ? <p className="mt-0.5 line-clamp-2 text-sm text-secondary">{location}</p> : null}
+          {dates ? <p className="mt-0.5 text-sm text-secondary">{dates}</p> : null}
           {blurb ? <p className="mt-2 line-clamp-2 text-sm leading-snug text-secondary">{blurb}</p> : null}
         </div>
         <div className="flex flex-col items-start pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">

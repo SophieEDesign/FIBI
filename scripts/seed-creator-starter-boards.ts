@@ -85,7 +85,7 @@ const BOARDS: BoardSeed[] = [
     slug: '48-hours-away-city-breaks',
     name: '48 hours away: weekend city breaks',
     description:
-      'Easy two-day city breaks built around a Friday night escape — walkable neighbourhoods, great coffee, and sunset viewpoints with room for a lie-in.',
+      'Two separate 48-hour ideas. Edinburgh: Dean Village, coffee on Cockburn Street, and sunset from Calton Hill. Lisbon: LX Factory, a quiet miradouro, and Time Out Market.',
     places: [
       place('Dean Village', 'Edinburgh', UK, 'Walk / Outdoors', 'Quiet riverside cottages and stone bridges five minutes from the city centre.'),
       place('The Milkman', 'Edinburgh', UK, 'Coffee / Café', 'Tiny Cockburn Street specialty coffee bar with window seats and pastries.', 'Cockburn Street'),
@@ -113,14 +113,14 @@ const BOARDS: BoardSeed[] = [
     slug: 'london-hidden-gems-brunch-dessert',
     name: 'London hidden gems for brunch and dessert',
     description:
-      'Canalside brunch tables, tucked-away bakeries, and small-batch gelato spots worth crossing London for.',
+      'Canalside brunch, Borough Market doughnuts, small-batch gelato, and ice cream worth crossing London for.',
     places: [
       place('Towpath', 'London', UK, 'Food / Brunch', "Seasonal canalside plates and coffee right on Regent's Canal in De Beauvoir.", 'Cafe, De Beauvoir Crescent'),
-      place('Bageriet', 'London', UK, 'Bakery / Café', 'Tiny Swedish bakery tucked down Rose Street in Covent Garden for cinnamon buns.', 'Rose Street'),
       place('Pavilion Bakery Victoria Park', 'London', UK, 'Bakery / Brunch', 'Lakeside sourdough, cardamom buns, and relaxed weekend brunch in Victoria Park.'),
-      place('Gelupo', 'London', UK, 'Dessert / Food', 'Small-batch Italian gelato and sorbets on Archer Street in Soho.', 'Archer Street'),
-      place('St. JOHN Bakery Druid Street', 'London', UK, 'Bakery / Food', 'Weekend custard doughnuts and bakes under the Bermondsey railway arches.'),
       place('Milk', 'London', UK, 'Food / Brunch', 'Cult South London neighbourhood brunch spot on Bedford Hill in Balham.', 'Bedford Hill, Balham'),
+      place('Bread Ahead', 'London', UK, 'Dessert / Food', 'Borough Market bakery for doughnuts, bread, and a sweet stop after the stalls.', 'Borough Market'),
+      place('Gelupo', 'London', UK, 'Dessert / Food', 'Small-batch Italian gelato and sorbets on Archer Street in Soho.', 'Archer Street'),
+      place('Udderlicious', 'London', UK, 'Dessert / Food', 'Small ice cream shop on Earlham Street in Covent Garden.', 'Earlham Street'),
     ],
   },
   {
@@ -129,12 +129,12 @@ const BOARDS: BoardSeed[] = [
     description:
       'Independent London bakeries, laminated pastries, and weekend brunch spots saved on one easy map.',
     places: [
-      place('Jolene', 'London', UK, 'Bakery / Café', 'Bakery-led seasonal café on Newington Green milling its own grain.', 'Newington Green'),
-      place('Pophams Bakery', 'London', UK, 'Bakery / Café', 'Handmade laminated pastries and bacon maple swirls in Islington and London Fields.', 'Islington'),
+      place('Jolene', 'London', UK, 'Bakery / Café', 'Bakery-led seasonal café on Essex Road, milling its own grain.', 'Essex Road'),
+      place('Patisserie Lisboa', 'London', UK, 'Bakery / Café', 'Portuguese bakery and café on Golborne Road, known for custard tarts.', 'Golborne Road'),
       place('Toad Bakery', 'London', UK, 'Bakery / Café', 'Cult South London viennoiserie and sourdough on Peckham Road in Camberwell.', 'Peckham Road'),
       place('E5 Bakehouse', 'London', UK, 'Bakery / Brunch', 'Railway-arch sourdough bakery, coffee, and weekend brunch in Hackney.', 'Hackney'),
-      place('The Dusty Knuckle Bakery', 'London', UK, 'Bakery / Café', 'Courtyard focaccia sandwiches, morning pastries, and bread in Dalston.', 'Dalston'),
-      place('Buns from Home', 'London', UK, 'Bakery / Café', 'Croissant buns and coffee tucked off Portobello Road in Notting Hill.', 'Portobello Road, Notting Hill'),
+      place('Beigel Bake', 'London', UK, 'Bakery / Café', 'Brick Lane bakery for hot salt beef beigels, open through the night.', 'Brick Lane'),
+      place('The Spence Bakery', 'London', UK, 'Bakery / Café', 'Neighbourhood bakery and café on Stoke Newington Church Street.', 'Stoke Newington Church Street'),
     ],
   },
   {
@@ -201,6 +201,7 @@ type BoardPlan = {
   metadata: Record<string, unknown>
   hero: string | null
   places: PlacePlan[]
+  extras: ExistingItem[]
 }
 
 const IMAGES_DIR = path.resolve(process.cwd(), 'scripts/board-images')
@@ -469,7 +470,7 @@ async function planBoard(
   const skipReason = existing ? await claimedReason(admin, existing) : null
   if (skipReason) {
     console.log(`  skip board: ${skipReason}`)
-    return { seed, existing, skipReason, metadata, hero: null, places: [] }
+    return { seed, existing, skipReason, metadata, hero: null, places: [], extras: [] }
   }
 
   console.log(`  ${existing ? 'update' : 'create'} board ${JSON.stringify(metadata)}`)
@@ -539,7 +540,8 @@ async function planBoard(
 
   const extras = items.filter((item) => !used.has(item.id))
   if (extras.length > 0) {
-    console.log(`  leaving ${extras.length} other place(s) on this board untouched`)
+    console.log(`  remove ${extras.length} place(s) no longer on this starter board`)
+    extras.forEach((item) => console.log(`       ${item.title || item.place_name || item.id}`))
   }
 
   if (places.every((p) => p.coords)) {
@@ -552,7 +554,7 @@ async function planBoard(
     }
   }
 
-  return { seed, existing, skipReason: null, metadata, hero, places }
+  return { seed, existing, skipReason: null, metadata, hero, places, extras }
 }
 
 async function writeBoard(admin: SupabaseClient, plan: BoardPlan, ownerId: string, boardExample: boolean) {
@@ -596,6 +598,14 @@ async function writeBoard(admin: SupabaseClient, plan: BoardPlan, ownerId: strin
       title: p.seed.name,
       place_name: p.seed.name,
     })
+    if (error) throw error
+  }
+
+  if (plan.extras.length > 0) {
+    const { error } = await admin.from('saved_items').delete().in(
+      'id',
+      plan.extras.map((item) => item.id)
+    )
     if (error) throw error
   }
   console.log(`Saved ${plan.seed.slug}`)

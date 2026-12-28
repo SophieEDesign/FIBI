@@ -165,7 +165,7 @@ export default function AdminCollectionsPage() {
               disabled={busy || loading}
               className="rounded-full bg-[#2E9EE8] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
             >
-              {busy ? 'Seeding…' : 'Seed all eight'}
+              {busy ? 'Seeding…' : 'Seed all collections'}
             </button>
           </div>
         </div>

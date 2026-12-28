@@ -3,7 +3,7 @@ import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
 import { hasFiniteCoords } from '@/lib/board-place-coords'
 import { BOARD_PHOTO_CREDITS, boardImagePath, editorialPlaceImageKey } from '@/lib/board-photo-credits'
-import { EDITORIAL_COLLECTIONS } from '@/lib/experiences/editorial-collections'
+import { EDITORIAL_COLLECTIONS, isPastEditorialEvent } from '@/lib/experiences/editorial-collections'
 import { deriveLocationStatus } from '@/lib/location-status'
 
 export const dynamic = 'force-dynamic'
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
  *
  * Body: { slug?: string, seedAll?: boolean }
  * - slug: one of EDITORIAL_COLLECTIONS
- * - seedAll: create/update all eight
+ * - seedAll: create/update every editorial collection
  */
 export async function POST(request: NextRequest) {
   const auth = await requireAdmin(request)
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
 
   const { data: experiences, error: expErr } = await admin
     .from('experiences')
-    .select('id, slug, name, region, city, country, country_code, category, tags, start_date, schedule_type, summary, official_url, latitude, longitude, formatted_address, google_place_id')
+    .select('id, slug, name, region, city, country, country_code, category, tags, start_date, end_date, schedule_type, summary, official_url, latitude, longitude, formatted_address, google_place_id')
     .in('origin_source', ['catalogue_import', 'catalogue_seed', 'editorial'])
     .neq('status', 'archived')
 
@@ -92,8 +92,9 @@ export async function POST(request: NextRequest) {
   const results: Array<Record<string, unknown>> = []
 
   for (const def of defs) {
-    const members = expRows.filter((e) =>
-      def.matches({
+    const members = expRows.filter((e) => {
+      if (isPastEditorialEvent(e)) return false
+      return def.matches({
         slug: e.slug,
         region: e.region,
         city: e.city,
@@ -101,9 +102,10 @@ export async function POST(request: NextRequest) {
         category: e.category,
         tags: e.tags,
         start_date: e.start_date,
+        end_date: e.end_date,
         schedule_type: e.schedule_type,
       })
-    )
+    })
 
     const { data: existing } = await admin
       .from('itineraries')
@@ -212,6 +214,8 @@ export async function POST(request: NextRequest) {
         thumbnail_url: thumbnailFor(member.id, member.slug),
         category: member.category,
         status: 'saved',
+        event_start_date: member.start_date,
+        event_end_date: member.end_date,
         experience_id: member.id,
         experience_match_status: 'linked',
         location_city: member.city,

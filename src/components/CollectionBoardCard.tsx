@@ -14,6 +14,9 @@ const COVER_BY_SLUG: Record<string, string> = {
   'europe-beyond-the-obvious': '/editorial/village.jpg',
   'a-little-time-for-yourself': '/editorial/weekend.jpg',
   'somewhere-completely-different': '/editorial/adventure.jpg',
+  'north-wales-escapes': '/editorial/adventure.jpg',
+  'scotland-escapes': '/editorial/lakes.jpg',
+  'uk-gardens-and-slow-weekends': '/editorial/places/cotswolds-bibury.jpg',
 }
 
 const COVER_FALLBACKS = [
