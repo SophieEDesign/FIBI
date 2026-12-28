@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/useAuth'
 
 const APP_LINKS = [
   { href: '/discover', label: 'Discover' },
+  { href: '/travel-guides', label: 'Guides' },
   { href: '/collections', label: 'For you' },
   { href: '/suggest', label: 'Suggest' },
   { href: '/app', label: 'Saved' },
@@ -54,7 +55,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
           </Link>
 
           {signedIn ? (
-            <nav className="hidden md:flex items-center gap-1" aria-label="Main">
+            <nav className="hidden md:flex items-center gap-0.5 lg:gap-1" aria-label="Main">
               {APP_LINKS.map((link) => {
                 const active =
                   link.href === '/app'
@@ -69,7 +70,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
                     key={link.href}
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`px-4 h-10 inline-flex items-center rounded-full text-sm font-medium transition-colors ${
+                    className={`px-2.5 lg:px-4 h-10 inline-flex items-center whitespace-nowrap rounded-full text-sm font-medium transition-colors ${
                       active ? 'bg-sky-400 text-night-950' : 'text-mist-muted hover:bg-night-800 hover:text-mist'
                     }`}
                   >
@@ -78,6 +79,19 @@ export default function PublicShell({ children }: { children: ReactNode }) {
                 )
               })}
             </nav>
+          ) : null}
+          {signedIn ? (
+            <Link
+              href="/travel-guides"
+              aria-current={publicLinkActive(pathname, '/travel-guides') ? 'page' : undefined}
+              className={`md:hidden px-3.5 h-9 inline-flex items-center rounded-full text-sm font-medium transition-colors ${
+                publicLinkActive(pathname, '/travel-guides')
+                  ? 'bg-sky-400 text-night-950'
+                  : 'text-mist-muted hover:bg-night-800 hover:text-mist'
+              }`}
+            >
+              Guides
+            </Link>
           ) : (
             <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Main">
               {PUBLIC_LINKS.map((link) => {
