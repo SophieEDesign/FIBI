@@ -33,6 +33,7 @@ Required and optional environment variables by context. Never commit secrets; us
 | `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` | Optional | For AI enrichment (title/description). At least one enables the feature. |
 | `GOOGLE_PLACES_API_KEY` | Optional | For Places autocomplete and details (server). |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional | For map display (client). |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional | Overrides the public Google OAuth client ID in `src/lib/google-sign-in.ts`. The Google client needs `https://www.fibi.world` as a JavaScript origin and `https://www.fibi.world/auth/callback` as a redirect URI. Other origins use the Supabase redirect flow. |
 | `TURNSTILE_SECRET_KEY` | Optional | Cloudflare Turnstile (signup). |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional | Turnstile site key (client). |
 | `FACEBOOK_ACCESS_TOKEN` / `INSTAGRAM_ACCESS_TOKEN` | Optional | For oEmbed/metadata on Meta URLs when approved. |
@@ -87,4 +88,4 @@ Add these HTTP referrers for `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and restrict the
 Do not put home postcodes, child ages or cost totals into analytics.
 
 - **Never** use `NEXT_PUBLIC_` for: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `CONFIRM_EMAIL_SECRET`, `EMAIL_UNSUB_SECRET`, `CRON_KEY`, `CRON_SECRET`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_PLACES_API_KEY`, `TURNSTILE_SECRET_KEY`, `VAPID_PRIVATE_KEY`, or any Meta tokens. Those must be server-only.
-- Client-safe (may be `NEXT_PUBLIC_`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
+- Client-safe (may be `NEXT_PUBLIC_`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.

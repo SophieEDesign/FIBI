@@ -1,9 +1,92 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { getSiteUrl } from '@/lib/utils'
 import { safeRedirectPath } from '@/lib/auth-redirect'
+import {
+  createNonce,
+  googleClientId,
+  storeGoogleSignInCookies,
+  usesGoogleButton,
+} from '@/lib/google-sign-in'
+
+const GOOGLE_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
+
+type GoogleIdentity = {
+  initialize: (config: {
+    client_id: string
+    ux_mode: 'redirect'
+    login_uri: string
+    nonce: string
+    auto_select: boolean
+  }) => void
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      type: 'standard'
+      theme: 'outline'
+      size: 'large'
+      text: 'continue_with'
+      shape: 'pill'
+      width: number
+      state?: string
+      click_listener?: () => void
+    }
+  ) => void
+}
+
+type GoogleSession = { identity: GoogleIdentity; nonce: string }
+
+let googleSession: Promise<GoogleSession> | null = null
+
+function loadGoogleIdentity(): Promise<GoogleIdentity> {
+  const read = () =>
+    (window.google as unknown as { accounts?: { id?: GoogleIdentity } } | undefined)?.accounts?.id
+  const existing = read()
+  if (existing) return Promise.resolve(existing)
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script')
+    const fail = () => {
+      script.remove()
+      reject(new Error('Google sign-in did not load'))
+    }
+    const timer = window.setTimeout(fail, 8000)
+    script.src = GOOGLE_SCRIPT_URL
+    script.async = true
+    script.onload = () => {
+      window.clearTimeout(timer)
+      const identity = read()
+      if (identity) resolve(identity)
+      else fail()
+    }
+    script.onerror = () => {
+      window.clearTimeout(timer)
+      fail()
+    }
+    document.head.appendChild(script)
+  })
+}
+
+/** Google asks for initialize to run once per page. */
+function startGoogleSession(clientId: string): Promise<GoogleSession> {
+  googleSession ??= (async () => {
+    const [identity, { nonce, hashedNonce }] = await Promise.all([loadGoogleIdentity(), createNonce()])
+    identity.initialize({
+      client_id: clientId,
+      ux_mode: 'redirect',
+      login_uri: `${window.location.origin}/auth/callback`,
+      nonce: hashedNonce,
+      auto_select: false,
+    })
+    return { identity, nonce }
+  })().catch((err) => {
+    googleSession = null
+    throw err
+  })
+  return googleSession
+}
 
 type SocialAuthButtonsProps = {
   disabled?: boolean
@@ -48,6 +131,54 @@ export default function SocialAuthButtons({
   redirectPath,
 }: SocialAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<'google' | null>(null)
+  const [googleButton, setGoogleButton] = useState<'loading' | 'ready' | 'fallback'>(() =>
+    typeof window !== 'undefined' && !usesGoogleButton(window.location.origin) ? 'fallback' : 'loading'
+  )
+  const containerRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLDivElement>(null)
+  const nextPath = safeRedirectPath(redirectPath ?? null)
+
+  useEffect(() => {
+    const clientId = googleClientId()
+    if (!clientId || !usesGoogleButton(window.location.origin)) {
+      setGoogleButton('fallback')
+      return
+    }
+
+    let cancelled = false
+    let remember: (() => void) | null = null
+    const onPageShow = () => remember?.()
+    window.addEventListener('pageshow', onPageShow)
+    startGoogleSession(clientId)
+      .then(({ identity, nonce }) => {
+        const container = containerRef.current
+        const target = buttonRef.current
+        if (cancelled || !container || !target) return
+        remember = () => storeGoogleSignInCookies(nonce, nextPath)
+        remember()
+        target.replaceChildren()
+        identity.renderButton(target, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          width: Math.max(200, Math.min(400, Math.floor(container.clientWidth))),
+          state: nextPath ?? undefined,
+          click_listener: remember,
+        })
+        setGoogleButton('ready')
+      })
+      .catch((err) => {
+        console.error(err)
+        if (!cancelled) setGoogleButton('fallback')
+      })
+
+    return () => {
+      cancelled = true
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  }, [nextPath])
 
   const signInWithProvider = async (provider: 'google') => {
     setLoadingProvider(provider)
@@ -76,6 +207,23 @@ export default function SocialAuthButtons({
   }
 
   const busy = disabled || loadingProvider !== null
+
+  if (googleButton !== 'fallback') {
+    return (
+      <div
+        ref={containerRef}
+        className={`flex min-h-10 w-full items-center justify-center ${busy ? 'pointer-events-none opacity-50' : ''}`}
+        style={{ colorScheme: 'light' }}
+        aria-busy={googleButton === 'loading'}
+        inert={busy || undefined}
+      >
+        {googleButton === 'loading' && (
+          <span className="text-sm text-gray-500">Loading Google…</span>
+        )}
+        <div ref={buttonRef} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3">

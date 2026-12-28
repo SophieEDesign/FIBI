@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import type { User } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   applyCookiesToResponse,
@@ -6,6 +7,12 @@ import {
   type CookieToSet,
 } from '@/lib/supabase/cookies'
 import { REDIRECT_COOKIE, safeRedirectPath } from '@/lib/auth-redirect'
+import {
+  GOOGLE_COOKIE_PATH,
+  GOOGLE_NEXT_COOKIE,
+  GOOGLE_NONCE_COOKIE,
+  isExpectedGoogleCredential,
+} from '@/lib/google-sign-in'
 
 /**
  * Prefer the request URL origin (www.fibi.world vs fibi.world).
@@ -24,6 +31,61 @@ function getRedirectOrigin(request: NextRequest): string {
   }
 
   return origin.replace(/\/+$/, '')
+}
+
+function createCallbackClient(request: NextRequest, supabaseUrl: string, supabaseKey: string) {
+  // Collect session cookies so we can attach them to the redirect response.
+  // Returning NextResponse.redirect() after cookies().set() can drop the session.
+  const pendingCookies: CookieToSet[] = []
+  let pendingHeaders: Record<string, string> = {}
+
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: requestCookieMethods(request, (cookiesToSet, headers) => {
+      pendingCookies.push(...cookiesToSet)
+      pendingHeaders = headers
+    }),
+  })
+
+  const withSession = (res: NextResponse) => {
+    applyCookiesToResponse(res, pendingCookies, pendingHeaders)
+    return res
+  }
+
+  return { supabase, withSession }
+}
+
+async function finishSignIn(
+  request: NextRequest,
+  { supabase, withSession }: ReturnType<typeof createCallbackClient>,
+  user: User,
+  origin: string,
+  nextParam: string | null,
+  status = 307
+): Promise<NextResponse> {
+  // OAuth / magic-link emails are already verified by the provider
+  if (user?.email_confirmed_at || user?.app_metadata?.provider) {
+    const now = new Date().toISOString()
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update({ email_verified_at: now, updated_at: now })
+      .eq('id', user.id)
+      .is('email_verified_at', null)
+    if (profileError) {
+      console.error('Auth callback profile verify update failed:', profileError.message)
+    }
+  }
+
+  // Prefer ?next= (OAuth/magic-link) so shared URLs survive even if the cookie is missing
+  const redirectCookie = request.cookies.get(REDIRECT_COOKIE)?.value
+  const fromCookie = redirectCookie ? decodeURIComponent(redirectCookie) : null
+  const safePath = safeRedirectPath(nextParam) || safeRedirectPath(fromCookie)
+
+  const redirectUrl = new URL(safePath || '/app', origin)
+  if (!safePath) redirectUrl.searchParams.set('confirmed', 'true')
+
+  const res = withSession(NextResponse.redirect(redirectUrl, status))
+  res.cookies.set(REDIRECT_COOKIE, '', { path: '/', maxAge: 0 })
+  return res
 }
 
 export async function GET(request: NextRequest) {
@@ -61,55 +123,15 @@ export async function GET(request: NextRequest) {
   }
 
   if (code) {
-    // Collect session cookies so we can attach them to the redirect response.
-    // Returning NextResponse.redirect() after cookies().set() can drop the session.
-    const pendingCookies: CookieToSet[] = []
-
-    let pendingHeaders: Record<string, string> = {}
-
-    const supabase = createServerClient(supabaseUrl, supabaseKey, {
-      cookies: requestCookieMethods(request, (cookiesToSet, headers) => {
-        pendingCookies.push(...cookiesToSet)
-        pendingHeaders = headers
-      }),
-    })
-
-    const { error, data } = await supabase.auth.exchangeCodeForSession(code)
+    const client = createCallbackClient(request, supabaseUrl, supabaseKey)
+    const { error, data } = await client.supabase.auth.exchangeCodeForSession(code)
 
     if (!error && data.session) {
       if (type === 'recovery') {
         const resetUrl = new URL('/reset-password', origin)
-        const res = NextResponse.redirect(resetUrl)
-        applyCookiesToResponse(res, pendingCookies, pendingHeaders)
-        return res
+        return client.withSession(NextResponse.redirect(resetUrl))
       }
-
-      // OAuth / magic-link emails are already verified by the provider
-      const user = data.session.user
-      if (user?.email_confirmed_at || user?.app_metadata?.provider) {
-        const now = new Date().toISOString()
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .update({ email_verified_at: now, updated_at: now })
-          .eq('id', user.id)
-          .is('email_verified_at', null)
-        if (profileError) {
-          console.error('Auth callback profile verify update failed:', profileError.message)
-        }
-      }
-
-      // Prefer ?next= (OAuth/magic-link) so shared URLs survive even if the cookie is missing
-      const redirectCookie = request.cookies.get(REDIRECT_COOKIE)?.value
-      const fromCookie = redirectCookie ? decodeURIComponent(redirectCookie) : null
-      const safePath = safeRedirectPath(nextParam) || safeRedirectPath(fromCookie)
-
-      const redirectUrl = new URL(safePath || '/app', origin)
-      if (!safePath) redirectUrl.searchParams.set('confirmed', 'true')
-
-      const res = NextResponse.redirect(redirectUrl)
-      applyCookiesToResponse(res, pendingCookies, pendingHeaders)
-      res.cookies.set(REDIRECT_COOKIE, '', { path: '/', maxAge: 0 })
-      return res
+      return finishSignIn(request, client, data.session.user, origin, nextParam)
     }
 
     console.error('Auth callback exchange failed:', error?.message || 'no session')
@@ -122,4 +144,71 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(loginFallback())
+}
+
+/** Google's sign-in button posts an ID token here in redirect mode. */
+export async function POST(request: NextRequest) {
+  const origin = getRedirectOrigin(request)
+  const form = await request.formData().catch(() => null)
+  const field = (name: string) => {
+    const value = form?.get(name)
+    return typeof value === 'string' ? value : ''
+  }
+
+  const nextParam =
+    safeRedirectPath(field('state')) || safeRedirectPath(request.cookies.get(GOOGLE_NEXT_COOKIE)?.value)
+
+  const done = (res: NextResponse) => {
+    const secure = request.nextUrl.protocol === 'https:'
+    for (const name of [GOOGLE_NONCE_COOKIE, GOOGLE_NEXT_COOKIE]) {
+      res.cookies.set(name, '', {
+        path: GOOGLE_COOKIE_PATH,
+        maxAge: 0,
+        sameSite: secure ? 'none' : 'lax',
+        secure,
+      })
+    }
+    return res
+  }
+
+  const fail = (error: string, description?: string) => {
+    const loginUrl = new URL('/login', origin)
+    if (nextParam) loginUrl.searchParams.set('redirect', nextParam)
+    loginUrl.searchParams.set('error', error)
+    if (description) loginUrl.searchParams.set('error_description', description)
+    return done(NextResponse.redirect(loginUrl, 303))
+  }
+
+  const googleError = field('error')
+  if (googleError) return fail(googleError === 'access_denied' ? 'access_denied' : 'auth_failed')
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!supabaseUrl || !supabaseKey) return fail('auth_failed', 'Auth is not configured')
+
+  const token = field('credential') || field('id_token')
+  const nonce = request.cookies.get(GOOGLE_NONCE_COOKIE)?.value
+  const csrfBody = field('g_csrf_token')
+  const csrfCookie = request.cookies.get('g_csrf_token')?.value
+  // Some browsers drop Google's CSRF cookie on this cross-site post; the nonce still binds the request.
+  const csrfMismatch = Boolean(csrfBody && csrfCookie && csrfBody !== csrfCookie)
+
+  if (csrfMismatch || !(await isExpectedGoogleCredential(token, nonce))) {
+    console.error('Google sign-in callback rejected: missing or mismatched nonce')
+    return fail('auth_failed')
+  }
+
+  const client = createCallbackClient(request, supabaseUrl, supabaseKey)
+  const { error, data } = await client.supabase.auth.signInWithIdToken({
+    provider: 'google',
+    token,
+    nonce,
+  })
+
+  if (error || !data.session) {
+    console.error('Google sign-in failed:', error?.message || 'no session')
+    return fail('auth_failed', error?.message)
+  }
+
+  return done(await finishSignIn(request, client, data.session.user, origin, nextParam, 303))
 }
