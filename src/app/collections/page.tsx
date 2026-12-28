@@ -9,6 +9,9 @@ import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
+/** Boards shown before the shortlist. Six fills whole rows at two and three columns. */
+const LEAD_BOARD_COUNT = 6
+
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'For you',
@@ -26,8 +29,18 @@ export default async function CollectionsPage() {
 
   const [boards, feed] = await Promise.all([
     listApprovedDirectoryBoards(),
-    buildForYouFeed(supabase, user?.id ?? null),
+    user ? buildForYouFeed(supabase, user.id) : null,
   ])
+
+  const shortlist = feed?.personalised && feed.items.length > 0 ? feed : null
+  const leadBoards = shortlist ? boards.slice(0, LEAD_BOARD_COUNT) : boards
+  const moreBoards = shortlist ? boards.slice(LEAD_BOARD_COUNT) : []
+
+  const intro = shortlist
+    ? 'Ready-made boards you can add to your plans, plus a few places chosen from what you have saved.'
+    : user
+      ? 'Ready-made boards you can add to your plans. Save a few places and you will see picks shaped around you here.'
+      : 'Ready-made boards of places worth keeping. Sign in to see picks shaped around you.'
 
   return (
     <div className="bg-aurora">
@@ -38,11 +51,7 @@ export default async function CollectionsPage() {
             <h1 className="mt-2 text-3xl sm:text-5xl font-semibold tracking-tight">
               Planned for you
             </h1>
-            <p className="mt-3 text-base sm:text-lg text-mist-muted leading-relaxed">
-              {user
-                ? 'A shortlist from what you have saved, plus ready-made boards you can add to your plans.'
-                : 'Ready-made boards of places worth keeping. Sign in to see picks shaped around you.'}
-            </p>
+            <p className="mt-3 text-base sm:text-lg text-mist-muted leading-relaxed">{intro}</p>
             <p className="mt-3 text-sm text-mist-faint leading-relaxed">
               Looking for destination reading instead?{' '}
               <Link href="/travel-guides" className="text-sky-300 hover:text-sky-200">
@@ -59,48 +68,7 @@ export default async function CollectionsPage() {
           </Link>
         </div>
 
-        {feed.items.length > 0 ? (
-          <section className="mt-12" aria-label="Chosen for you">
-            <div className="mb-5">
-              <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">
-                {feed.personalised ? 'Chosen for you' : 'A calm shortlist'}
-              </h2>
-              <p className="mt-1.5 text-sm text-mist-muted">{feed.reason}</p>
-            </div>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {feed.items.map((item) => {
-                const cover = coverForExperience(item)
-                return (
-                  <Link
-                    key={item.id}
-                    href={`/discover/${item.slug || item.id}`}
-                    className="group relative flex flex-col overflow-hidden rounded-[22px] border border-night-700 bg-night-800"
-                  >
-                    <div className="relative aspect-[4/5] overflow-hidden bg-night-900">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={cover.src}
-                        alt={cover.alt}
-                        className="absolute inset-0 h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/25 to-transparent" />
-                      <span className="absolute left-3 top-3 inline-flex h-7 items-center rounded-full bg-night-950/55 px-2.5 text-xs font-medium backdrop-blur">
-                        {CATEGORY_LABELS[item.category]}
-                      </span>
-                      <div className="absolute inset-x-0 bottom-0 p-4">
-                        <h3 className="text-[17px] font-semibold leading-snug">{item.title}</h3>
-                        <p className="mt-1 text-sm text-mist-muted">{item.where}</p>
-                      </div>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        <section className="mt-14" aria-label="Ready-made boards">
+        <section className="mt-12" aria-label="Ready-made boards">
           <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">
             Ready-made boards
           </h2>
@@ -126,12 +94,66 @@ export default async function CollectionsPage() {
             </div>
           ) : (
             <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {boards.map((board) => (
+              {leadBoards.map((board) => (
                 <CollectionBoardCard key={board.id} board={board} />
               ))}
             </div>
           )}
         </section>
+
+        {shortlist ? (
+          <section className="mt-14" aria-label="Chosen for you">
+            <div className="mb-5">
+              <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">
+                Chosen for you
+              </h2>
+              <p className="mt-1.5 text-sm text-mist-muted">{shortlist.reason}</p>
+            </div>
+            <div className="-mx-5 sm:-mx-8 flex gap-4 overflow-x-auto snap-x scroll-px-5 sm:scroll-px-8 px-5 sm:px-8 pb-3 [scrollbar-width:thin]">
+              {shortlist.items.map((item) => {
+                const cover = coverForExperience(item)
+                return (
+                  <Link
+                    key={item.id}
+                    href={`/discover/${item.slug || item.id}`}
+                    className="group relative block shrink-0 snap-start overflow-hidden rounded-[20px] border border-night-700 bg-night-900 h-[220px] w-[168px] sm:h-[240px] sm:w-[190px] hover:border-sky-400/50 transition-colors"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={cover.src}
+                      alt={cover.alt}
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-night-950 via-night-950/25 to-transparent" />
+                    <span className="absolute left-2.5 top-2.5 inline-flex h-6 items-center rounded-full bg-night-950/55 px-2 text-[11px] font-medium backdrop-blur">
+                      {CATEGORY_LABELS[item.category]}
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 p-3">
+                      <h3 className="text-[15px] font-semibold leading-snug line-clamp-2">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-mist-muted truncate">{item.where}</p>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {moreBoards.length > 0 ? (
+          <section className="mt-14" aria-label="More boards">
+            <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">
+              More boards
+            </h2>
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {moreBoards.map((board) => (
+                <CollectionBoardCard key={board.id} board={board} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </section>
     </div>
   )

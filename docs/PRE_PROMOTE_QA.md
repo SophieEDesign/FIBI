@@ -36,7 +36,7 @@ Run on production once the stabilize deploy is READY:
 1. [ ] Content Studio: import draft → bulk enrich → validate URL → verify price (unknown OK) → publish blocked until readiness
 2. [ ] Places to stay appear under Discover filter / rail; stay costing on a multi-day trip does not double-count undated overnight
 3. [ ] `/discover/in/[slug]` only for hubs with enough published content; thin slugs 404
-4. [ ] For you: signed-out shows editorial shortlist; signed-in with saves shows Chosen for you
+4. [ ] For you: boards come first; signed-out shows boards only; signed-in with saves shows a Chosen for you row after the first six boards
 5. [ ] Share link with costs off stays private; costs on strips journey/fuel
 6. [ ] Marketing generate uses licensed media only
 
