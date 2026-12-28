@@ -1,3 +1,5 @@
+import { parseSeason } from '@/lib/discover/seasons'
+
 /**
  * Starting values for the discovery search form.
  * Kept out of the component file on purpose: server pages spread these, and a value
@@ -21,6 +23,7 @@ export interface DiscoverSearchDefaults {
   family?: string
   adultsOnly?: string
   place?: string
+  season?: string
 }
 
 export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
@@ -43,12 +46,13 @@ export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
 /** Quick filter values read from Discover search params. */
 export function quickFilterDefaults(read: (key: string) => string): Pick<
   DiscoverSearchDefaults,
-  'free' | 'family' | 'adultsOnly' | 'place'
+  'free' | 'family' | 'adultsOnly' | 'place' | 'season'
 > {
   return {
     free: read('free') === '1' ? '1' : '',
     family: read('family') === '1' ? '1' : '',
     adultsOnly: read('adults_only') === '1' ? '1' : '',
     place: read('place'),
+    season: parseSeason(read('season')) ?? '',
   }
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { coverForBoard } from '@/components/CollectionBoardCard'
+import { coverForBoard } from '@/lib/board-cover'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import type { ApprovedDirectoryBoard } from '@/types/database'
 

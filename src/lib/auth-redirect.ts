@@ -35,7 +35,13 @@ export function intendedPathFromLocation(pathname: string, search: string): stri
 }
 
 /** On a public board, send auth back to that board so it is added after sign-in. */
-export function publicAuthHref(target: '/login' | '/signup', pathname: string | null | undefined): string {
+export function publicAuthHref(
+  target: '/login' | '/signup',
+  pathname: string | null | undefined,
+  redirect?: string | null
+): string {
+  const next = safeRedirectPath(redirect)
+  if (next) return `${target}?redirect=${encodeURIComponent(next)}`
   const match = pathname?.match(/^\/board\/([^/]+)\/?$/)
   if (!match) return target
   let slug = match[1]

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { SavedItem } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import VideoEmbedBlock from '@/components/VideoEmbedBlock'
 import TripVideoViewer, { isVideoTypeItem } from '@/components/TripVideoViewer'
 
@@ -49,7 +49,7 @@ export default function VideoFeed({ items, onSelectItem, videoOnly = false, auto
   return (
     <div className={`space-y-8 pb-8 ${videoOnly ? 'min-h-[100vh]' : ''}`}>
       {displayItems.map((item, index) => {
-        const displayTitle = item.title || item.place_name || getHostname(item.url)
+        const displayTitle = displayExperienceTitle(item)
         const isFirstVideoOnly = videoOnly && index === 0
 
         return (

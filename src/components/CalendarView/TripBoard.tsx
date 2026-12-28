@@ -302,8 +302,8 @@ function MoodboardCard({
               onRemoveFromTrip()
             }}
             className={`${iconButton} -mr-2.5 text-secondary hover:text-[color:var(--status-danger-fg)]`}
-            aria-label="Remove from trip"
-            title="Remove from trip"
+            aria-label="Remove from plan"
+            title="Remove from plan"
           >
             <PlansIcon name="close" />
           </button>

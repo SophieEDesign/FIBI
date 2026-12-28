@@ -236,7 +236,7 @@ export default function LandingPage({
               />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src="/editorial/city.jpg" alt="A city skyline at dusk" className="absolute inset-0 w-full h-full object-cover" />
+              <img src="/editorial/pier.jpg" alt="Westminster and the River Thames" className="absolute inset-0 w-full h-full object-cover" />
             )}
             <div className="absolute inset-0 bg-night-950/45" />
             <div className="absolute left-4 bottom-4 sm:left-8 sm:bottom-8 right-4 sm:right-auto max-w-md px-5 py-4 rounded-2xl bg-night-950/70 backdrop-blur-xl border border-white/10">

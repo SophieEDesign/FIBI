@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { SavedItem } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import VideoEmbedBlock from '@/components/VideoEmbedBlock'
 
 const VIDEO_PLATFORMS = ['TikTok', 'YouTube', 'Instagram', 'Facebook']
@@ -71,7 +71,7 @@ export default function TripVideoViewer({ items, initialIndex, onClose }: TripVi
   if (items.length === 0) return null
 
   const item = items[currentIndex]
-  const displayTitle = item.title || item.place_name || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
 
   return (
     <div

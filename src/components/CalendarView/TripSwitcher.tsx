@@ -37,11 +37,11 @@ export default function TripSwitcher({
     <div
       ref={rowRef}
       role="group"
-      aria-label="Your trips"
+      aria-label="Your plans"
       className="relative -mx-1 -my-1 flex items-center gap-2 overflow-x-auto overscroll-x-contain p-1 scrollbar-none"
     >
       <button type="button" onClick={() => onSelect(null)} className={`${chipBase} ${chipIdle}`}>
-        All trips
+        All plans
       </button>
       {itineraries.map((itinerary) => {
         const selected = itinerary.id === selectedId

@@ -1,4 +1,5 @@
 import { EDITORIAL_BOARD_MAPS, EDITORIAL_BOARD_PHOTO_CREDITS } from '@/lib/editorial-board-photo-credits'
+import { REPLACEMENT_COVER_CREDITS } from '@/lib/replacement-cover-credits'
 
 /** Credits for the curated photos on FIBI's starter and editorial boards. Seeded by scripts/seed-*-boards.ts. */
 export type BoardPhotoCredit = {
@@ -14,6 +15,7 @@ const BOARD_IMAGE_PATH = /\/storage\/v1\/object\/public\/screenshots\/[^/]+\/boa
 
 export const BOARD_PHOTO_CREDITS: Record<string, BoardPhotoCredit> = {
   ...EDITORIAL_BOARD_PHOTO_CREDITS,
+  ...REPLACEMENT_COVER_CREDITS,
   "photos/dean-village": {"label": "Dean Village", "author": "Gary Campbell-Hall", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dean_Village,_Edinburgh_(37952869852).jpg", "license": "CC BY 2.0", "licenseUrl": "https://creativecommons.org/licenses/by/2.0"},
   "photos/calton-hill": {"label": "Calton Hill", "author": "Saffron Blaze", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edinburgh_Calton_Hill.jpg", "license": "CC BY 3.0", "licenseUrl": "https://creativecommons.org/licenses/by/3.0"},
   "photos/lx-factory": {"label": "LX Factory", "author": "Philip Mallis", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:%27LXFactory%27_precinct_in_Lisbon,_Portugal_(55121642499).jpg", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"},
@@ -51,10 +53,16 @@ export const BOARD_PHOTO_CREDITS: Record<string, BoardPhotoCredit> = {
   "heroes/cornwall-weekend-st-agnes": {"label": "Wheal Coates (cover)", "author": "Herbythyme", "source": "Wikimedia Commons", "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mine_working_on_N_Cornwall_coast_041.jpg", "license": "CC BY-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"},
 }
 
-function boardImageKey(url: string | null | undefined): string | null {
+const REPLACEMENT_COVER_PATH = /^\/editorial\/boards\/([a-z0-9-]+)\.jpg$/
+
+export function boardImageKey(url: string | null | undefined): string | null {
   if (!url) return null
   try {
-    return new URL(url).pathname.match(BOARD_IMAGE_PATH)?.[1] ?? null
+    const { pathname } = new URL(url, 'https://fibi.invalid')
+    const replacement = pathname.match(REPLACEMENT_COVER_PATH)?.[1]
+    if (replacement) return `covers/${replacement}`
+    if (!/^https?:\/\//i.test(url)) return null
+    return pathname.match(BOARD_IMAGE_PATH)?.[1] ?? null
   } catch {
     return null
   }

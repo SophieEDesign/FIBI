@@ -3,13 +3,17 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { SavedItem, CATEGORIES, Itinerary } from '@/types/database'
-import { cleanDisplayText, displayExperienceTitle, getHostname } from '@/lib/utils'
+import { cleanDisplayText, displayCaption, displayExperienceTitle, getHostname } from '@/lib/utils'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import EmbedPreview from '@/components/EmbedPreview'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
 import SavedPlaceCard from '@/components/SavedPlaceCard'
 import TripBoardCard from '@/components/TripBoardCard'
+import { TRIP_COVER_GRADIENT, tripCoverUrl, tripPlaces } from '@/lib/trip-board-meta'
+import { useBrandTripCovers } from '@/lib/use-brand-trip-covers'
+import { getProxiedImageUrl } from '@/lib/image-proxy'
+import { formatCategoryLabel, withUsedCategories } from '@/lib/category-labels'
 import type { ShareePerson } from '@/components/ShareeAvatars'
 import { Button } from '@/components/ui/Button'
 import FirstRunCard from '@/components/FirstRunCard'
@@ -59,6 +63,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
   const router = useRouter()
   const [userCustomCategories, setUserCustomCategories] = useState<string[]>([])
   const [itineraries, setItineraries] = useState<Itinerary[]>([])
+  const { brandCovers } = useBrandTripCovers(itineraries)
   const [collaboratorsByItinerary, setCollaboratorsByItinerary] = useState<Record<string, ShareePerson[]>>({})
   const [showCalendarModal, setShowCalendarModal] = useState(false)
   const [selectedItemForCalendar, setSelectedItemForCalendar] = useState<SavedItem | null>(null)
@@ -382,7 +387,10 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
     return {
       categoryCounts,
       sortedCategories: sortByPopularity([...CATEGORIES], categoryCounts),
-      sortedUserCustomCategories: sortByPopularity([...userCustomCategories], categoryCounts),
+      sortedUserCustomCategories: sortByPopularity(
+        withUsedCategories(userCustomCategories, Object.keys(categoryCounts), CATEGORIES),
+        categoryCounts
+      ),
     }
   }, [items, userCustomCategories])
 
@@ -724,7 +732,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
               <p className="mt-0.5 text-sm text-secondary">
                 {isIos
                   ? 'Copy the link in TikTok or Instagram, then tap Save an experience and Paste. '
-                  : 'On your phone, tap Share on any post, then Fibi. On a computer, paste a link with Save an experience. '}
+                  : 'On your phone, tap Share on any post, then FIBI. On a computer, paste a link with Save an experience. '}
                 <Link href="/app/how-to" className="font-medium text-sky-700 underline underline-offset-2">
                   Watch how
                 </Link>
@@ -753,15 +761,18 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
             </div>
             <div className="flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-5 md:overflow-visible">
               {itineraries.map((trip) => {
-                const count = items.filter((i) => i.itinerary_id === trip.id).length
+                const places = tripPlaces(trip.id, items)
+                const count = places.length
+                const cover = tripCoverUrl(trip, places, brandCovers)
                 return (
                   <Link
                     key={trip.id}
                     href={`/app/calendar?itinerary_id=${trip.id}`}
-                    className="relative h-[156px] w-[132px] shrink-0 overflow-hidden rounded-2xl bg-sky-600 text-white shadow-soft md:h-[120px] md:w-auto"
+                    className="relative h-[156px] w-[132px] shrink-0 overflow-hidden rounded-2xl bg-indigo-900 text-white shadow-soft md:h-[120px] md:w-auto"
                   >
-                    {trip.cover_image_url && (
-                      <img src={trip.cover_image_url} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+                    {!cover && <div className={`absolute inset-0 ${TRIP_COVER_GRADIENT}`} aria-hidden />}
+                    {cover && (
+                      <img src={getProxiedImageUrl(cover) || cover} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
                     <div className="absolute left-3 right-3 bottom-2.5">
@@ -894,7 +905,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                               : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
                           }`}
                         >
-                          {category} {categoryCounts[category] || 0}
+                          {formatCategoryLabel(category)} {categoryCounts[category] || 0}
                         </button>
                       ))}
                   </div>
@@ -1067,6 +1078,12 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                           items={items}
                           sharees={collaboratorsByItinerary[board.id] ?? []}
                           onOpen={() => openBoard(board.id)}
+                          unusableCovers={brandCovers}
+                          onCheckDates={
+                            board.user_id === user?.id
+                              ? () => router.push(`/app/calendar?itinerary_id=${encodeURIComponent(board.id)}&dates=check`)
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
@@ -1075,7 +1092,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                         href="/app/calendar"
                         className="text-sm font-medium text-accent hover:underline"
                       >
-                        See all trips
+                        See all plans
                       </Link>
                     </p>
                   </>
@@ -1305,7 +1322,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                             : 'bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100'
                         }`}
                       >
-                        {category}
+                        {formatCategoryLabel(category)}
                       </button>
                     ))}
                   </div>
@@ -1406,8 +1423,8 @@ function AddToTripModal({
   const supabase = createClient()
   const alreadyOnTrip = Boolean(item.itinerary_id)
   const removingFromTrip = alreadyOnTrip && !selectedItineraryId
-  const modalTitle = alreadyOnTrip ? 'Change trip' : 'Add to trip'
-  const saveLabel = removingFromTrip ? 'Remove from trip' : 'Save'
+  const modalTitle = alreadyOnTrip ? 'Change plan' : 'Add to plan'
+  const saveLabel = removingFromTrip ? 'Remove from plan' : 'Save'
 
   // Close on backdrop click
   const handleBackdropClick = (e: React.MouseEvent) => {
@@ -1456,7 +1473,7 @@ function AddToTripModal({
       }
     } catch (error) {
       console.error('Error creating trip:', error)
-      alert('Failed to create trip. Please try again.')
+      alert("That plan couldn't be started. Try again.")
     } finally {
       setCreatingItinerary(false)
     }
@@ -1472,7 +1489,7 @@ function AddToTripModal({
     return [field]
   }
   const modalCategories = parseField(item.category)
-  const rawModalSummary = cleanDisplayText([item.description, item.notes].filter(Boolean).join(' '))
+  const rawModalSummary = cleanDisplayText([displayCaption(item.description), item.notes].filter(Boolean).join(' '))
   const modalSummary = rawModalSummary ? rawModalSummary.slice(0, 160) + (rawModalSummary.length > 160 ? '…' : '') : ''
   const getPlatformStyle = (platform: string) => {
     const styles: Record<string, string> = {
@@ -1527,6 +1544,8 @@ function AddToTripModal({
                   thumbnailUrl={item.thumbnail_url}
                   platform={item.platform}
                   displayTitle={displayTitle}
+                  placeName={item.place_name}
+                  category={item.category}
                 />
               )}
               <div className={`absolute bottom-2 left-2 px-2 py-1 rounded text-xs font-medium ${getPlatformStyle(item.platform)}`}>
@@ -1544,7 +1563,7 @@ function AddToTripModal({
                 <div className="flex flex-wrap gap-1.5 items-center">
                   {modalCategories.map((cat, idx) => (
                     <span key={`c-${idx}`} className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-xs">
-                      {cat}
+                      {formatCategoryLabel(cat)}
                     </span>
                   ))}
                   {item.liked && (
@@ -1576,7 +1595,7 @@ function AddToTripModal({
           {/* Trip selector */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Trip
+              Plan
             </label>
             <div className="space-y-2">
               <select
@@ -1584,7 +1603,7 @@ function AddToTripModal({
                 onChange={(e) => onItineraryChange(e.target.value || null)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-gray-900 focus:border-gray-900 bg-white"
               >
-                <option value="">No trip</option>
+                <option value="">No plan</option>
                 {itineraries.map((itinerary) => (
                   <option key={itinerary.id} value={itinerary.id}>
                     {itinerary.name}
@@ -1596,7 +1615,7 @@ function AddToTripModal({
                   onClick={() => setShowCreateItinerary(true)}
                   className="w-full px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  + Start a new trip
+                  + Start a new plan
                 </button>
               ) : (
                 <div className="space-y-2">
@@ -1609,7 +1628,7 @@ function AddToTripModal({
                         handleCreateItinerary()
                       }
                     }}
-                    placeholder="Trip name"
+                    placeholder="Plan name"
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-gray-900 focus:border-gray-900"
                     autoFocus
                   />
@@ -1619,7 +1638,7 @@ function AddToTripModal({
                       disabled={!newItineraryName.trim() || creatingItinerary}
                       className="flex-1 px-4 py-2 text-sm font-medium bg-accent text-white rounded-full hover:bg-accent-hover transition-colors duration-fast disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {creatingItinerary ? 'Creating…' : 'Start trip'}
+                      {creatingItinerary ? 'Creating…' : 'Start plan'}
                     </button>
                     <button
                       onClick={() => {

@@ -1,6 +1,8 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import MapSkeleton from '@/components/MapSkeleton'
+import { boardPlaceTitle } from '@/lib/board-place-labels'
 
 type RouteStop = {
   id: string
@@ -8,6 +10,8 @@ type RouteStop = {
   longitude: number | null
   title?: string | null
   place_name?: string | null
+  url?: string | null
+  description?: string | null
 }
 
 declare global {
@@ -57,6 +61,7 @@ export default function BoardOsmRouteMap({
   const mapRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<any>(null)
   const markersRef = useRef<Map<string, any>>(new Map())
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const el = mapRef.current
@@ -64,6 +69,7 @@ export default function BoardOsmRouteMap({
     let cancelled = false
     let map: any = null
     const markers = markersRef.current
+    setLoading(true)
 
     void loadLeaflet()
       .then((L) => {
@@ -85,7 +91,7 @@ export default function BoardOsmRouteMap({
               lat,
               lng,
               index: index + 1,
-              title: stop.title || stop.place_name || `Stop ${index + 1}`,
+              title: stop.title || stop.place_name || stop.url ? boardPlaceTitle(stop) : `Stop ${index + 1}`,
             }
           })
           .filter(Boolean) as Array<{
@@ -123,9 +129,11 @@ export default function BoardOsmRouteMap({
         } else if (latLngs.length === 1) {
           map.setView(latLngs[0], 13)
         }
+        setLoading(false)
       })
       .catch(() => {
         // Keep the numbered route list if the fallback map cannot load.
+        if (!cancelled) setLoading(false)
       })
 
     return () => {
@@ -149,5 +157,10 @@ export default function BoardOsmRouteMap({
     marker.openPopup()
   }, [focusStopId, stops])
 
-  return <div ref={mapRef} className="relative z-0 w-full h-64 sm:h-80 lg:h-72 bg-night-800" />
+  return (
+    <div className="relative">
+      <div ref={mapRef} className="relative z-0 w-full h-64 sm:h-80 lg:h-72 bg-night-800" />
+      {loading ? <MapSkeleton /> : null}
+    </div>
+  )
 }

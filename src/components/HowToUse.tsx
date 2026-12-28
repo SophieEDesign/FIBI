@@ -1,22 +1,32 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
+import SharingTutorial from '@/components/SharingTutorial'
 import HowToShareGuide from '@/components/HowToShareGuide'
 import { useIsIos } from '@/lib/useIsIos'
 
 export default function HowToUse() {
   const isIos = useIsIos()
+  const [replaying, setReplaying] = useState(false)
   return (
     <div className="min-h-screen bg-white pb-20 md:pb-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
         {/* Header */}
         <div className="mb-8 md:mb-12">
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-            How to use Fibi
+            How to use FIBI
           </h1>
           <p className="text-lg text-gray-600">
             Less scrolling. More living.
           </p>
+          <button
+            type="button"
+            onClick={() => setReplaying(true)}
+            className="mt-5 inline-flex h-11 items-center rounded-full border border-[color:var(--border-default)] bg-white px-5 text-sm font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors"
+          >
+            How FIBI works
+          </button>
         </div>
 
         {/* Main Content */}
@@ -27,7 +37,7 @@ export default function HowToUse() {
               See how sharing works
             </h2>
             <p className="text-gray-600 mb-5 max-w-2xl">
-              From TikTok, Instagram, or Maps — share a place into Fibi and it lands in your list.
+              From TikTok, Instagram, or Maps — share a place into FIBI and it lands in your list.
             </p>
             <HowToShareGuide variant="steps" />
           </section>
@@ -57,7 +67,7 @@ export default function HowToUse() {
                 Your Context, Your Way
               </h3>
               <p className="text-gray-700 leading-relaxed">
-                Save screenshots and locations so you always remember why a place was important. Add screenshots and locations so you remember why you saved it and where it is.
+                Add screenshots and locations so you remember why you saved a place and where it is.
               </p>
             </div>
           </section>
@@ -84,8 +94,8 @@ export default function HowToUse() {
                 </div>
                 <p className="text-gray-700 leading-relaxed ml-16 md:ml-0">
                   {isIos
-                    ? 'On iPhone, copy the link from TikTok or Instagram, open Fibi, and paste it. Fibi pulls through a visual preview.'
-                    : 'On Android, tap Share, then Fibi. The post lands here with a visual preview. On a computer, paste the link.'}
+                    ? 'On iPhone, copy the link from TikTok or Instagram, open FIBI, and paste it. FIBI pulls through a visual preview.'
+                    : 'On Android, tap Share, then FIBI. The post lands here with a visual preview. On a computer, paste the link.'}
                 </p>
                 <div className="mt-4 ml-16 md:ml-0">
                   <Link
@@ -112,7 +122,7 @@ export default function HowToUse() {
                   </h3>
                 </div>
                 <p className="text-gray-700 leading-relaxed ml-16 md:ml-0">
-                  Add a screenshot, custom name, and location to your saved item. Optional: add your own screenshot. Name it and choose a location.
+                  Give your saved place a name, choose a location and add your own screenshot if you like.
                 </p>
               </div>
 
@@ -131,7 +141,7 @@ export default function HowToUse() {
                   </h3>
                 </div>
                 <p className="text-gray-700 leading-relaxed ml-16 md:ml-0">
-                  Access all your saved places, neatly organised in one calm, quiet app. Everything organised in one calm place.
+                  Find all your saved places, neatly organised in one calm place.
                 </p>
                 <div className="mt-4 ml-16 md:ml-0">
                   <Link
@@ -156,7 +166,7 @@ export default function HowToUse() {
                   📍 Map View
                 </h3>
                 <p className="text-gray-700 text-sm leading-relaxed">
-                  See all your saved places on an interactive map to visualize where everything is located.
+                  See all your saved places on an interactive map to visualise where everything is located.
                 </p>
                 <Link
                   href="/app/map"
@@ -167,16 +177,16 @@ export default function HowToUse() {
               </div>
               <div className="bg-gray-50 rounded-lg p-6">
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  📅 Trips
+                  📅 Plans
                 </h3>
                 <p className="text-gray-700 text-sm leading-relaxed">
-                  Keep your trips in one place and plan visits to the places you saved.
+                  Keep your plans in one place and plan visits to the places you saved.
                 </p>
                 <Link
                   href="/app/calendar"
                   className="text-blue-600 hover:text-blue-700 font-medium text-sm mt-3 inline-block"
                 >
-                  Open trips →
+                  Open plans →
                 </Link>
               </div>
               <div className="bg-gray-50 rounded-lg p-6">
@@ -184,7 +194,7 @@ export default function HowToUse() {
                   🏷️ Categories & Status
                 </h3>
                 <p className="text-gray-700 text-sm leading-relaxed">
-                  Organize places with custom categories and track their status (wishlist, visited, etc.).
+                  Organise places with custom categories and track their status (wishlist, visited, etc.).
                 </p>
               </div>
               <div className="bg-gray-50 rounded-lg p-6">
@@ -218,7 +228,7 @@ export default function HowToUse() {
               Ready to get started?
             </h2>
             <p className="text-gray-300 mb-6">
-              Start saving your favorite places now
+              Start saving your favourite places now
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
@@ -237,6 +247,7 @@ export default function HowToUse() {
           </section>
         </div>
       </div>
+      {replaying && <SharingTutorial onClose={() => setReplaying(false)} />}
     </div>
   )
 }

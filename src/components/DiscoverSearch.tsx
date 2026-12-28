@@ -113,6 +113,7 @@ export default function DiscoverSearch({
       {defaults.family ? <input type="hidden" name="family" value={defaults.family} /> : null}
       {defaults.adultsOnly ? <input type="hidden" name="adults_only" value={defaults.adultsOnly} /> : null}
       {defaults.place ? <input type="hidden" name="place" value={defaults.place} /> : null}
+      {defaults.season ? <input type="hidden" name="season" value={defaults.season} /> : null}
       <div className={`grid gap-4 sm:grid-cols-2 ${stacked ? '' : 'lg:grid-cols-6'}`}>
         <div className={`sm:col-span-2 ${lg2}`}>
           <label htmlFor={`${idPrefix}-q`} className={label}>

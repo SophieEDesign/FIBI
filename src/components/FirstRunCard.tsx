@@ -14,8 +14,8 @@ interface FirstRunCardProps {
 type Phone = 'iphone' | 'android'
 
 const STEPS: Record<Phone, string[]> = {
-  iphone: ['In TikTok or Instagram, tap Share, then Copy link.', 'Come back to Fibi and tap Paste.'],
-  android: ['Add Fibi to your home screen from the browser menu.', 'In TikTok or Instagram, tap Share and choose Fibi.'],
+  iphone: ['In TikTok or Instagram, tap Share, then Copy link.', 'Come back to FIBI and tap Paste.'],
+  android: ['Add FIBI to your home screen from the browser menu.', 'In TikTok or Instagram, tap Share and choose FIBI.'],
 }
 
 function looksLikeUrl(value: string): boolean {
@@ -73,11 +73,11 @@ export default function FirstRunCard({ hasTrip }: FirstRunCardProps) {
   }
 
   const checklist = [
-    { done: false, title: 'Save your first place', sub: 'Paste a link or share one to Fibi.', onClick: () => inputRef.current?.focus() },
+    { done: false, title: 'Save your first place', sub: 'Paste a link or share one to FIBI.', onClick: () => inputRef.current?.focus() },
     { done: hasTrip, title: 'Put it in a trip', sub: 'Group places by city or holiday.', href: '/app/calendar' },
     {
       done: isInstalled,
-      title: 'Add Fibi to your home screen',
+      title: 'Add FIBI to your home screen',
       sub: 'It opens like an app and keeps you signed in.',
       onClick: isInstallable ? () => { promptInstall() } : undefined,
       href: isInstallable ? undefined : '/app/how-to',

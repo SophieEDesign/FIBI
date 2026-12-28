@@ -1,10 +1,14 @@
 'use client'
 
+import { useState } from 'react'
 import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import type { Itinerary, SavedItem } from '@/types/database'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import {
   formatTripDates,
+  hasInvertedDates,
+  planTypeLabel,
+  TRIP_COVER_GRADIENT,
   tripCoverUrl,
   tripLocationHint,
   tripPlaces,
@@ -20,6 +24,9 @@ interface TripBoardCardProps {
   costLabel?: string | null
   /** People this plan is shared with (collaborate). */
   sharees?: ShareePerson[]
+  unusableCovers?: ReadonlySet<string>
+  /** Set for the owner only. Opens the date editor. */
+  onCheckDates?: () => void
 }
 
 export default function TripBoardCard({
@@ -28,31 +35,47 @@ export default function TripBoardCard({
   onOpen,
   costLabel = null,
   sharees = [],
+  unusableCovers,
+  onCheckDates,
 }: TripBoardCardProps) {
   const places = tripPlaces(itinerary.id, items)
-  const coverUrl = tripCoverUrl(itinerary, places)
+  const coverUrl = tripCoverUrl(itinerary, places, unusableCovers)
+  const [failedCover, setFailedCover] = useState<string | null>(null)
   const location = tripLocationHint(places)
   const dates = formatTripDates(itinerary.start_date, itinerary.end_date)
   const status = tripStatusMeta(tripStatus(itinerary))
   const placeCount = places.length
-  const proxiedCover = coverUrl ? getProxiedImageUrl(coverUrl) || coverUrl : null
+  const proxiedCover = coverUrl && coverUrl !== failedCover ? getProxiedImageUrl(coverUrl) || coverUrl : null
+  const checkDates = !!onCheckDates && hasInvertedDates(itinerary.start_date, itinerary.end_date)
 
   return (
-    <article className="group overflow-hidden rounded-[22px] border border-[color:var(--border-subtle)] bg-white shadow-soft transition-[box-shadow,transform] duration-base ease-out md:hover:-translate-y-0.5 md:hover:shadow-soft-md">
-      <button type="button" onClick={onOpen} className="flex h-full w-full flex-col text-left">
-        <div className="relative aspect-[4/3] overflow-hidden bg-fibi-brand-soft">
+    <article className="group flex flex-col overflow-hidden rounded-[22px] border border-[color:var(--border-subtle)] bg-white shadow-soft transition-[box-shadow,transform] duration-base ease-out md:hover:-translate-y-0.5 md:hover:shadow-soft-md">
+      <button type="button" onClick={onOpen} className="flex w-full flex-1 flex-col text-left">
+        <div className="relative aspect-[4/3] overflow-hidden bg-indigo-900">
           {proxiedCover ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={proxiedCover}
               alt=""
+              onError={() => setFailedCover(coverUrl)}
               className="absolute inset-0 h-full w-full object-cover transition-transform duration-slow ease-out md:group-hover:scale-[1.03]"
             />
-          ) : null}
+          ) : (
+            <div className={`absolute inset-0 ${TRIP_COVER_GRADIENT}`} aria-hidden />
+          )}
           <div
             className="absolute inset-0 bg-gradient-to-t from-indigo-950/35 via-transparent to-transparent"
             aria-hidden
           />
+          {!proxiedCover && location ? (
+            <span className="absolute inset-x-3 bottom-2.5 flex items-center gap-1 text-xs font-medium text-white">
+              <PinIcon />
+              <span className="truncate">{location}</span>
+            </span>
+          ) : null}
+          <span className="absolute right-2 top-2 rounded-full border border-[color:var(--border-subtle)] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-charcoal shadow-soft backdrop-blur-sm">
+            {planTypeLabel(itinerary)}
+          </span>
           {itinerary.published_at ? (
             <span className="absolute left-2 top-2 rounded-full border border-[color:var(--border-subtle)] bg-white/90 px-2 py-0.5 text-[10px] font-medium text-charcoal shadow-soft backdrop-blur-sm">
               Public
@@ -63,7 +86,7 @@ export default function TripBoardCard({
           <h3 className="truncate text-[15px] font-semibold tracking-[-0.018em] text-charcoal sm:text-base">
             {itinerary.name}
           </h3>
-          {location && (
+          {proxiedCover && location && (
             <p className="flex items-center gap-1 truncate text-xs text-[color:var(--text-tertiary)]">
               <PinIcon />
               <span className="truncate">{location}</span>
@@ -91,6 +114,17 @@ export default function TripBoardCard({
           ) : null}
         </div>
       </button>
+      {checkDates ? (
+        <div className="-mt-1 px-3.5 pb-3 sm:px-4">
+          <button
+            type="button"
+            onClick={onCheckDates}
+            className="rounded-full bg-[color:var(--status-warn-bg)] px-2.5 py-1 text-[11px] font-medium text-[color:var(--status-warn-fg)] hover:underline sm:text-xs"
+          >
+            Check dates
+          </button>
+        </div>
+      ) : null}
     </article>
   )
 }

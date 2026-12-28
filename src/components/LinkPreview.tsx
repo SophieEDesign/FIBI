@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { detectPlatform, isMobileDevice } from '@/lib/utils'
+import PreviewFallback from '@/components/PreviewFallback'
+import { detectPlatform, displayCaption, isMobileDevice } from '@/lib/utils'
 import { sanitizeOembedHtml } from '@/lib/sanitize-oembed'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 
@@ -13,6 +14,7 @@ interface LinkPreviewProps {
   platform?: string | null
   onImageLoad?: () => void
   hideLabel?: boolean
+  placeName?: string | null
 }
 
 interface OEmbedData {
@@ -23,7 +25,8 @@ interface OEmbedData {
   provider_name?: string | null
 }
 
-export default function LinkPreview({ url, ogImage, screenshotUrl, description, platform: platformProp, onImageLoad, hideLabel = false }: LinkPreviewProps) {
+export default function LinkPreview({ url, ogImage, screenshotUrl, description: storedDescription, platform: platformProp, onImageLoad, hideLabel = false, placeName }: LinkPreviewProps) {
+  const description = displayCaption(storedDescription)
   const [oembedData, setOembedData] = useState<OEmbedData | null>(null)
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -36,7 +39,6 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
   // Use provided platform if available, otherwise detect from URL
   const platform = platformProp || detectPlatform(url)
   const isTikTok = platform === 'TikTok'
-  const isInstagram = platform === 'Instagram'
   const isYouTube = platform === 'YouTube'
   const isFacebook = platform === 'Facebook'
   const isTwitter = platform === 'Twitter'
@@ -159,6 +161,38 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
     ? `Preview from ${platform}`
     : 'Preview'
 
+  const fallback = (
+    <div className="w-full bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
+      {!hideLabel && (
+        <div className="px-3 py-2 bg-gray-100 border-b border-gray-200">
+          <p className="text-xs text-gray-600">{previewLabel}</p>
+        </div>
+      )}
+      <div className="relative h-48 w-full">
+        <PreviewFallback url={url} label={placeName} />
+      </div>
+      {description && (
+        <div className="px-3 py-2 bg-gray-50 border-t border-gray-200">
+          <p className="text-xs text-gray-500 mb-1">Post caption:</p>
+          <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">{description}</p>
+        </div>
+      )}
+      <div className="px-3 py-2 bg-white border-t border-gray-200">
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900 underline"
+        >
+          View original
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  )
+
   // Render oEmbed HTML (TikTok, Instagram, YouTube return embeddable HTML)
   // Only on desktop - mobile always uses static preview
   // Only show HTML embed if we don't have any image preview available
@@ -211,38 +245,7 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
         return null // Will be handled by next render cycle
       }
       // If no image available, show placeholder with link - always show something
-      return (
-        <div className="w-full bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
-          {!hideLabel && (
-            <div className="px-3 py-2 bg-gray-100 border-b border-gray-200">
-              <p className="text-xs text-gray-600">{previewLabel}</p>
-            </div>
-          )}
-          <div className="p-8 text-center">
-            <div className="text-gray-400 text-4xl mb-3">
-              {isTikTok ? '🎵' : isInstagram ? '📷' : isYouTube ? '▶️' : '🔗'}
-            </div>
-            <p className="text-sm text-gray-600 mb-3">No preview available</p>
-            {description && (
-              <div className="mb-4 text-left">
-                <p className="text-xs text-gray-500 mb-1">Post caption:</p>
-                <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">{description}</p>
-              </div>
-            )}
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900 underline"
-            >
-              View original content
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </a>
-          </div>
-        </div>
-      )
+      return fallback
     }
 
     return (
@@ -296,7 +299,7 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
             rel="noopener noreferrer"
             className="text-sm text-gray-700 hover:text-gray-900 underline flex items-center gap-1"
           >
-            View original content
+            View original
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
             </svg>
@@ -309,38 +312,7 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
   // On mobile, if we have oEmbed HTML but no thumbnail, still show a static preview with link
   // This ensures mobile always shows *something*
   if (isMobile && oembedData?.html && !previewSource) {
-    return (
-      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
-        {!hideLabel && (
-          <div className="px-3 py-2 bg-gray-100 border-b border-gray-200">
-            <p className="text-xs text-gray-600">{previewLabel}</p>
-          </div>
-        )}
-        <div className="px-3 py-8 bg-gray-50 text-center">
-          <div className="text-gray-400 text-4xl mb-3">
-            {isTikTok ? '🎵' : isInstagram ? '📷' : isYouTube ? '▶️' : '🔗'}
-          </div>
-          <p className="text-sm text-gray-600 mb-3">Preview not available on mobile</p>
-          {description && (
-            <div className="mb-4 text-left">
-              <p className="text-xs text-gray-500 mb-1">Post caption:</p>
-              <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">{description}</p>
-            </div>
-          )}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900 underline"
-          >
-            View original content
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-          </a>
-        </div>
-      </div>
-    )
+    return fallback
   }
 
   // Show placeholder if no preview available
@@ -348,72 +320,12 @@ export default function LinkPreview({ url, ogImage, screenshotUrl, description, 
   // Always show something - previews are default behavior
   const hasAnySource = oembedData?.html || oembedData?.thumbnail_url || screenshotUrl || effectiveOgImage
   if (url.trim() && !loading && !previewSource && !hasAnySource) {
-    return (
-      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
-        {!hideLabel && (
-          <div className="px-3 py-2 bg-gray-100 border-b border-gray-200">
-            <p className="text-xs text-gray-600">{previewLabel}</p>
-          </div>
-        )}
-        <div className="p-8 text-center">
-          <p className="text-sm text-gray-500 mb-3">
-            Preview not available · Add screenshot
-          </p>
-          {description && (
-            <div className="mb-4 text-left">
-              <p className="text-xs text-gray-500 mb-1">Post caption:</p>
-              <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">{description}</p>
-            </div>
-          )}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900 underline"
-          >
-            View original content
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-          </a>
-        </div>
-      </div>
-    )
+    return fallback
   }
 
   // If we have sources but all failed, show placeholder with caption - always show something
   if (url.trim() && !loading && !previewSource && hasAnySource) {
-    return (
-      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
-        {!hideLabel && (
-          <div className="px-3 py-2 bg-gray-100 border-b border-gray-200">
-            <p className="text-xs text-gray-600">{previewLabel}</p>
-          </div>
-        )}
-        <div className="p-8 text-center">
-          <p className="text-sm text-gray-500 mb-3">
-            Preview not available · Add screenshot
-          </p>
-          {description && (
-            <div className="mb-4 text-left">
-              <p className="text-xs text-gray-500 mb-1">Post caption:</p>
-              <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">{description}</p>
-            </div>
-          )}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900 underline"
-          >
-            View original content
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-          </a>
-        </div>
-      </div>
-    )
+    return fallback
   }
 
   // Don't render anything while loading or if no URL

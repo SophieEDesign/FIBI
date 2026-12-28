@@ -123,6 +123,36 @@ export function cleanDisplayText(text: string | null | undefined): string {
   return decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()
 }
 
+const STAT = String.raw`\d[\d,.]*\s*[KMB]?\s+(?:views?|reactions?|likes?|comments?|shares?|followers?|plays?|reposts?|saves?|replies)`
+const STAT_PREFIX = new RegExp(String.raw`^${STAT}(?:\s*[·•,\-–—]\s*${STAT})*\s*(?:[|:\-–—·•]\s*|$)`, 'i')
+
+const VENDOR_SEGMENT = /^(?:the\s+)?(?:official\s+(?:(?:online\s+)?ticket(?:s|ing)?\s+)?(?:site|website|web\s*site|homepage|home\s*page|page|tickets?|vendors?|sellers?|store|shop|reseller)|(?:official\s+)?tickets?\s+online|(?:buy|book|booking)\s+tickets(?:\s+online)?|home\s*page)$/i
+
+function segmentKey(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** Drop trailing vendor phrases and repeats of an earlier title segment. */
+function dropTitleNoise(title: string): string {
+  const parts = title.split(/(\s+[-–—|·•:]{1,2}\s+|\s*\|\s*)/)
+  if (parts.length < 3) return title
+  const kept: string[] = [parts[0]]
+  const seen = new Set([segmentKey(parts[0])])
+  for (let i = 1; i < parts.length; i += 2) {
+    const segment = parts[i + 1] ?? ''
+    const key = segmentKey(segment)
+    if (!key || seen.has(key) || VENDOR_SEGMENT.test(segment.trim())) continue
+    seen.add(key)
+    kept.push(parts[i], segment)
+  }
+  return kept.join('')
+}
+
 /**
  * Clean Open Graph title by removing platform noise
  * Removes common patterns like "TikTok", "Instagram", "Watch this video", etc.
@@ -131,6 +161,7 @@ export function cleanOGTitle(title: string | null | undefined): string | null {
   if (!title) return null
 
   let cleaned = decodeHtmlEntities(title).replace(/\s+/g, ' ').trim()
+  cleaned = cleaned.replace(STAT_PREFIX, '').replace(/\s*[-–—|]?\s*TikTok\s*[-–—]\s*Make Your Day\s*[-–—|]?\s*/i, ' ').trim()
 
   // Remove platform-specific prefixes/suffixes
   const platformPatterns = [
@@ -153,7 +184,7 @@ export function cleanOGTitle(title: string | null | undefined): string | null {
     cleaned = cleaned.replace(pattern, '')
   })
 
-  cleaned = cleaned.trim()
+  cleaned = dropTitleNoise(cleaned.trim()).trim()
 
   // Full captions often land in the title field — keep a short first beat.
   if (cleaned.length > 90) {
@@ -199,12 +230,100 @@ export function displayExperienceTitle(input: {
   title?: string | null
   place_name?: string | null
   url?: string | null
+  description?: string | null
 }): string {
   const cleaned = cleanOGTitle(input.title)
-  if (cleaned && !isGenericOgTitle(cleaned)) return cleaned
+  if (cleaned && !isGenericOgTitle(cleaned)) {
+    const withoutTags = stripHashtagBlocks(cleaned)
+    if (withoutTags) return withoutTags
+  }
   if (input.place_name?.trim()) return input.place_name.trim()
-  if (input.url) return generateHostnameTitle(input.url)
+  const fromCaption = captionSentence(input.description)
+  if (fromCaption) return fromCaption
+  if (input.url) return savedFromLabel(input.url)
   return 'Untitled experience'
+}
+
+const HASHTAG = String.raw`#[\p{L}\p{N}_]+`
+
+/** Remove runs of hashtags and any hashtags trailing at the end. */
+function stripHashtagBlocks(text: string): string {
+  if (!text.includes('#')) return text.trim()
+  const stripped = text
+    .replace(new RegExp(String.raw`(?:^|\s)${HASHTAG}(?:[\s,]+${HASHTAG})+`, 'gu'), ' ')
+    .replace(new RegExp(String.raw`(?:^|\s)${HASHTAG}[\s.]*$`, 'u'), '')
+  if (stripped === text) return text.trim()
+  return stripped
+    .replace(/\s+/g, ' ')
+    .replace(/[\s,|·•-]+$/, '')
+    .trim()
+}
+
+/** A caption tidied for display: hashtag blocks and scrape noise removed. */
+export function displayCaption(text: string | null | undefined): string {
+  const cleaned = cleanDisplayText(text).replace(STAT_PREFIX, '').trim()
+  const caption = stripHashtagBlocks(cleaned)
+  if (!caption || isGenericCaption(caption)) return ''
+  return caption
+}
+
+function isGenericCaption(text: string): boolean {
+  const t = text.toLowerCase()
+  return isGenericOgTitle(text) || (
+    /^(?:see (?:posts|photos|videos)|watch more videos|join tiktok|tiktok video|log in|sign up)\b/.test(t) ||
+    /^\d[\d,.]*\s*[kmb]?\s+followers\b/.test(t)
+  )
+}
+
+function captionSentence(text: string | null | undefined): string | null {
+  const caption = displayCaption(text)
+  if (!caption) return null
+  const sentences = caption.match(/[^.!?]+(?:[.!?]+|$)/g) ?? [caption]
+  for (const raw of sentences) {
+    const sentence = raw
+      .replace(/https?:\/\/\S+|@[\w.]+/g, '')
+      .replace(/[^\p{L}\p{N}£$€"'“‘(]+$/u, '')
+      .replace(/^[^\p{L}\p{N}£$€"'“‘(]+/u, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const letters = sentence.match(/\p{L}/gu)?.length ?? 0
+    const words = sentence.split(' ').filter((w) => /\p{L}{2,}/u.test(w)).length
+    if (letters < 6 || words < 2) continue
+    const title = cleanOGTitle(sentence.replace(/[.!?]+$/, ''))
+    if (title && !isGenericOgTitle(title)) return title
+  }
+  return null
+}
+
+const KNOWN_SOURCES: Array<[RegExp, string]> = [
+  [/(^|\.)tiktok\.com$/, 'TikTok'],
+  [/(^|\.)instagram\.com$/, 'Instagram'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'],
+  [/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/, 'Facebook'],
+  [/(^|\.)(twitter\.com|x\.com)$/, 'X'],
+  [/(^|\.)pinterest\.[a-z.]+$|(^|\.)pin\.it$/, 'Pinterest'],
+  [/(^|\.)reddit\.com$/, 'Reddit'],
+  [/(^|\.)linkedin\.com$/, 'LinkedIn'],
+]
+
+/** Friendly name for where a saved link came from, or null if it isn't a link. */
+export function savedSourceName(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+    for (const [pattern, name] of KNOWN_SOURCES) if (pattern.test(host)) return name
+    const labels = host.split('.')
+    const index = labels.length > 2 && /^(co|com|org|gov|ac)$/.test(labels[labels.length - 2]) ? -3 : -2
+    const name = labels.at(index) ?? labels[0]
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : null
+  } catch {
+    return null
+  }
+}
+
+export function savedFromLabel(url: string | null | undefined): string {
+  const source = savedSourceName(url)
+  return source ? `Saved from ${source}` : 'Saved place'
 }
 
 /**

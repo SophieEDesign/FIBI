@@ -1,3 +1,4 @@
+import { isBrandAssetUrl } from '@/lib/brand-assets'
 import type { Itinerary, SavedItem } from '@/types/database'
 
 export type TripBoardStatus = 'to_plan' | 'planned' | 'been' | 'shared' | 'someday'
@@ -24,13 +25,42 @@ export function tripLocationHint(places: SavedItem[]): string | null {
   return topCity || topCountry || null
 }
 
-export function tripCoverUrl(itinerary: Itinerary, places: SavedItem[]): string | null {
-  return (
-    itinerary.cover_image_url ||
-    places[0]?.screenshot_url ||
-    places[0]?.thumbnail_url ||
-    null
-  )
+export const TRIP_COVER_GRADIENT =
+  'bg-[linear-gradient(135deg,var(--indigo-700)_0%,var(--sky-800)_55%,var(--orchid-700)_100%)]'
+
+function placeOrder(a: SavedItem, b: SavedItem): number {
+  const pa = a.trip_position ?? Number.MAX_SAFE_INTEGER
+  const pb = b.trip_position ?? Number.MAX_SAFE_INTEGER
+  if (pa !== pb) return pa - pb
+  return (a.created_at || '').localeCompare(b.created_at || '')
+}
+
+/**
+ * The plan's own cover, or the first real photo from its places.
+ * `unusableCovers` holds uploaded copies of brand images found by checksum.
+ */
+export function tripCoverUrl(
+  itinerary: Pick<Itinerary, 'cover_image_url'>,
+  places: SavedItem[],
+  unusableCovers?: ReadonlySet<string>
+): string | null {
+  const usable = (url: string | null | undefined): url is string =>
+    !!url?.trim() && !isBrandAssetUrl(url) && !unusableCovers?.has(url)
+  if (usable(itinerary.cover_image_url)) return itinerary.cover_image_url
+  for (const place of [...places].sort(placeOrder)) {
+    if (usable(place.screenshot_url)) return place.screenshot_url
+    if (usable(place.thumbnail_url)) return place.thumbnail_url
+  }
+  return null
+}
+
+/** "Trip" once dates are set, otherwise "Board", matching the Plans filters. */
+export function planTypeLabel(itinerary: Pick<Itinerary, 'start_date' | 'end_date'>): 'Trip' | 'Board' {
+  return itinerary.start_date || itinerary.end_date ? 'Trip' : 'Board'
+}
+
+export function hasInvertedDates(start: string | null | undefined, end: string | null | undefined): boolean {
+  return !!start && !!end && end.slice(0, 10) < start.slice(0, 10)
 }
 
 function parseDay(dateStr: string): Date {
@@ -52,7 +82,7 @@ export function formatTripDates(
   if (startDay && endDay) {
     if (startDay.getTime() === endDay.getTime()) return full(startDay)
     const first =
-      startDay.getFullYear() === endDay.getFullYear()
+      startDay.getFullYear() === endDay.getFullYear() && endDay > startDay
         ? startDay.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
         : full(startDay)
     return `${first} – ${full(endDay)}`

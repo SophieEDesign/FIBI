@@ -6,6 +6,8 @@ import GuideCardLink from '@/components/guides/GuideCardLink'
 import SaveExperienceButton from '@/components/SaveExperienceButton'
 import TasteChips from '@/components/TasteChips'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+import { publicAuthHref } from '@/lib/auth-redirect'
+import { boardRegions, featuredBadgeIds, REGION_BY_SLUG, regionSlug } from '@/lib/discover/board-regions'
 import { buildForYouFeed } from '@/lib/discover/for-you'
 import { CATEGORY_LABELS } from '@/lib/discover/types'
 import { coverForExperience } from '@/lib/discover/editorial-images'
@@ -45,7 +47,13 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function CollectionsPage() {
+export default async function CollectionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ region?: string | string[] }>
+}) {
+  const params = await searchParams
+  const requestedRegion = Array.isArray(params.region) ? params.region[0] : params.region
   const supabase = await createClient()
   const {
     data: { user },
@@ -63,16 +71,27 @@ export default async function CollectionsPage() {
   const orderedBoards = personal
     ? personal.boards
     : boards.map((board) => ({ item: board, score: 0, reason: null, reasonKind: null }))
-  const leadBoards = split ? orderedBoards.slice(0, LEAD_BOARD_COUNT) : orderedBoards
-  const moreBoards = split ? orderedBoards.slice(LEAD_BOARD_COUNT) : []
+  const boardItems = orderedBoards.map(({ item }) => item)
+  const featuredBadges = featuredBadgeIds(boardItems)
+  const regions = boardRegions(boardItems)
+  const region = regions.find((r) => r.slug === requestedRegion) ?? null
+  const filteredBoards = region
+    ? orderedBoards.filter(({ item }) => {
+        const label = REGION_BY_SLUG[item.public_slug]
+        return Boolean(label) && regionSlug(label) === region.slug
+      })
+    : null
+
+  const leadBoards = filteredBoards ?? (split ? orderedBoards.slice(0, LEAD_BOARD_COUNT) : orderedBoards)
+  const moreBoards = split && !filteredBoards ? orderedBoards.slice(LEAD_BOARD_COUNT) : []
 
   const renderBoard = ({ item: board, reason, reasonKind }: (typeof orderedBoards)[number]) =>
     personal ? (
       <ForYouTrack key={board.id} kind="board" reason={reasonKind}>
-        <CollectionBoardCard board={board} reason={reason} />
+        <CollectionBoardCard board={board} reason={reason} featured={featuredBadges.has(board.id)} />
       </ForYouTrack>
     ) : (
-      <CollectionBoardCard key={board.id} board={board} />
+      <CollectionBoardCard key={board.id} board={board} featured={featuredBadges.has(board.id)} />
     )
 
   const intro = personal
@@ -99,12 +118,32 @@ export default async function CollectionsPage() {
               .
             </p>
           </div>
-          <Link
-            href="/app/calendar"
-            className="inline-flex items-center h-11 px-5 rounded-full border border-night-600 text-sm font-medium text-mist hover:bg-night-800 transition-colors shrink-0"
-          >
-            Share one of your boards
-          </Link>
+          {member ? (
+            <Link
+              href="/app/calendar"
+              className="inline-flex items-center h-11 px-5 rounded-full border border-night-600 text-sm font-medium text-mist hover:bg-night-800 transition-colors shrink-0"
+            >
+              Share one of your boards
+            </Link>
+          ) : (
+            <div className="space-y-1.5 sm:text-right">
+              <Link
+                href={publicAuthHref('/login', '/collections', '/app/calendar')}
+                className="inline-flex items-center min-h-11 px-5 py-2 rounded-full border border-night-600 text-sm font-medium text-mist hover:bg-night-800 transition-colors"
+              >
+                Sign in or join free to share one of your boards
+              </Link>
+              <p className="px-5 text-sm text-mist-muted">
+                New here?{' '}
+                <Link
+                  href={publicAuthHref('/signup', '/collections', '/app/calendar')}
+                  className="inline-block py-1 text-sky-300 hover:text-sky-200"
+                >
+                  Join free
+                </Link>
+              </p>
+            </div>
+          )}
         </div>
 
         {feed?.tasteAvailable ? (
@@ -136,9 +175,33 @@ export default async function CollectionsPage() {
               </div>
             </div>
           ) : (
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {leadBoards.map(renderBoard)}
-            </div>
+            <>
+              {regions.length > 1 ? (
+                <nav aria-label="Filter boards by region" className="mt-5 -mx-5 sm:mx-0 flex gap-2 overflow-x-auto px-5 py-1 sm:flex-wrap sm:px-0 [scrollbar-width:none]">
+                  {[{ slug: '', label: 'All' }, ...regions].map(({ slug, label }) => {
+                    const active = (region?.slug ?? '') === slug
+                    return (
+                      <Link
+                        key={slug || 'all'}
+                        href={slug ? `/collections?region=${slug}` : '/collections'}
+                        scroll={false}
+                        aria-current={active ? 'page' : undefined}
+                        className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${
+                          active
+                            ? 'border-sky-400 bg-sky-400 text-night-950'
+                            : 'border-night-600 text-mist hover:bg-night-800'
+                        }`}
+                      >
+                        {label}
+                      </Link>
+                    )
+                  })}
+                </nav>
+              ) : null}
+              <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {leadBoards.map(renderBoard)}
+              </div>
+            </>
           )}
         </section>
 

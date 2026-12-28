@@ -2,7 +2,7 @@
 
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { SavedItem } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import VideoEmbedBlock from '@/components/VideoEmbedBlock'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
@@ -67,7 +67,7 @@ export default function TripSwipeViewer({
   if (items.length === 0) return null
 
   const item = items[currentIndex]
-  const displayTitle = item.title || item.place_name || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
 
   const handleDetails = () => {
     onClose()
@@ -139,7 +139,7 @@ export default function TripSwipeViewer({
                       {slideItem.screenshot_url || slideItem.thumbnail_url ? (
                         <img
                           src={getProxiedImageUrl(slideItem.screenshot_url || slideItem.thumbnail_url) || ''}
-                          alt={slideItem.title || slideItem.place_name || getHostname(slideItem.url)}
+                          alt={displayExperienceTitle(slideItem)}
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -152,7 +152,7 @@ export default function TripSwipeViewer({
                 )}
                 <div className="mt-4 text-center">
                   <p className="text-base font-medium text-gray-900">
-                    {slideItem.title || slideItem.place_name || getHostname(slideItem.url)}
+                    {displayExperienceTitle(slideItem)}
                   </p>
                   {slideItem.platform && (
                     <span className="inline-flex items-center mt-2 px-2.5 py-0.5 rounded text-xs font-medium bg-gray-600 text-white">

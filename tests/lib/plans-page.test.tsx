@@ -27,7 +27,7 @@ describe('Plans page', () => {
     const r = (it: never[], items: never[]) => renderToStaticMarkup(createElement(CalendarView, { user, initialItineraries: it, initialItems: items }))
     const empty = r([], [])
     expect(empty).toContain('Start with somewhere you love.')
-    expect(empty).not.toContain('No trips yet')
+    expect(empty).not.toContain('No plans yet')
     expect(empty).not.toContain('No saved places yet')
     expect(r([], [item('a')])).toContain('Or start from a ready-made board')
     const landing = r([trip], [item('a')])
@@ -61,7 +61,7 @@ describe('Plans page', () => {
         ],
       })
     )
-    const allTrips = html.indexOf('All trips')
+    const allTrips = html.indexOf('All plans')
     expect(allTrips).toBeGreaterThan(-1)
     expect(allTrips).toBeLessThan(html.indexOf('Porto'))
     expect(html).toMatch(/aria-current="true"[^>]*><span[^>]*>Lisbon/)
@@ -72,7 +72,7 @@ describe('Plans page', () => {
     expect(html).toContain('12 Jun – 15 Jun 2026')
     expect(html).toContain('2 places')
     expect(html).toContain('Invite someone')
-    expect(html).toContain('More trip options')
+    expect(html).toContain('More plan options')
 
     expect(html).toContain('aria-label="Places on this trip"')
     expect(html).toContain('aria-label="Trip details"')
@@ -102,7 +102,7 @@ describe('Plans page', () => {
     )
     expect(html).toContain('12 Jun – 15 Jun 2026')
     expect(html).toContain('Comments')
-    for (const hidden of ['Trip notes', 'Private plans', 'Invite someone', 'More trip options', 'Add a photo', 'Change trip dates']) {
+    for (const hidden of ['Trip notes', 'Private plans', 'Invite someone', 'More plan options', 'Add a photo', 'Change trip dates']) {
       expect(html).not.toContain(hidden)
     }
   })
@@ -121,7 +121,7 @@ describe('Plans page', () => {
       onOpenCollectionSettings: () => {},
     }
     const html = renderToStaticMarkup(createElement(TripSharePopover, props))
-    for (const label of ['Shared link', 'Copy link', 'View shared trip', 'Stop sharing', 'Public board', 'Listed in Collections', 'Open public board', 'View Collections', 'Public collection settings']) {
+    for (const label of ['Shared link', 'Copy link', 'View shared plan', 'Stop sharing', 'Public board', 'Listed in Collections', 'Open public board', 'View Collections', 'Public collection settings']) {
       expect(html).toContain(label)
     }
     expect(html).toContain('href="/board/lisbon"')

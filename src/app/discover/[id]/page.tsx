@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
 import CollectionBoardCard from '@/components/CollectionBoardCard'
+import { featuredBadgeIds } from '@/lib/discover/board-regions'
 import DiscoverSearch from '@/components/DiscoverSearch'
 import GuideCardLink from '@/components/guides/GuideCardLink'
 import SaveExperienceButton from '@/components/SaveExperienceButton'
@@ -212,6 +213,7 @@ export default async function ExperiencePage({
   const backHref = `/discover${carry}`
   const moreLikeThis = relatedExperiences(item, catalogue).map((other) => priceItem(other, query))
   const placeBoards = relatedBoards(item, boards)
+  const featuredBadges = featuredBadgeIds(placeBoards)
   const placeGuides = relatedGuides(item, guides)
   const hub = relatedHub(item, hubs)
 
@@ -409,7 +411,7 @@ export default async function ExperiencePage({
           {item.hasAffiliateLink || item.affiliateGoHref ? (
             <p className="text-xs text-mist-faint">
               {item.affiliateDisclosureLabel ||
-                'Fibi may earn a small commission if you book through a partner link, at no extra cost to you. Partner links never change how places are ranked.'}
+                'FIBI may earn a small commission if you book through a partner link, at no extra cost to you. Partner links never change how places are ranked.'}
             </p>
           ) : null}
 
@@ -515,7 +517,7 @@ export default async function ExperiencePage({
             <p className="mt-1.5 text-mist-muted">More places to keep around {item.where}.</p>
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {placeBoards.map((board) => (
-                <CollectionBoardCard key={board.id} board={board} />
+                <CollectionBoardCard key={board.id} board={board} featured={featuredBadges.has(board.id)} />
               ))}
             </div>
           </section>

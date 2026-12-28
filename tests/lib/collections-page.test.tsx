@@ -13,7 +13,8 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('next/link', () => ({
-  default: ({ href, children, ...rest }: { href: string; children: unknown }) =>
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  default: ({ href, children, scroll, ...rest }: { href: string; children: unknown; scroll?: boolean }) =>
     createElement('a', { href, ...rest }, children as never),
 }))
 
@@ -82,7 +83,7 @@ function feed(personalised: boolean, overrides: Partial<ForYouFeed> = {}): ForYo
 }
 
 async function render() {
-  return renderToStaticMarkup(await CollectionsPage())
+  return renderToStaticMarkup(await CollectionsPage({ searchParams: Promise.resolve({}) }))
 }
 
 describe('collections page', () => {
@@ -173,5 +174,31 @@ describe('collections page', () => {
     const html = await render()
     expect(html).toContain('No collections here yet.')
     expect(html).toContain('Coastal walk')
+  })
+
+  it('invites signed-out visitors to sign in before sharing', async () => {
+    state.user = null
+    const html = await render()
+    expect(html).toContain('href="/login?redirect=%2Fapp%2Fcalendar"')
+    expect(html).toContain('Sign in or join free to share one of your boards')
+    expect(html).toContain('href="/signup?redirect=%2Fapp%2Fcalendar"')
+    expect(html).not.toContain('href="/app/calendar"')
+  })
+
+  it('caps Featured and filters by region', async () => {
+    state.boards = ['cornwall-escapes', 'hampshire-adventures', 'discover-the-dorset-coast'].map((public_slug, i) => ({
+      ...boards(3)[i],
+      public_slug,
+      directory_featured: true,
+    }))
+    state.feed = feed(true)
+    const html = await render()
+    expect(html.match(/>Featured</g)).toHaveLength(2)
+    expect(html).toContain('href="/collections?region=cornwall"')
+
+    const filtered = renderToStaticMarkup(await CollectionsPage({ searchParams: Promise.resolve({ region: 'cornwall' }) }))
+    expect(filtered).toContain('/board/cornwall-escapes')
+    expect(filtered).not.toContain('/board/hampshire-adventures')
+    expect(filtered).toMatch(/href="\/collections\?region=cornwall"[^>]*aria-current="page"/)
   })
 })

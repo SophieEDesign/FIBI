@@ -11,12 +11,15 @@ import {
   detectPlatform,
   getHostname,
   cleanDisplayText,
+  displayCaption,
+  displayExperienceTitle,
   cleanOGTitle,
   generateHostnameTitle,
   isGenericOgTitle,
 } from '@/lib/utils'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import PreviewFallback from '@/components/PreviewFallback'
 import { addGuestSave } from '@/lib/guest-saves'
 import { deriveLocationStatus } from '@/lib/location-status'
 import { ensureSaveSession, isAnonymousUser } from '@/lib/anonymous-auth'
@@ -516,7 +519,10 @@ export default function QuickSaveForm() {
   }, [url, searchParams, autoSaveAttempted, loading])
 
   const previewLabel =
-    title || enrich?.placeName || (url ? getHostname(url) : null) || 'Your place'
+    title || enrich?.placeName || url
+      ? displayExperienceTitle({ title, place_name: enrich?.placeName, url, description })
+      : 'Your place'
+  const previewCaption = displayCaption(description)
   const locationLabel =
     enrich?.place?.place_name ||
     [enrich?.city || enrich?.place?.city, enrich?.country || enrich?.place?.country]
@@ -545,6 +551,10 @@ export default function QuickSaveForm() {
             <h1 className="text-2xl font-semibold text-[color:var(--text-primary)]">Save an experience</h1>
             <p className="text-sm text-secondary mt-1">
               Paste a link. We&apos;ll do the rest.
+            </p>
+            <p className="text-xs text-[color:var(--text-tertiary)] mt-1.5 leading-relaxed">
+              Works with TikTok, Instagram, YouTube, Facebook and articles or web links. FIBI picks up the title,
+              photo and location for you.
             </p>
           </div>
 
@@ -590,15 +600,17 @@ export default function QuickSaveForm() {
                     className="w-16 h-16 rounded-xl object-cover shrink-0"
                   />
                 ) : (
-                  <div className="w-16 h-16 rounded-xl bg-fibi-brand-soft shrink-0" />
+                  <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                    <PreviewFallback url={url} compact />
+                  </div>
                 )}
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[color:var(--text-primary)] truncate">
                     {previewLabel}
                   </p>
-                  {description && (
+                  {previewCaption && (
                     <p className="text-xs text-secondary mt-0.5 line-clamp-2">
-                      {description}
+                      {previewCaption}
                     </p>
                   )}
                   {locationLabel && (

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
 import CollectionBoardCard from '@/components/CollectionBoardCard'
+import { featuredBadgeIds } from '@/lib/discover/board-regions'
 import DiscoverFilterChips, { FilterChip } from '@/components/DiscoverFilterChips'
 import DiscoverHeroMontage from '@/components/DiscoverHeroMontage'
 import GuideCardLink from '@/components/guides/GuideCardLink'
@@ -155,9 +156,10 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const quickChips = quickFilterChips(catalogue, sp, { now, availableInMonth })
   const pills = activeFilters(sp, places)
   const quick = quickFilterDefaults((key) => one(sp[key]))
-  const hasQuickFilters = Boolean(quick.free || quick.family || quick.adultsOnly || quick.place)
+  const hasQuickFilters = Boolean(quick.free || quick.family || quick.adultsOnly || quick.place || quick.season)
   const { query, results, located, hiddenByDate } = response
   const featuredBoards = approvedBoards.slice(0, 3)
+  const featuredBadges = featuredBadgeIds(featuredBoards)
   const browsePlaces = destinationHubs.slice(0, 10)
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
@@ -405,7 +407,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               isSaved={isSaved}
             />
             <Section
-              title={located ? 'Closer to you' : 'Popular near home'}
+              title={located ? 'Closer to you' : 'Popular picks'}
               subtitle={
                 located
                   ? 'Sorted by journey from your starting point.'
@@ -464,7 +466,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {featuredBoards.map((board) => (
-                <CollectionBoardCard key={board.id} board={board} />
+                <CollectionBoardCard key={board.id} board={board} featured={featuredBadges.has(board.id)} />
               ))}
             </div>
           </section>

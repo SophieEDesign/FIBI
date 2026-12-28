@@ -81,7 +81,7 @@ export default function InstallNudge() {
     <>
       <div className="mb-7 flex items-center gap-4 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-4 md:px-5">
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-charcoal">Keep Fibi on your phone</p>
+          <p className="text-sm font-medium text-charcoal">Keep FIBI on your phone</p>
           <p className="mt-0.5 text-sm text-secondary">
             Add it to your home screen — it opens like an app and stays signed in.{' '}
             <button
@@ -112,7 +112,7 @@ export default function InstallNudge() {
       {showHelp && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full">
-            <h3 className="text-lg font-medium text-charcoal mb-2">Add Fibi to your home screen</h3>
+            <h3 className="text-lg font-medium text-charcoal mb-2">Add FIBI to your home screen</h3>
             <p className="text-sm text-secondary mb-4">Then it opens like an app.</p>
             <div className="text-sm text-charcoal space-y-3 mb-5">
               <div>

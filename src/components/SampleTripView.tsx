@@ -311,7 +311,7 @@ export default function SampleTripView({ initialPlaceId }: { initialPlaceId: str
             className="inline-flex items-center gap-2 h-9 pl-2 pr-3.5 rounded-full bg-white/80 backdrop-blur-xl backdrop-saturate-150 shadow-soft text-sm font-medium text-gray-900"
           >
             <img src="/fibi-mark.png" alt="FIBI" className="h-[22px] w-auto" />
-            Fibi
+            FIBI
           </Link>
           {!signedIn && (
             <Link

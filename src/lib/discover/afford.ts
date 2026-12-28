@@ -1,3 +1,4 @@
+import { matchesSeason } from '@/lib/discover/seasons'
 import { calculateCost } from '@/lib/costing/calculate'
 import { estimateRoad } from '@/lib/costing/distance'
 import type { CostEstimateInput, LineKey, PriceStatus, TransportMode } from '@/lib/costing/types'
@@ -264,6 +265,7 @@ export function discover(query: DiscoverQuery, catalogue: CatalogueItem[] = CATA
     if (query.family && !isFamilyExperience(item)) continue
     if (query.adultsOnly && !isAdultsOnlyExperience(item)) continue
     if (query.place && !matchesPlace(item, query.place)) continue
+    if (query.season && !matchesSeason(item, query.season)) continue
     if (!availableInMonth(item, query.month)) {
       hiddenByDate += 1
       continue

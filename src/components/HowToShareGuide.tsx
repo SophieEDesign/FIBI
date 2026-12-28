@@ -13,13 +13,13 @@ const STEPS = [
     src: '/guides/step-2.png',
     label: 'Step 2',
     title: 'Tap Share',
-    body: 'Choose Fibi — or Copy Link on iPhone.',
+    body: 'Choose FIBI — or Copy Link on iPhone.',
   },
   {
     src: '/guides/step-3.png',
     label: 'Step 3',
-    title: 'Paste into Fibi',
-    body: 'Open Fibi, paste the link, and tap Save.',
+    title: 'Paste into FIBI',
+    body: 'Open FIBI, paste the link, and tap Save.',
   },
   {
     src: '/guides/step-4.png',
@@ -36,7 +36,7 @@ type HowToShareGuideProps = {
 }
 
 /**
- * Visual how-to for saving / sharing into Fibi — built from app screenshots.
+ * Visual how-to for saving / sharing into FIBI — built from app screenshots.
  */
 export default function HowToShareGuide({
   variant = 'steps',
@@ -52,7 +52,7 @@ export default function HowToShareGuide({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/guides/how-to-share.gif"
-          alt="How to save a place into Fibi in four steps: share, copy or choose Fibi, paste, and see it in your places."
+          alt="How to save a place into FIBI in four steps: share, copy or choose FIBI, paste, and see it in your places."
           className="w-full h-auto block"
           loading="lazy"
         />

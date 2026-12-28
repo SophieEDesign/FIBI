@@ -59,3 +59,9 @@ export function buildGoogleMapsRouteUrl(
 
   return { url, totalMapped, includedCount }
 }
+
+export const GOOGLE_MAPS_STOP_LIMIT_NOTE = `Opens the first ${MAX_STOPS} stops`
+
+export function isGoogleMapsRouteCapped(route: GoogleMapsRouteResult): boolean {
+  return route.includedCount < route.totalMapped
+}
