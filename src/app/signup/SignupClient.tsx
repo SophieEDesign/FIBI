@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import SocialAuthButtons from '@/components/SocialAuthButtons'
-import { getGuideAttributionFromCookie } from '@/lib/guide-attribution'
+import { signupGuideAttribution } from '@/lib/guide-attribution'
 import { safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
 import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 import { getSiteUrl } from '@/lib/utils'
@@ -254,10 +254,7 @@ export default function SignupClient() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                fromGuide:
-                  searchParams.get('from_guide') ||
-                  getGuideAttributionFromCookie() ||
-                  undefined,
+                fromGuide: signupGuideAttribution(searchParams.get('from_guide')),
               }),
             })
           } catch {
@@ -283,10 +280,7 @@ export default function SignupClient() {
           password,
           captchaToken: turnstileToken || undefined,
           marketingOptIn,
-          fromGuide:
-            searchParams.get('from_guide') ||
-            getGuideAttributionFromCookie() ||
-            undefined,
+          fromGuide: signupGuideAttribution(searchParams.get('from_guide')),
         }),
       })
 

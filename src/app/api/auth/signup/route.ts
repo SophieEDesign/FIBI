@@ -10,6 +10,8 @@ import {
 import { createConfirmEmailToken } from '@/lib/confirm-email-token'
 import { sendConfirmEmail } from '@/lib/email-templates'
 import { applySignupGuideAttribution } from '@/lib/apply-signup-guide-attribution'
+import { applySignupUtmAttribution } from '@/lib/apply-signup-utm-attribution'
+import { UTM_ATTR_COOKIE } from '@/lib/utm-attribution'
 import { sendGettingStartedEmail } from '@/lib/getting-started-email'
 
 export const dynamic = 'force-dynamic'
@@ -180,6 +182,8 @@ export async function POST(request: NextRequest) {
     const msg = attrErr instanceof Error ? attrErr.message : String(attrErr)
     console.warn('Signup: could not set guide attribution:', msg)
   }
+
+  await applySignupUtmAttribution(supabase, data.user.id, request.cookies.get(UTM_ATTR_COOKIE)?.value)
 
   // Send confirmation email (soft verify – user can use app immediately)
   let confirmationSent = false

@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: `${SAMPLE_TRIP_NAME}: a sample trip`,
   description:
     'Look around a sample trip. Open a place, see it on the map and flick through two days in Lisbon. No account needed.',
+  alternates: { canonical: '/sample-trip' },
 }
 
 export default async function SampleTripPage({

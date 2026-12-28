@@ -7,6 +7,8 @@ import {
   type CookieToSet,
 } from '@/lib/supabase/cookies'
 import { REDIRECT_COOKIE, safeRedirectPath } from '@/lib/auth-redirect'
+import { applyCallbackAttribution, isFirstCallbackSignIn } from '@/lib/apply-signup-utm-attribution'
+import { PENDING_ATTRIBUTION_COOKIE } from '@/lib/utm-attribution'
 import { sendGettingStartedAfterCallback, shouldOfferMarketingPrompt } from '@/lib/getting-started-email'
 import { MARKETING_PROMPT_COOKIE } from '@/lib/marketing-prompt'
 import {
@@ -65,8 +67,10 @@ async function finishSignIn(
   status = 307
 ): Promise<NextResponse> {
   // OAuth / magic-link emails are already verified by the provider
+  let attributeNewAccount = false
   let offerMarketingPrompt = false
   if (user?.email_confirmed_at || user?.app_metadata?.provider) {
+    attributeNewAccount = await isFirstCallbackSignIn(user)
     offerMarketingPrompt = await shouldOfferMarketingPrompt(user)
     const now = new Date().toISOString()
     const { error: profileError } = await supabase
@@ -94,6 +98,15 @@ async function finishSignIn(
 
   if (offerMarketingPrompt) {
     res.cookies.set(MARKETING_PROMPT_COOKIE, '1', { path: '/', maxAge: 24 * 60 * 60, sameSite: 'lax' })
+  }
+
+  if (attributeNewAccount) {
+    if (request.method === 'POST') {
+      // SameSite=Lax attribution cookies are absent on a cross-site post, so apply them on the next page.
+      res.cookies.set(PENDING_ATTRIBUTION_COOKIE, '1', { path: '/', maxAge: 10 * 60, sameSite: 'lax' })
+    } else {
+      await applyCallbackAttribution(request, user.id)
+    }
   }
   return res
 }

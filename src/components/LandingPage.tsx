@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import CookieSettingsButton from '@/components/CookieSettingsButton'
 import { useState } from 'react'
 import CostBreakdownDemo from '@/components/CostBreakdownDemo'
 import HeroDiscoverSearch from '@/components/HeroDiscoverSearch'
@@ -380,7 +381,7 @@ export default function LandingPage({
         <div className="max-w-[1120px] mx-auto px-5 sm:px-8 py-6 flex flex-col gap-3 text-xs text-mist-faint">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <p>© {new Date().getFullYear()} FIBI. Less scrolling. More living.</p>
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
               <Link href="/discover" className="text-sky-300 hover:text-sky-200">
                 Explore
               </Link>
@@ -399,6 +400,7 @@ export default function LandingPage({
               <Link href="/terms" className="text-sky-300 hover:text-sky-200">
                 Terms
               </Link>
+              <CookieSettingsButton className="text-sky-300 hover:text-sky-200" />
             </div>
           </div>
           <p>Featured place photos are from Wikimedia Commons (credited per image). Prices are estimates, not live quotes.</p>

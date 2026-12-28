@@ -382,14 +382,17 @@ export default async function ExperiencePage({
               </a>
             ) : null}
             {item.affiliateGoHref ? (
-              <TrackedOutboundLink
-                href={item.affiliateGoHref}
-                kind="affiliate"
-                experienceId={item.id}
-                className="inline-flex items-center h-11 px-5 rounded-full bg-night-800 border border-sky-400/40 text-sm font-medium text-sky-300 hover:bg-night-700 transition-colors"
-              >
-                Book with partner
-              </TrackedOutboundLink>
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <TrackedOutboundLink
+                  href={item.affiliateGoHref}
+                  kind="affiliate"
+                  experienceId={item.id}
+                  className="inline-flex items-center h-11 px-5 rounded-full bg-night-800 border border-sky-400/40 text-sm font-medium text-sky-300 hover:bg-night-700 transition-colors"
+                >
+                  Book with partner
+                </TrackedOutboundLink>
+                <span className="text-xs font-medium text-mist-muted">Affiliate link</span>
+              </span>
             ) : item.bookingUrl && item.bookingUrl !== item.officialUrl ? (
               <TrackedOutboundLink
                 href={item.bookingUrl}

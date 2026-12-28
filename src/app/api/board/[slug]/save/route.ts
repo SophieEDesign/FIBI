@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+import { hasFiniteCoords, mergeExperienceCoords, type BoardCoordItem } from '@/lib/board-place-coords'
 import { deriveLocationStatus } from '@/lib/location-status'
 import { persistAndUpdateItemThumbnail } from '@/lib/persist-thumbnail'
 import { createClient } from '@/lib/supabase/server'
@@ -51,7 +52,22 @@ export async function POST(
       return NextResponse.json({ error: 'Failed to load places' }, { status: 500 })
     }
 
-    const sharedItems = items ?? []
+    let sharedItems: Array<BoardCoordItem & Record<string, unknown>> = items ?? []
+    const missingSlugs = [
+      ...new Set(
+        sharedItems
+          .filter((item) => !hasFiniteCoords(item) && item.experience_slug)
+          .map((item) => item.experience_slug as string)
+      ),
+    ]
+    if (missingSlugs.length > 0) {
+      const { data: experiences } = await anon
+        .from('experiences')
+        .select('slug, latitude, longitude, formatted_address, city')
+        .eq('status', 'published')
+        .in('slug', missingSlugs)
+      sharedItems = mergeExperienceCoords(sharedItems, experiences ?? [])
+    }
 
     const { data: newItinerary, error: insertItineraryError } = await supabase
       .from('itineraries')

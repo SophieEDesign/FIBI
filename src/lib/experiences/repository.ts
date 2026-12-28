@@ -130,7 +130,7 @@ export function createPublicDirectoryClient(): SupabaseClient | null {
 async function resolveActiveAffiliateGoHref(
   experienceId: string,
   occurrenceId: string | null
-): Promise<string | null> {
+): Promise<{ href: string; disclosureText: string | null } | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !serviceKey) return null
@@ -140,7 +140,7 @@ async function resolveActiveAffiliateGoHref(
     })
     let query = admin
       .from('experience_affiliate_links')
-      .select('id, occurrence_id')
+      .select('id, occurrence_id, disclosure_text')
       .eq('experience_id', experienceId)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
@@ -152,7 +152,11 @@ async function resolveActiveAffiliateGoHref(
       ? data.find((r) => r.occurrence_id === occurrenceId)
       : null
     const chosen = exactOccurrence ?? data.find((r) => r.occurrence_id == null) ?? data[0]
-    return chosen ? `/api/go/${chosen.id}` : null
+    if (!chosen) return null
+    return {
+      href: `/api/go/${chosen.id}`,
+      disclosureText: typeof chosen.disclosure_text === 'string' ? chosen.disclosure_text.trim() || null : null,
+    }
   } catch {
     return null
   }
@@ -310,7 +314,7 @@ export async function getPublishedExperienceDetail(
       ? occurrences.find((o) => o.id === options.occurrenceId) ?? null
       : null
 
-    const affiliateGoHref = exp.has_affiliate_link
+    const affiliate = exp.has_affiliate_link
       ? await resolveActiveAffiliateGoHref(exp.id, selectedOccurrence?.id ?? null)
       : null
 
@@ -318,8 +322,9 @@ export async function getPublishedExperienceDetail(
       media: (mediaRes.data ?? []) as ExperienceMedia[],
       occurrences,
       selectedOccurrence,
-      affiliateGoHref,
+      affiliateGoHref: affiliate?.href ?? null,
     })
+    if (affiliate?.disclosureText) item.affiliateDisclosureLabel = affiliate.disclosureText
 
     const venueItem = venueRes.data
       ? {

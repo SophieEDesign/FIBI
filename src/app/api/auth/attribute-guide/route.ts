@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getAdminSupabase } from '@/lib/admin'
 import { applySignupGuideAttribution } from '@/lib/apply-signup-guide-attribution'
+import { applySignupUtmAttribution } from '@/lib/apply-signup-utm-attribution'
+import { UTM_ATTR_COOKIE } from '@/lib/utm-attribution'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,13 +33,17 @@ export async function POST(request: NextRequest) {
     request.cookies.get('fibi_guide_attr')?.value?.trim() ||
     ''
 
-  if (!fromGuide) {
+  const utmCookie = request.cookies.get(UTM_ATTR_COOKIE)?.value
+
+  if (!fromGuide && !utmCookie) {
     return NextResponse.json({ ok: true, attributed: false })
   }
 
   try {
-    await applySignupGuideAttribution(getAdminSupabase(), user.id, fromGuide)
-    return NextResponse.json({ ok: true, attributed: true })
+    const admin = getAdminSupabase()
+    const utmAttributed = await applySignupUtmAttribution(admin, user.id, utmCookie)
+    if (fromGuide) await applySignupGuideAttribution(admin, user.id, fromGuide)
+    return NextResponse.json({ ok: true, attributed: Boolean(fromGuide) || utmAttributed })
   } catch (err) {
     console.error('attribute-guide error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

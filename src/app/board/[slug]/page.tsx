@@ -104,6 +104,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    alternates: { canonical: `${siteUrl}/board/${slug}` },
     openGraph: {
       title: board.name,
       description,

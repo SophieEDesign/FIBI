@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import CookieSettingsButton from '@/components/CookieSettingsButton'
 
 interface SiteFooterProps {
   /** Show "Sign in" link (e.g. on landing page when user is not logged in) */
@@ -19,7 +20,7 @@ export default function SiteFooter({ showSignIn = false, className = '' }: SiteF
           <p className="text-sm text-gray-500">
             © {new Date().getFullYear()} FIBI by UppcyX. Less scrolling. More living.
           </p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link
               href="/collections"
               className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
@@ -44,6 +45,7 @@ export default function SiteFooter({ showSignIn = false, className = '' }: SiteF
             >
               Terms
             </Link>
+            <CookieSettingsButton className="text-sm text-gray-500 hover:text-gray-900 transition-colors" />
             <a
               href="mailto:hello@fibi.world"
               className="text-sm text-gray-500 hover:text-gray-900 transition-colors"

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import LandingPage from '@/components/LandingPage'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 import { listPublishedCatalogueItems } from '@/lib/experiences/repository'
@@ -7,6 +8,10 @@ import type { CatalogueItem } from '@/lib/discover/types'
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+}
 
 async function loadGuides() {
   try {

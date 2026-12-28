@@ -11,6 +11,7 @@ import { CATEGORY_LABELS } from '@/lib/discover/types'
 import { coverForExperience } from '@/lib/discover/editorial-images'
 import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 import { createClient } from '@/lib/supabase/server'
+import { getSiteUrl } from '@/lib/travel-guides-shared'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,11 +19,29 @@ export const dynamic = 'force-dynamic'
 const LEAD_BOARD_COUNT = 6
 
 export async function generateMetadata(): Promise<Metadata> {
+  const siteUrl = getSiteUrl()
+  const title = 'For you'
+  const description =
+    'Ready-made trip boards and personalised picks. Open one and add it to your own plans.'
+
   return {
-    title: 'For you',
-    description:
-      'Ready-made trip boards and personalised picks. Open one and add it to your own plans.',
+    title,
+    description,
+    alternates: { canonical: `${siteUrl}/collections` },
     robots: { index: true, follow: true },
+    openGraph: {
+      title,
+      description,
+      url: `${siteUrl}/collections`,
+      type: 'website',
+      images: [{ url: `${siteUrl}/hero-image.png`, width: 1200, height: 630, alt: 'FIBI' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [`${siteUrl}/hero-image.png`],
+    },
   }
 }
 

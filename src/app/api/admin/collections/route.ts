@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSupabase, requireAdmin } from '@/lib/admin'
 import { writeAdminAuditLog } from '@/lib/admin-audit'
+import { hasFiniteCoords } from '@/lib/board-place-coords'
 import { EDITORIAL_COLLECTIONS } from '@/lib/experiences/editorial-collections'
+import { deriveLocationStatus } from '@/lib/location-status'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
 
   const { data: experiences, error: expErr } = await admin
     .from('experiences')
-    .select('id, slug, name, region, city, country, country_code, category, tags, start_date, schedule_type, summary, official_url, latitude, longitude, formatted_address')
+    .select('id, slug, name, region, city, country, country_code, category, tags, start_date, schedule_type, summary, official_url, latitude, longitude, formatted_address, google_place_id')
     .in('origin_source', ['catalogue_import', 'catalogue_seed', 'editorial'])
     .neq('status', 'archived')
 
@@ -142,8 +144,14 @@ export async function POST(request: NextRequest) {
     // Clear previous editorial seeds for this board (items linked to experiences only)
     const { data: existingItems } = await admin
       .from('saved_items')
-      .select('id, experience_id')
+      .select('id, experience_id, latitude, longitude, place_id, formatted_address')
       .eq('itinerary_id', itineraryId)
+
+    const previousCoords = new Map(
+      (existingItems || [])
+        .filter((i) => i.experience_id && hasFiniteCoords(i))
+        .map((i) => [i.experience_id as string, i])
+    )
 
     const toRemove = (existingItems || []).filter((i) => i.experience_id).map((i) => i.id)
     if (toRemove.length > 0) {
@@ -153,6 +161,20 @@ export async function POST(request: NextRequest) {
     let added = 0
     for (const member of members) {
       const url = member.official_url || `https://fibi.world/discover/${member.slug}`
+      const previous = hasFiniteCoords(member) ? undefined : previousCoords.get(member.id)
+      const location = previous
+        ? {
+            latitude: previous.latitude,
+            longitude: previous.longitude,
+            place_id: previous.place_id || member.google_place_id,
+            formatted_address: member.formatted_address || previous.formatted_address,
+          }
+        : {
+            latitude: member.latitude,
+            longitude: member.longitude,
+            place_id: member.google_place_id,
+            formatted_address: member.formatted_address,
+          }
       const { error: itemErr } = await admin.from('saved_items').insert({
         user_id: auth.userId,
         itinerary_id: itineraryId,
@@ -166,9 +188,12 @@ export async function POST(request: NextRequest) {
         experience_match_status: 'linked',
         location_city: member.city,
         location_country: member.country,
-        latitude: member.latitude,
-        longitude: member.longitude,
-        formatted_address: member.formatted_address,
+        ...location,
+        location_status: deriveLocationStatus({
+          ...location,
+          location_city: member.city,
+          location_country: member.country,
+        }),
       })
       if (!itemErr) added++
     }

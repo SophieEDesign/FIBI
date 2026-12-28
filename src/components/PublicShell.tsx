@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import CookieSettingsButton from '@/components/CookieSettingsButton'
 import { usePathname } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import BottomNavigation from '@/components/BottomNavigation'
@@ -156,6 +157,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
             ) : null}
             <Link href="/privacy" className="text-sky-300 hover:text-sky-200">Privacy</Link>
             <Link href="/terms" className="text-sky-300 hover:text-sky-200">Terms</Link>
+            <CookieSettingsButton className="text-sky-300 hover:text-sky-200" />
           </p>
         </div>
       </footer>
