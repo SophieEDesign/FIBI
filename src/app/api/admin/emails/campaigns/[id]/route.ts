@@ -4,6 +4,7 @@ import { refreshEmailStatuses } from '@/lib/email-status-sync'
 import type { AutomationConditions } from '@/lib/email-automations'
 import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
 import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress } from '@/lib/email-footer-address'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +44,13 @@ export async function GET(
     }
     if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const footerAddress = await getEmailFooterAddress()
-    return NextResponse.json({ campaign: data, footer_address: footerAddress })
+    const footer = checkFooterAddress(footerAddress)
+    return NextResponse.json({
+      campaign: data,
+      footer_address: footerAddress,
+      footer_address_set: footer.ok,
+      footer_address_reason: footer.reason ?? null,
+    })
   } catch (e) {
     console.error('campaigns/[id] GET', e)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

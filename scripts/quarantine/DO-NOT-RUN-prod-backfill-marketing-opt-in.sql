@@ -1,3 +1,6 @@
+-- DO NOT RUN. Setting marketing_opt_in from welcome emails or verified email is not valid UK PECR/GDPR consent.
+-- Kept for reference only.
+--
 -- PRODUCTION ONLY — run deliberately in Supabase SQL Editor.
 -- Project: yjvztlidisxkxkarjfce
 --

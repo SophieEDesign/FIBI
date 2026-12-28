@@ -39,7 +39,7 @@ async function findLogByResendId(emailId: string) {
 
 async function bumpCampaignCount(
   campaignId: string | null,
-  column: 'opened_count' | 'clicked_count' | 'bounced_count' | 'unsubscribed_count'
+  column: 'opened_count' | 'clicked_count' | 'bounced_count' | 'complained_count' | 'unsubscribed_count'
 ) {
   if (!campaignId) return
   const admin = getAdminSupabase()
@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
   if (type === 'email.complained') {
     if (!logRow.complained_at) {
       await admin.from('email_logs').update({ complained_at: eventAt }).eq('id', logRow.id)
-      await bumpCampaignCount(logRow.campaign_id, 'bounced_count')
+      await bumpCampaignCount(logRow.campaign_id, 'complained_count')
     }
     await suppressMarketing(logRow, 'complaint', body.data?.to?.[0])
     return NextResponse.json({ ok: true })

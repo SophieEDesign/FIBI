@@ -4,6 +4,7 @@ import { UUID_REGEX } from '@/lib/utils'
 import {
   canReceiveMarketing,
   NOT_OPTED_IN_MESSAGE,
+  MissingFooterError,
   sendManualMarketingEmail,
 } from '@/lib/admin-manual-email'
 import {
@@ -83,6 +84,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true })
   } catch (err: unknown) {
+    if (err instanceof MissingFooterError) {
+      return NextResponse.json({ error: err.message }, { status: 400 })
+    }
     console.error('Send welcome error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

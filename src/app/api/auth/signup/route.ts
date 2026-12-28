@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
   try {
     if (marketingOptIn) {
       const { applyMarketingOptIn } = await import('@/lib/marketing-unsubscribe')
-      await applyMarketingOptIn(data.user.id)
+      await applyMarketingOptIn(data.user.id, 'signup')
     } else {
       await supabase
         .from('profiles')

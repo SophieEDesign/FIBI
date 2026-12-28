@@ -5,7 +5,7 @@ import { createFakeSupabase } from '../mocks/fake-supabase'
 let db: ReturnType<typeof createFakeSupabase>
 vi.mock('@/lib/admin', () => ({ getAdminSupabase: () => db.client }))
 
-import { refreshEmailStatuses, syncEmailStatuses } from '@/lib/email-status-sync'
+import { loadDeliverySyncHealth, refreshEmailStatuses, syncEmailStatuses } from '@/lib/email-status-sync'
 import { GET as cron } from '@/app/api/cron/email-status/route'
 
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -41,7 +41,7 @@ beforeEach(() => {
       email_opt_outs: [],
       email_logs: [],
       email_link_clicks: [],
-      email_campaigns: [{ id: 'c1', opened_count: 0, clicked_count: 0, bounced_count: 0, unsubscribed_count: 0 }],
+      email_campaigns: [{ id: 'c1', opened_count: 0, clicked_count: 0, bounced_count: 0, complained_count: 0, unsubscribed_count: 0 }],
     },
     [{ id: USER, email: 's@x.co' }]
   )
@@ -70,7 +70,7 @@ describe('email status sync', () => {
     expect(row('b').bounced_at).toBe(SENT)
     expect(row('s').complained_at).toBe(SENT)
     expect(row('q').delivered_at).toBeUndefined()
-    expect(campaign()).toMatchObject({ opened_count: 2, clicked_count: 1, bounced_count: 2 })
+    expect(campaign()).toMatchObject({ opened_count: 2, clicked_count: 1, bounced_count: 1, complained_count: 1 })
     expect(db.table('mailing_list_subscribers')[0].status).toBe('unsubscribed')
     expect(db.table('profiles')[0].marketing_opt_in).toBe(false)
 
@@ -117,5 +117,33 @@ describe('email status sync', () => {
     await expect(refreshEmailStatuses()).resolves.toBeUndefined()
     await refreshEmailStatuses()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('delivery sync health', () => {
+  const setting = (key: string) => db.table('site_settings').find((r) => r.key === key)?.value
+
+  it('records failures and clears them after a success', async () => {
+    log('a')
+    fetchMock.mockImplementation(async () => new Response('', { status: 401 }))
+    await expect(syncEmailStatuses()).rejects.toThrow()
+    expect(setting('email_status_sync_last_error')).toBe('Resend returned 401')
+    expect((await loadDeliverySyncHealth()).ok).toBe(false)
+
+    resend({ a: 'delivered' })
+    await syncEmailStatuses()
+    expect(setting('email_status_sync_last_error')).toBe('')
+    expect(setting('email_status_sync_last_ok_at')).toBeTruthy()
+    expect((await loadDeliverySyncHealth()).ok).toBe(true)
+  })
+
+  it('warns about a missing key or a stale sync only when emails went out', async () => {
+    vi.stubEnv('RESEND_API_KEY', '')
+    expect((await loadDeliverySyncHealth()).ok).toBe(false)
+    vi.stubEnv('RESEND_API_KEY', 're_test')
+    vi.stubEnv('RESEND_WEBHOOK_SECRET', '')
+    expect((await loadDeliverySyncHealth()).ok).toBe(true)
+    log('a')
+    expect((await loadDeliverySyncHealth()).ok).toBe(false)
   })
 })

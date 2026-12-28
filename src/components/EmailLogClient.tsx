@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { DeliverySyncWarning } from '@/components/admin/EmailSafetyBanners'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 
 interface LogEntry {
@@ -66,6 +67,7 @@ function outcomeLabel(row: LogEntry): string {
 type OutcomeFilter = 'all' | 'opened' | 'bounced' | 'unsubscribed' | 'failed'
 
 export default function EmailLogClient({ embedded = false }: { embedded?: boolean }) {
+  const [syncOk, setSyncOk] = useState(true)
   const searchParams = useSearchParams()
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [total, setTotal] = useState(0)
@@ -117,6 +119,7 @@ export default function EmailLogClient({ embedded = false }: { embedded?: boolea
       }
       const data = await res.json()
       setLogs(data.logs ?? [])
+      setSyncOk(data.delivery_sync_ok !== false)
       setTotal(data.total ?? 0)
       setStats(data.stats ?? null)
     } catch {
@@ -249,6 +252,8 @@ export default function EmailLogClient({ embedded = false }: { embedded?: boolea
           {loading ? 'Loading…' : 'Refresh'}
         </button>
       </div>
+
+      {!syncOk && <DeliverySyncWarning />}
 
       {error && (
         <p className="mb-4 text-sm text-[#9C3226]" role="alert">

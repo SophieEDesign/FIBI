@@ -49,7 +49,7 @@ export default function MarketingOptInPrompt() {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ marketing_opt_in: true }),
+        body: JSON.stringify({ marketing_opt_in: true, source: 'prompt' }),
       })
       if (!res.ok) throw new Error('save failed')
       close()

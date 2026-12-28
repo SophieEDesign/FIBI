@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { FooterAddressWarning } from '@/components/admin/EmailSafetyBanners'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog'
 import AudienceConditionsForm from '@/components/admin/AudienceConditionsForm'
@@ -49,6 +50,7 @@ function delayLabel(hours: number): string {
 }
 
 export default function EmailAutomationsClient({ embedded = false }: { embedded?: boolean }) {
+  const [footerOk, setFooterOk] = useState(true)
   const [automations, setAutomations] = useState<Automation[]>([])
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(true)
@@ -89,6 +91,7 @@ export default function EmailAutomationsClient({ embedded = false }: { embedded?
       }
       const data = await res.json()
       setAutomations(data.automations ?? [])
+      setFooterOk(data.footer_address_set !== false)
     } catch {
       setError('Failed to load automations')
     }
@@ -306,6 +309,20 @@ export default function EmailAutomationsClient({ embedded = false }: { embedded?
           Create automation
         </button>
       </div>
+
+      {!footerOk && <FooterAddressWarning />}
+      {runResult && !creating && !editing && (
+        <div className="mb-4 rounded border bg-gray-50 p-4 text-sm text-gray-800" role="status">
+          Sent: {runResult.sent}, Skipped: {runResult.skipped}, Failed: {runResult.failed}
+          {runResult.errors && runResult.errors.length > 0 && (
+            <ul className="mt-2 list-inside list-disc text-red-700">
+              {runResult.errors.slice(0, 5).map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 mb-8">
         {automations.length === 0 ? (

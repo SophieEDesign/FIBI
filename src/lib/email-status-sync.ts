@@ -1,6 +1,7 @@
 import { createHash } from 'crypto'
 import { after } from 'next/server'
 import { getAdminSupabase } from '@/lib/admin'
+import { isMissingSchema } from '@/lib/schema-errors'
 import { applyGuestSuppression, applyMarketingUnsubscribe } from '@/lib/marketing-unsubscribe'
 
 /**
@@ -174,18 +175,27 @@ async function refreshCampaignCounts(admin: Admin, campaignId: string) {
   const counts = {
     opened_count: logs.filter((l) => l.opened_at).length,
     clicked_count: clicked.size,
-    bounced_count: logs.filter((l) => l.bounced_at || l.complained_at).length,
+    bounced_count: logs.filter((l) => l.bounced_at).length,
+    complained_count: logs.filter((l) => l.complained_at).length,
   }
-  const { data: current } = await admin
+  const { data: current, error: readError } = await admin
     .from('email_campaigns')
-    .select('opened_count, clicked_count, bounced_count')
+    .select('opened_count, clicked_count, bounced_count, complained_count')
     .eq('id', campaignId)
     .maybeSingle()
+  if (isMissingSchema(readError)) {
+    // Before migration 095 there is no complaint column yet.
+    const rest = { opened_count: counts.opened_count, clicked_count: counts.clicked_count, bounced_count: counts.bounced_count }
+    const { error } = await admin.from('email_campaigns').update(rest).eq('id', campaignId)
+    if (error) throw new Error(`Could not save campaign results: ${error.message}`)
+    return true
+  }
   if (
     current &&
     current.opened_count === counts.opened_count &&
     current.clicked_count === counts.clicked_count &&
-    current.bounced_count === counts.bounced_count
+    current.bounced_count === counts.bounced_count &&
+    current.complained_count === counts.complained_count
   ) {
     return false
   }
@@ -194,7 +204,83 @@ async function refreshCampaignCounts(admin: Admin, campaignId: string) {
   return true
 }
 
+const KEY_SYNC_OK = 'email_status_sync_last_ok_at'
+const KEY_SYNC_ERROR = 'email_status_sync_last_error'
+const STALE_AFTER_MS = 48 * 60 * 60 * 1000
+
+/** site_settings can be read by signed-in users, so only a short summary is kept. */
+function summariseSyncError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err)
+  const resend = message.match(/Resend returned (\d{3})/)
+  if (resend) return `Resend returned ${resend[1]}`
+  if (message.includes('RESEND_API_KEY')) return 'Resend API key missing'
+  return 'Sync failed'
+}
+
+async function saveSetting(admin: Admin, key: string, value: string) {
+  const { error } = await admin.from('site_settings').upsert({ key, value }, { onConflict: 'key' })
+  if (error) console.error('[email-status-sync] could not save status:', error.message)
+}
+
+async function recordSync(err?: unknown) {
+  try {
+    const admin = getAdminSupabase()
+    if (err === undefined) {
+      await saveSetting(admin, KEY_SYNC_OK, new Date().toISOString())
+      await saveSetting(admin, KEY_SYNC_ERROR, '')
+    } else {
+      await saveSetting(admin, KEY_SYNC_ERROR, summariseSyncError(err))
+    }
+  } catch (saveErr) {
+    console.error('[email-status-sync] could not save status:', saveErr)
+  }
+}
+
+/** Whether delivery results are coming in from Resend. Never throws. */
+export async function loadDeliverySyncHealth(): Promise<{ ok: boolean; reason?: string }> {
+  if (!process.env.RESEND_API_KEY) return { ok: false, reason: 'Resend API key missing' }
+  try {
+    const admin = getAdminSupabase()
+    const { data, error } = await admin
+      .from('site_settings')
+      .select('key, value')
+      .in('key', [KEY_SYNC_OK, KEY_SYNC_ERROR])
+    if (error) return { ok: true }
+    const values = new Map((data ?? []).map((r: { key: string; value: string }) => [r.key, r.value]))
+    const lastError = values.get(KEY_SYNC_ERROR)?.trim()
+    if (lastError) return { ok: false, reason: lastError }
+
+    const lastOk = Date.parse(values.get(KEY_SYNC_OK) ?? '')
+    const cutoff = Date.now() - STALE_AFTER_MS
+    if (lastOk >= cutoff) return { ok: true }
+    // A sync started just now may still be running.
+    if (inFlight) return { ok: true }
+
+    const { count, error: logError } = await admin
+      .from('email_logs')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'sent')
+      .gte('sent_at', new Date(cutoff).toISOString())
+    if (!logError && (count ?? 0) > 0) return { ok: false, reason: 'No sync in the last 48 hours' }
+    return { ok: true }
+  } catch (err) {
+    console.error('[email-status-sync] health:', err)
+    return { ok: true }
+  }
+}
+
 export async function syncEmailStatuses(): Promise<StatusSyncResult> {
+  try {
+    const result = await runStatusSync()
+    await recordSync()
+    return result
+  } catch (err) {
+    await recordSync(err ?? new Error('Sync failed'))
+    throw err
+  }
+}
+
+async function runStatusSync(): Promise<StatusSyncResult> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) throw new Error('RESEND_API_KEY is not set')
 

@@ -9,7 +9,7 @@ vi.mock('@/lib/resend', () => ({ sendEmail: (args: unknown) => sendEmail(args) }
 
 import { resolveCampaignRecipients, GUEST_SCHEMA_MISSING } from '@/lib/campaign-audience'
 import { runCampaignSend, runDueCampaigns, MISSING_FOOTER_MESSAGE } from '@/lib/run-email-campaigns'
-import { runOneOffSend } from '@/lib/run-email-automations'
+import { runEmailAutomations, runOneOffSend, runSingleAutomation } from '@/lib/run-email-automations'
 import { isPartlySent } from '@/lib/campaign-options'
 
 const token = (n: number) => `0000000${n}-0000-4000-8000-000000000000`
@@ -176,5 +176,38 @@ describe('one-off sends', () => {
     expect(result.sent).toBe(1)
     expect(result.skippedRecent).toBe(1)
     expect(sentTo()).toEqual(['two@x.co'])
+  })
+})
+
+describe('marketing email safety', () => {
+  const automation = { id: 'a1', name: 'News', template_slug: 'news', trigger_type: 'user_confirmed', is_active: true, delay_hours: 0, conditions: {} }
+
+  it('blocks campaigns, automations and one-off sends without a usable address', async () => {
+    db.table('site_settings')[0].value = 'FIBI. United Kingdom'
+    db.table('email_automations').push(automation)
+    for (const result of [
+      await runCampaignSend('c1', { delayMs: 0, resumeStuck: true }),
+      await runEmailAutomations(),
+      await runSingleAutomation('a1'),
+      await runOneOffSend('news', null, { delayMs: 0 }),
+    ]) {
+      expect(result.errors).toEqual([MISSING_FOOTER_MESSAGE])
+    }
+    campaign().status = 'scheduled'
+    campaign().scheduled_at = '2026-01-01T00:00:00Z'
+    const due = await runDueCampaigns()
+    expect(due.results[0].result.errors).toEqual([MISSING_FOOTER_MESSAGE])
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('asks for a plain-text part on every marketing send', async () => {
+    await runCampaignSend('c1', { delayMs: 0 })
+    db.tables.email_logs = []
+    await runOneOffSend('news', null, { delayMs: 0 })
+    db.tables.email_logs = []
+    db.table('email_automations').push(automation)
+    await runSingleAutomation('a1')
+    expect(sendEmail.mock.calls.length).toBeGreaterThanOrEqual(6)
+    expect(sendEmail.mock.calls.every(([args]) => args.plainTextFromHtml === true)).toBe(true)
   })
 })

@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import SegmentActions from '@/components/admin/SegmentActions'
+import { mailingListCampaignFor } from '@/lib/segment-campaign'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 
 type Subscriber = {
@@ -109,6 +111,13 @@ export default function MailingListAdminClient({
             {value.charAt(0).toUpperCase() + value.slice(1)}
           </button>
         ))}
+      </div>
+
+      <div className="mt-4">
+        <SegmentActions
+          exportUrl={`/api/admin/emails/contacts/export?tab=website&status=${statusFilter}`}
+          campaign={mailingListCampaignFor(statusFilter)}
+        />
       </div>
 
       {error && (

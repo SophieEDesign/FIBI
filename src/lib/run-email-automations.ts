@@ -23,6 +23,8 @@ import {
 } from '@/lib/email-automations'
 import { personalizeEmailContent } from '@/lib/email-personalize'
 import { GETTING_STARTED_SLUG } from '@/lib/getting-started-email'
+import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress, MISSING_FOOTER_MESSAGE } from '@/lib/email-footer-address'
 
 const MAX_SEND_PER_RUN = 200
 const MAX_ONE_OFF_PER_RUN = 500
@@ -34,6 +36,12 @@ const FROM_EMAIL = 'hello@fibi.world'
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function footerBlocksSending(result: RunResult): Promise<boolean> {
+  if (checkFooterAddress(await getEmailFooterAddress()).ok) return false
+  result.errors.push(MISSING_FOOTER_MESSAGE)
+  return true
 }
 
 export type RunResult = {
@@ -150,6 +158,8 @@ export async function runSingleAutomation(automationId: string): Promise<RunResu
     limitReached: false,
   }
 
+  if (await footerBlocksSending(result)) return result
+
   const adminClient = getAdminSupabase()
 
   const { data: automation, error: autoError } = await adminClient
@@ -204,6 +214,7 @@ export async function runSingleAutomation(automationId: string): Promise<RunResu
         html,
         from: FROM_EMAIL,
         userId: user.id,
+        plainTextFromHtml: true,
       })
       await adminClient.from('email_logs').insert({
         user_id: user.id,
@@ -259,6 +270,8 @@ export async function runOneOffSend(
     errors: [],
     limitReached: false,
   }
+
+  if (await footerBlocksSending(result)) return result
 
   const adminClient = getAdminSupabase()
 
@@ -329,6 +342,7 @@ export async function runOneOffSend(
         html,
         from: FROM_EMAIL,
         userId: user.id,
+        plainTextFromHtml: true,
       })
       await adminClient.from('email_logs').insert({
         user_id: user.id,
@@ -391,6 +405,8 @@ export async function runEmailAutomations(): Promise<RunResult> {
   if (!automations?.length) {
     return result
   }
+
+  if (await footerBlocksSending(result)) return result
 
   const { data: templates, error: templateError } = await adminClient
     .from('email_templates')
@@ -459,6 +475,7 @@ export async function runEmailAutomations(): Promise<RunResult> {
           html,
           from: FROM_EMAIL,
           userId: user.id,
+          plainTextFromHtml: true,
         })
         await adminClient.from('email_logs').insert({
           user_id: user.id,

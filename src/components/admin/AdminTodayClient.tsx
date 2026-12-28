@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { FooterAddressWarning } from '@/components/admin/EmailSafetyBanners'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import type { AdminAttention, SignupSource } from '@/lib/admin-attention'
 import type { FunnelStage, InsightSummary, WeeklyCompare } from '@/lib/admin-metrics'
@@ -75,6 +76,12 @@ function attentionItems(a: AdminAttention) {
     { label: 'Open reports', count: a.reports, href: '/app/admin/moderation?tab=reports' },
     { label: 'Possible duplicates', count: a.duplicates, href: '/app/admin/moderation?tab=duplicates' },
     { label: 'Emails scheduled or partly sent', count: a.campaignsWaiting, href: '/app/admin/emails/campaigns' },
+    { label: 'Follow-ups due', count: a.followUpsDue ?? 0, href: '/app/admin/people/creators?due=1' },
+    {
+      label: 'Opted in, consent not recorded',
+      count: a.consentUnrecorded ?? 0,
+      href: '/app/admin/people?view=consent_unrecorded',
+    },
   ]
 }
 
@@ -87,14 +94,7 @@ function NeedsAttention({ attention }: { attention: AdminAttention }) {
   return (
     <section className={CARD}>
       <h2 className="text-base font-semibold text-[#17181A]">Needs attention</h2>
-      {!attention.footerAddressSet && (
-        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-          Emails have no business name and postal address yet.{' '}
-          <Link href="/app/admin/settings" className="font-medium underline">
-            Add it in Settings
-          </Link>
-        </p>
-      )}
+      {!attention.footerAddressUsable && <FooterAddressWarning className="mt-3" />}
       <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {attentionItems(attention).map((item) => (
           <li key={item.label}>
@@ -189,7 +189,7 @@ export default function AdminTodayClient() {
             <div>
               <p className="text-base font-medium text-[#1E6B48]">
                 {data.attention &&
-                (!data.attention.footerAddressSet || attentionItems(data.attention).some((i) => i.count > 0))
+                (!data.attention.footerAddressUsable || attentionItems(data.attention).some((i) => i.count > 0))
                   ? 'Sends and sign-ups look fine'
                   : 'Nothing needs you'}
               </p>

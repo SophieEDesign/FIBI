@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
+import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress } from '@/lib/email-footer-address'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,7 +26,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
 
-    return NextResponse.json({ automations: data ?? [] })
+    const footer = checkFooterAddress(await getEmailFooterAddress())
+    return NextResponse.json({ automations: data ?? [], footer_address_set: footer.ok })
   } catch (err) {
     console.error('Admin automations GET:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

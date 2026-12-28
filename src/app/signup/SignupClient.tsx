@@ -244,7 +244,7 @@ export default function SignupClient() {
             await fetch('/api/email-preferences', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ marketing_opt_in: marketingOptIn }),
+              body: JSON.stringify({ marketing_opt_in: marketingOptIn, source: 'signup' }),
             })
           } catch {
             // non-blocking

@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
+import { checkFooterAddress, FOOTER_ADDRESS_RULE } from '@/lib/email-footer-address'
 
 const GA_PATTERN = /^G-[A-Z0-9]+$/i
 
 export default function AdminSettingsClient() {
   const [emailFooterAddress, setEmailFooterAddress] = useState('')
   const [gaMeasurementId, setGaMeasurementId] = useState('')
+  const [repermission, setRepermission] = useState(false)
+  const [footerChecked, setFooterChecked] = useState(true)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -27,6 +30,7 @@ export default function AdminSettingsClient() {
         if (cancelled) return
         if (typeof json.email_footer_address === 'string') setEmailFooterAddress(json.email_footer_address)
         if (typeof json.ga_measurement_id === 'string') setGaMeasurementId(json.ga_measurement_id)
+        setRepermission(json.marketing_repermission_banner === true)
         if (json.last_change) setLastChange(json.last_change)
       } finally {
         if (!cancelled) setLoading(false)
@@ -44,6 +48,7 @@ export default function AdminSettingsClient() {
       setMessage({ type: 'error', text: 'GA ID must be blank or look like G-XXXXXXXXXX.' })
       return
     }
+    setFooterChecked(true)
     setSaving(true)
     try {
       const headers = await getAdminAuthHeaders()
@@ -54,6 +59,7 @@ export default function AdminSettingsClient() {
         body: JSON.stringify({
           email_footer_address: emailFooterAddress,
           ga_measurement_id: ga,
+          marketing_repermission_banner: repermission,
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -61,7 +67,10 @@ export default function AdminSettingsClient() {
         setMessage({ type: 'error', text: data.error || "That didn't work. Try again." })
         return
       }
-      setMessage({ type: 'success', text: 'Settings saved.' })
+      setMessage({
+        type: 'success',
+        text: data.footer_address_ok === false ? 'Settings saved. Marketing email is still paused.' : 'Settings saved.',
+      })
       if (data.last_change) setLastChange(data.last_change)
       setTimeout(() => setMessage(null), 4000)
     } catch {
@@ -107,17 +116,47 @@ export default function AdminSettingsClient() {
               Email footer address
             </label>
             <p className="mt-1 text-xs text-[#8A857A]">
-              Your business name and postal address, shown at the bottom of emails. For example:
-              [BUSINESS NAME], [POSTAL ADDRESS]. Campaign emails can&apos;t be sent until this is set.
+              {FOOTER_ADDRESS_RULE} A registered office, PO Box or business address service is fine.
+              Marketing email can&apos;t be sent until this is set.
             </p>
             <input
               id="footer"
               type="text"
               value={emailFooterAddress}
-              onChange={(e) => setEmailFooterAddress(e.target.value)}
-              placeholder="[BUSINESS NAME], [POSTAL ADDRESS]"
+              onChange={(e) => {
+                setEmailFooterAddress(e.target.value)
+                setFooterChecked(false)
+              }}
+              onBlur={() => setFooterChecked(true)}
+              aria-describedby="footer-help"
+              aria-invalid={footerChecked && !checkFooterAddress(emailFooterAddress).ok}
+              placeholder="FIBI Ltd, 12 High Street, London SW1A 1AA"
               className="mt-2 w-full rounded-full border border-[#E5E5E5] px-4 py-2 text-sm focus:border-[#2E9EE8] focus:outline-none focus:ring-2 focus:ring-[#2E9EE8]/30"
             />
+            <div id="footer-help">
+              {footerChecked && !checkFooterAddress(emailFooterAddress).ok && (
+                <p className="mt-2 rounded-xl bg-[#FDF3D2] px-3 py-2 text-xs text-[#8C6500]" role="status">
+                  {checkFooterAddress(emailFooterAddress).reason}
+                </p>
+              )}
+            </div>
+          </div>
+          <div>
+            <label className="flex items-start gap-3 text-sm font-medium text-[#17181A]">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={repermission}
+                onChange={(e) => setRepermission(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0"
+              />
+              <span>
+                Ask people to confirm email updates
+                <span className="mt-1 block text-xs font-normal text-[#8A857A]">
+                  Shows a small in-app banner to people who are opted in but have no recorded consent.
+                </span>
+              </span>
+            </label>
           </div>
           <button
             type="button"

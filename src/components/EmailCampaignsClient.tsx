@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { DeliverySyncWarning, FooterAddressWarning } from '@/components/admin/EmailSafetyBanners'
 import { useRouter } from 'next/navigation'
 import BoardDigestPicker from '@/components/admin/BoardDigestPicker'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
@@ -76,6 +77,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
   const [sendingId, setSendingId] = useState<string | null>(null)
   const [copyingId, setCopyingId] = useState<string | null>(null)
   const [footerSet, setFooterSet] = useState(true)
+  const [syncOk, setSyncOk] = useState(true)
   const [choosingBoard, setChoosingBoard] = useState(false)
 
   const refresh = useCallback(async () => {
@@ -91,6 +93,7 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
     const cData = await cRes.json()
     setCampaigns(cData.campaigns ?? [])
     setFooterSet(cData.footer_address_set !== false)
+    setSyncOk(cData.delivery_sync_ok !== false)
     if (tRes.ok) {
       const tData = await tRes.json()
       setTemplates(
@@ -273,14 +276,8 @@ export default function EmailCampaignsClient({ embedded = false }: { embedded?: 
         />
       )}
 
-      {!footerSet && (
-        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-          Add your business name and postal address before sending emails.{' '}
-          <Link href="/app/admin/settings" className="font-medium underline">
-            Open Settings
-          </Link>
-        </p>
-      )}
+      {!syncOk && <DeliverySyncWarning />}
+      {!footerSet && <FooterAddressWarning />}
 
       {error && (
         <p className="mb-4 text-sm text-red-600" role="alert">

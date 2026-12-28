@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
-import { refreshEmailStatuses } from '@/lib/email-status-sync'
+import { loadDeliverySyncHealth, refreshEmailStatuses } from '@/lib/email-status-sync'
 
 export const dynamic = 'force-dynamic'
 
@@ -197,6 +197,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       logs: items,
+      delivery_sync_ok: (await loadDeliverySyncHealth()).ok,
       total: typeof total === 'number' ? total : items.length,
       limit,
       offset,

@@ -10,7 +10,7 @@ import {
   Hr,
 } from '@react-email/components'
 
-const LOGO_URL = 'https://fibi.world/logo.png'
+const LOGO_URL = 'https://www.fibi.world/fibi-mark.png'
 const SITE_URL = 'https://fibi.world'
 const FONT =
   "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
@@ -80,7 +80,7 @@ export function EmailLayout({
             <Img
               src={LOGO_URL}
               alt="FIBI"
-              width={112}
+              width={31}
               height={37}
               style={{ margin: '0 auto', height: 37, width: 'auto' }}
             />

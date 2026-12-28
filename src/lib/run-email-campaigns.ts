@@ -11,6 +11,7 @@ import { audienceFromFilters } from '@/lib/campaign-options'
 import { addUtmToEmailHtml } from '@/lib/email-utm'
 import { buildMailingListUnsubscribeApiUrl, buildMailingListUnsubscribeUrl } from '@/lib/mailing-list'
 import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress, MISSING_FOOTER_MESSAGE } from '@/lib/email-footer-address'
 import { createUnsubscribeToken } from '@/lib/unsubscribe-token'
 import { personalizeEmailContent } from '@/lib/email-personalize'
 import { isCronAuthorized, type RunResult } from '@/lib/run-email-automations'
@@ -21,8 +22,7 @@ const RUN_BUDGET_MS = 240 * 1000
 const STUCK_AFTER_MS = 15 * 60 * 1000
 const CLAIMABLE_STATUSES = ['draft', 'scheduled', 'failed']
 
-export const MISSING_FOOTER_MESSAGE =
-  'Add your business name and postal address in Settings before sending.'
+export { MISSING_FOOTER_MESSAGE }
 const DELAY_BETWEEN_SENDS_MS = 550
 const FROM_EMAIL = 'hello@fibi.world'
 
@@ -142,7 +142,7 @@ export async function runCampaignSend(
 
   const admin = getAdminSupabase()
 
-  if (!(await getEmailFooterAddress()).trim()) {
+  if (!checkFooterAddress(await getEmailFooterAddress()).ok) {
     result.errors.push(MISSING_FOOTER_MESSAGE)
     return result
   }
@@ -284,6 +284,7 @@ export async function runCampaignSend(
         from,
         replyTo,
         ...unsubscribe,
+        plainTextFromHtml: true,
         idempotencyKey: idempotencyKeyFor(campaignId, recipient.email),
       })
     } catch (err) {

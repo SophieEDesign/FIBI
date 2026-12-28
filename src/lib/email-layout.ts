@@ -17,9 +17,27 @@ export const EMAIL_TOKENS = {
   brandGradient: 'linear-gradient(135deg, #58B8F8 0%, #C888D8 55%, #E8B808 100%)',
   fontStack:
     "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
-  logoUrl: 'https://fibi.world/logo.png',
+  logoUrl: 'https://www.fibi.world/fibi-mark.png',
   siteUrl: 'https://fibi.world',
 } as const
+
+const LEGACY_LOGO = /https?:\/\/(?:www\.)?fibi\.world\/logo\.png/gi
+
+/** Swap the retired logo address in saved email HTML for the current mark. */
+export function replaceLegacyLogo(html: string): string {
+  return html
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      if (!/fibi\.world\/logo\.png/i.test(tag)) return tag
+      return tag.replace(/width=(["']?)112\1(?=\s+height=(["']?)37)/i, 'width=$131$1')
+    })
+    .replace(LEGACY_LOGO, EMAIL_TOKENS.logoUrl)
+}
+
+export const DEFAULT_FOOTER_REASON =
+  'You’re receiving this because you have a FIBI account or asked to hear from us.'
+
+export const PREVIEW_UNSUBSCRIBE_URL = 'https://www.fibi.world/unsubscribe'
+export const PREVIEW_UNSUBSCRIBE_LABEL = 'Unsubscribe (test preview)'
 
 /** Marker used to detect content already wrapped by this shell */
 export const EMAIL_LAYOUT_MARKER = 'data-fibi-email-layout="1"'
@@ -69,7 +87,7 @@ function getHeaderRow(): string {
   return `
 <tr>
   <td style="background:${t.surface};padding:28px 32px 0;text-align:center;">
-    <img src="${t.logoUrl}" alt="FIBI" width="112" height="37" style="height:37px;width:auto;display:inline-block;border:0;" />
+    <img src="${t.logoUrl}" alt="FIBI" width="31" height="37" style="height:37px;width:auto;display:inline-block;border:0;" />
     <div style="height:3px;margin:20px 0 0;background:${t.brandGradient};border-radius:2px;"></div>
   </td>
 </tr>`.trim()
@@ -80,15 +98,14 @@ function getFooterTable(opts?: {
   footerAddress?: string
   reason?: string
   includeUnsubscribe?: boolean
+  unsubscribeLabel?: string
 }): string {
   const t = EMAIL_TOKENS
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || t.siteUrl
   const unsubLink = opts?.unsubscribeUrl || `${siteUrl}/unsubscribe`
   const address = opts?.footerAddress ?? process.env.EMAIL_FOOTER_ADDRESS ?? ''
   const includeUnsub = opts?.includeUnsubscribe !== false
-  const reason =
-    opts?.reason ??
-    'You’re receiving this because you have a FIBI account or asked to hear from us.'
+  const reason = opts?.reason ?? DEFAULT_FOOTER_REASON
 
   return `
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="600" style="max-width:600px;margin-top:8px;">
@@ -104,7 +121,7 @@ function getFooterTable(opts?: {
         ${
           includeUnsub
             ? `<span style="color:${t.border};"> · </span>
-        <a href="${unsubLink}" style="color:${t.textMuted};text-decoration:underline;">Unsubscribe</a>`
+        <a href="${unsubLink}" style="color:${t.textMuted};text-decoration:underline;">${opts?.unsubscribeLabel ?? 'Unsubscribe'}</a>`
             : ''
         }
       </p>
@@ -122,6 +139,30 @@ export type WrapEmailOptions = {
   /** Marketing emails include unsubscribe; transactional can omit */
   includeUnsubscribe?: boolean
   preheader?: string
+  /** Test sends to an address without an account: a marked link with no token. */
+  previewUnsubscribe?: boolean
+}
+
+/** Every unsubscribe link in a saved shell becomes the tokenless preview link. */
+function withPreviewUnsubscribe(html: string, options: WrapEmailOptions): string {
+  let found = false
+  const next = html.replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (link, attrs: string, label: string) => {
+    const href = attrs.match(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/i)
+    const url = href ? href[1] ?? href[2] ?? '' : ''
+    const isUnsub = /unsubscribe/i.test(url) || /^\s*unsubscribe/i.test(label.replace(/<[^>]+>/g, ''))
+    if (!isUnsub) return link
+    found = true
+    const rest = href ? attrs.replace(href[0], '') : attrs
+    return `<a href="${PREVIEW_UNSUBSCRIBE_URL}"${rest}>${PREVIEW_UNSUBSCRIBE_LABEL}</a>`
+  })
+  if (found) return next
+  const footer = getFooterTable({
+    unsubscribeUrl: PREVIEW_UNSUBSCRIBE_URL,
+    unsubscribeLabel: PREVIEW_UNSUBSCRIBE_LABEL,
+    footerAddress: options.footerAddress,
+    reason: options.reason,
+  })
+  return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${footer}</body>`) : `${html}${footer}`
 }
 
 /**
@@ -133,7 +174,9 @@ export function wrapEmailWithLayout(
   options?: WrapEmailOptions
 ): string {
   if (!htmlContent || !htmlContent.trim()) return htmlContent
+  htmlContent = replaceLegacyLogo(htmlContent)
   if (hasEmailLayout(htmlContent)) {
+    if (options?.previewUnsubscribe) return withPreviewUnsubscribe(htmlContent, options)
     const unsubscribeUrl = options?.unsubscribeUrl
     if (!unsubscribeUrl) return htmlContent
     const href = unsubscribeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
@@ -167,7 +210,8 @@ export function wrapEmailWithLayout(
 </tr>`.trim()
 
   const footer = getFooterTable({
-    unsubscribeUrl: options?.unsubscribeUrl,
+    unsubscribeUrl: options?.previewUnsubscribe ? PREVIEW_UNSUBSCRIBE_URL : options?.unsubscribeUrl,
+    unsubscribeLabel: options?.previewUnsubscribe ? PREVIEW_UNSUBSCRIBE_LABEL : undefined,
     footerAddress: options?.footerAddress,
     reason: options?.reason,
     includeUnsubscribe: options?.includeUnsubscribe,

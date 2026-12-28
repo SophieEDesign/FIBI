@@ -1,5 +1,6 @@
 import { Resend } from 'resend'
-import { wrapEmailWithLayout } from '@/lib/email-layout'
+import { DEFAULT_FOOTER_REASON, wrapEmailWithLayout } from '@/lib/email-layout'
+import { decodeHtmlEntities, htmlToPlainText } from '@/lib/email-plain-text'
 import { getEmailFooterAddress } from '@/lib/site-settings'
 import { buildUnsubscribeApiUrl, buildUnsubscribeUrl } from '@/lib/unsubscribe-token'
 
@@ -62,6 +63,8 @@ export async function sendEmail({
   footerReason,
   preheader,
   idempotencyKey,
+  plainTextFromHtml = false,
+  previewUnsubscribe = false,
 }: {
   to: string | string[]
   subject: string
@@ -82,15 +85,20 @@ export async function sendEmail({
   preheader?: string
   /** Resend drops repeats of the same key for 24 hours. */
   idempotencyKey?: string
+  /** Build the text part from the final wrapped HTML, footer included. */
+  plainTextFromHtml?: boolean
+  /** Test sends only: show a marked unsubscribe link with no token or List-Unsubscribe header. */
+  previewUnsubscribe?: boolean
 }) {
   try {
     const toList = normalizeTo(to)
     const resend = getResendClient()
     const footerAddress = await getEmailFooterAddress()
 
-    let unsubscribeUrl = transactional ? undefined : unsubscribeUrlOverride
-    let listUnsubApi = transactional ? undefined : listUnsubscribeUrl
-    if (userId && !skipUnsubscribeHeaders && !transactional) {
+    const preview = previewUnsubscribe && !transactional
+    let unsubscribeUrl = transactional || preview ? undefined : unsubscribeUrlOverride
+    let listUnsubApi = transactional || preview ? undefined : listUnsubscribeUrl
+    if (userId && !skipUnsubscribeHeaders && !transactional && !preview) {
       try {
         unsubscribeUrl = unsubscribeUrl ?? buildUnsubscribeUrl(userId)
         listUnsubApi = listUnsubApi ?? buildUnsubscribeApiUrl(userId)
@@ -106,6 +114,7 @@ export async function sendEmail({
       preheader,
       ...(footerReason && { reason: footerReason }),
       ...(transactional && { includeUnsubscribe: false }),
+      ...(preview && { previewUnsubscribe: true }),
     })
 
     const headers: Record<string, string> = {}
@@ -115,6 +124,14 @@ export async function sendEmail({
     }
 
     let plainText = text
+    if (!plainText && plainTextFromHtml) {
+      plainText = htmlToPlainText(wrappedHtml)
+      const flat = plainText.replace(/\s+/g, ' ')
+      const missing = [footerReason || DEFAULT_FOOTER_REASON, footerAddress]
+        .map((part) => decodeHtmlEntities(part.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim())
+        .filter((part) => part && !flat.includes(part))
+      if (missing.length) plainText = `${plainText}\n\n${missing.join('\n')}`.trim()
+    }
     if (plainText && unsubscribeUrl && !plainText.includes(unsubscribeUrl)) {
       plainText = `${plainText}\n\nUnsubscribe: ${unsubscribeUrl}`
     }

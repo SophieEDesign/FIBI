@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
-import { refreshEmailStatuses } from '@/lib/email-status-sync'
+import { loadDeliverySyncHealth, refreshEmailStatuses } from '@/lib/email-status-sync'
+import { checkFooterAddress } from '@/lib/email-footer-address'
 import type { AutomationConditions } from '@/lib/email-automations'
 import { audienceFromFilters, type CampaignAudience } from '@/lib/campaign-options'
 import { getEmailFooterAddress } from '@/lib/site-settings'
@@ -53,8 +54,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to load campaigns' }, { status: 500 })
     }
 
-    const footerAddress = await getEmailFooterAddress()
-    return NextResponse.json({ campaigns: data ?? [], footer_address_set: Boolean(footerAddress.trim()) })
+    const footer = checkFooterAddress(await getEmailFooterAddress())
+    const sync = await loadDeliverySyncHealth()
+    return NextResponse.json({
+      campaigns: data ?? [],
+      footer_address_set: footer.ok,
+      footer_address_reason: footer.reason ?? null,
+      delivery_sync_ok: sync.ok,
+    })
   } catch (e) {
     console.error('campaigns GET', e)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

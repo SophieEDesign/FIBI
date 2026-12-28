@@ -536,6 +536,9 @@ export default function EmailTemplatesClient({ embedded = false }: { embedded?: 
                       {oneOffResult.failed}
                       {oneOffResult.skippedRecent > 0 &&
                         `. ${oneOffResult.skippedRecent} skipped because they had this email in the last 24 hours.`}
+                      {oneOffResult.errors[0] && (
+                        <span className="mt-1 block text-red-600">{oneOffResult.errors[0]}</span>
+                      )}
                     </p>
                   )}
                 </>

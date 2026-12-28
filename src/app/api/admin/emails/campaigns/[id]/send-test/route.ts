@@ -80,6 +80,7 @@ export async function POST(
         ? campaign.reply_to.trim()
         : undefined
 
+    const userId = await findAccountIdByEmail(admin, to)
     await sendEmail({
       to,
       subject: personalizeEmailContent(`[Test] ${subjectBase}`, { firstName: 'there' }),
@@ -88,7 +89,8 @@ export async function POST(
       }),
       from,
       replyTo,
-      userId: await findAccountIdByEmail(admin, to),
+      ...(userId ? { userId } : { previewUnsubscribe: true }),
+      plainTextFromHtml: true,
     })
 
     return NextResponse.json({ success: true, message: `Test email sent to ${to}` })

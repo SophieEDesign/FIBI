@@ -8,6 +8,7 @@ import DesktopNavigation from '@/components/DesktopNavigation'
 import AppMobileHeader from '@/components/AppMobileHeader'
 import SiteFooter from '@/components/SiteFooter'
 import MarketingOptInPrompt from '@/components/MarketingOptInPrompt'
+import MarketingRepermissionBanner from '@/components/MarketingRepermissionBanner'
 import AppUpdateCheck from '@/components/AppUpdateCheck'
 import { useAuth } from '@/lib/useAuth'
 import { createClient } from '@/lib/supabase/client'
@@ -108,6 +109,7 @@ function ProtectedLayoutInner({
         </div>
       )}
       {!anonymous && !pathname?.startsWith('/app/admin') && <MarketingOptInPrompt />}
+      {!anonymous && !pathname?.startsWith('/app/admin') && <MarketingRepermissionBanner />}
       {children}
       <SiteFooter />
       <AppUpdateCheck />

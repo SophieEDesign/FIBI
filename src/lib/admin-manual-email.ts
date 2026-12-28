@@ -1,6 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isEmailOptedOut } from '@/lib/marketing-unsubscribe'
 import { sendEmail } from '@/lib/resend'
+import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress, MISSING_FOOTER_MESSAGE } from '@/lib/email-footer-address'
+
+export class MissingFooterError extends Error {
+  constructor() {
+    super(MISSING_FOOTER_MESSAGE)
+    this.name = 'MissingFooterError'
+  }
+}
 
 export const NOT_OPTED_IN_MESSAGE = "This person hasn't opted in to product emails"
 
@@ -30,6 +39,7 @@ export async function sendManualMarketingEmail(
     html,
   }: { userId: string; email: string; templateSlug: string; subject: string; html: string }
 ): Promise<void> {
+  if (!checkFooterAddress(await getEmailFooterAddress()).ok) throw new MissingFooterError()
   const log = {
     user_id: userId,
     recipient_email: email,
@@ -38,7 +48,7 @@ export async function sendManualMarketingEmail(
   }
   let resendData: { id?: string } | undefined
   try {
-    resendData = await sendEmail({ to: email, subject, html, userId })
+    resendData = await sendEmail({ to: email, subject, html, userId, plainTextFromHtml: true })
   } catch (err) {
     await admin.from('email_logs').insert({
       ...log,

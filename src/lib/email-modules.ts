@@ -3,7 +3,7 @@
  * Always compile to html_content for Resend.
  */
 
-import { EMAIL_TOKENS, emailCtaButtonHtml } from '@/lib/email-layout'
+import { EMAIL_TOKENS, emailCtaButtonHtml, replaceLegacyLogo } from '@/lib/email-layout'
 
 export type EmailModuleType = 'heading' | 'text' | 'image' | 'button' | 'divider' | 'spacer'
 
@@ -44,7 +44,7 @@ export function createModule(type: EmailModuleType): EmailModule {
         html: '<p>Write something calm and clear.</p>',
       }
     case 'image':
-      return { id, type, src: 'https://fibi.world/logo.png', alt: 'FIBI' }
+      return { id, type, src: 'https://www.fibi.world/fibi-mark.png', alt: 'FIBI' }
     case 'button':
       return { id, type, label: 'Open FIBI', url: 'https://fibi.world/app' }
     case 'divider':
@@ -66,7 +66,7 @@ export function moduleToHtml(mod: EmailModule): string {
     case 'text':
       return `<div style="margin:0 0 16px;font-size:16px;color:${t.textSecondary};line-height:1.6;font-family:${t.fontStack};">${mod.html || ''}</div>`
     case 'image': {
-      const src = mod.src?.trim()
+      const src = replaceLegacyLogo(mod.src?.trim() ?? '')
       if (!src) return ''
       return `<p style="margin:0 0 16px;text-align:center;"><img src="${escapeAttr(src)}" alt="${escapeAttr(mod.alt || '')}" style="max-width:100%;height:auto;border-radius:8px;" /></p>`
     }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 import { derivePersonState } from '@/lib/admin-metrics'
-import { isEmailOptedOut } from '@/lib/marketing-unsubscribe'
+import { isMissingSchema } from '@/lib/schema-errors'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,6 +68,28 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .order('sent_at', { ascending: false })
       .limit(40)
 
+    const email = authUser.email?.trim().toLowerCase() || null
+    const [consent, utm, suppression, claim] = await Promise.all([
+      admin.from('profiles').select('marketing_opt_in_at, marketing_opt_in_source').eq('id', id).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, signup_utm_source, signup_utm_medium, signup_utm_campaign, signup_utm_at')
+        .eq('id', id)
+        .maybeSingle(),
+      email
+        ? admin.from('email_opt_outs').select('email, source, opted_out_at').eq('email', email).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      email
+        ? admin
+            .from('board_claim_requests')
+            .select('id, status, claimant_handle, created_at, reviewed_at')
+            .eq('claimant_email', email)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ])
+
     const emailConfirmedAt = profile?.email_verified_at ?? authUser.email_confirmed_at ?? null
     const lastLoginAt = authUser.last_sign_in_at ?? null
     const placesCount = act?.places_count ?? 0
@@ -92,13 +114,23 @@ export async function GET(request: NextRequest, context: RouteContext) {
         onboarding_nudge_sent: profile?.onboarding_nudge_sent ?? false,
         founding_followup_sent: profile?.founding_followup_sent ?? false,
         marketing_opt_in: profile?.marketing_opt_in ?? false,
-        email_suppressed: authUser.email ? await isEmailOptedOut(authUser.email) : false,
+        email_suppressed: Boolean(email && (suppression.error || suppression.data)),
+        suppression: suppression.data ?? null,
+        marketing_opt_in_at: consent.data?.marketing_opt_in_at ?? null,
+        marketing_opt_in_source: consent.data?.marketing_opt_in_source ?? null,
+        full_name: utm.data?.full_name ?? null,
+        signup_utm_source: utm.data?.signup_utm_source ?? null,
+        signup_utm_medium: utm.data?.signup_utm_medium ?? null,
+        signup_utm_campaign: utm.data?.signup_utm_campaign ?? null,
+        signup_utm_at: utm.data?.signup_utm_at ?? null,
+        claim: claim.data ?? null,
         role: profile?.role ?? 'user',
         state,
         welcome_opened_at: welcomeOpen?.opened_at ?? null,
         welcome_sent_at: welcomeOpen?.sent_at ?? null,
         nudge_sent_at: nudgeLog?.sent_at ?? null,
       },
+      schema_ready: !isMissingSchema(consent.error),
       emailEvents: (emailEvents ?? []).map((e) => ({
         id: e.id,
         templateSlug: e.template_slug,

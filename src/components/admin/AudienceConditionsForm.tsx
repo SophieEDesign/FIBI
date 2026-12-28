@@ -33,6 +33,12 @@ export default function AudienceConditionsForm({
         />
         <span>Email confirmed</span>
       </label>
+      {value.confirmed === false && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked disabled={disabled} onChange={() => set({ confirmed: null })} />
+          <span>Email not confirmed yet</span>
+        </label>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="block">
           <span className="text-gray-700">Places count &gt;</span>

@@ -17,6 +17,7 @@ import { POST as confirm } from '@/app/api/mailing-list/confirm/route'
 import { POST as webhook } from '@/app/api/webhooks/resend/route'
 import { POST as sendWelcome } from '@/app/api/admin/send-welcome/route'
 import { POST as sendNudge } from '@/app/api/admin/send-onboarding-nudge/route'
+import { MISSING_FOOTER_MESSAGE } from '@/lib/email-footer-address'
 import { unsubscribeFromMailingListByToken } from '@/lib/mailing-list'
 
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -36,7 +37,7 @@ const sub = () => db.table('mailing_list_subscribers')[0]
 
 beforeEach(() => {
   db = createFakeSupabase(
-    { profiles: [{ id: USER, marketing_opt_in: false }], mailing_list_subscribers: [], email_opt_outs: [], email_logs: [] },
+    { profiles: [{ id: USER, marketing_opt_in: false }], mailing_list_subscribers: [], email_opt_outs: [], email_logs: [], site_settings: [{ key: 'email_footer_address', value: 'FIBI Ltd, 1 High St' }] },
     [{ id: USER, email: 'person@x.co' }]
   )
   db.rpcs.get_admin_user_overview_by_id = () => [
@@ -71,11 +72,21 @@ describe('manual admin emails', () => {
       expect(sendEmail).not.toHaveBeenCalled()
     })
 
+    it(`refuses ${name} without a usable footer address`, async () => {
+      db.table('profiles')[0].marketing_opt_in = true
+      db.table('site_settings')[0].value = 'FIBI. United Kingdom'
+      const res = await handler(post('/x', { userId: USER }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error).toBe(MISSING_FOOTER_MESSAGE)
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+
     it(`sends and logs ${name} for an opted-in person`, async () => {
       db.table('profiles')[0].marketing_opt_in = true
       const res = await handler(post('/x', { userId: USER }))
       expect(res.status).toBe(200)
       expect(sendEmail.mock.calls[0][0].userId).toBe(USER)
+      expect(sendEmail.mock.calls[0][0].plainTextFromHtml).toBe(true)
       expect(db.table('email_logs')[0]).toMatchObject({
         user_id: USER, template_slug: slug, status: 'sent', resend_email_id: 'r1',
       })
@@ -166,4 +177,18 @@ describe('Resend webhook', () => {
       expect(db.table('email_opt_outs')[0]).toMatchObject({ email: 'g@x.co', source })
     })
   }
+
+  it('counts complaints separately from bounces', async () => {
+    db.table('email_campaigns').push({ id: 'c1', bounced_count: 0, complained_count: 0, unsubscribed_count: 0 })
+    for (const [id, type] of [['b1', 'email.bounced'], ['c2', 'email.complained'], ['c3', 'email.complained']]) {
+      db.table('email_logs').push({
+        id, user_id: null, recipient_email: `${id}@x.co`, resend_email_id: id, status: 'sent',
+        sent_at: new Date().toISOString(), campaign_id: 'c1',
+      })
+      await webhook(post('/api/webhooks/resend', { type, data: { email_id: id } }, {
+        'svix-id': '1', 'svix-timestamp': '1', 'svix-signature': '1',
+      }))
+    }
+    expect(db.table('email_campaigns')[0]).toMatchObject({ bounced_count: 1, complained_count: 2 })
+  })
 })

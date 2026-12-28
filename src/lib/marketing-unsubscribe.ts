@@ -1,6 +1,9 @@
 import { getAdminSupabase } from '@/lib/admin'
+import { isMissingSchema } from '@/lib/schema-errors'
 
 export type OptOutSource = 'unsubscribe' | 'preferences' | 'complaint' | 'bounce' | 'admin'
+
+export type OptInSource = 'signup' | 'prompt' | 'preferences' | 'admin_recorded'
 
 function normaliseEmail(email: string): string {
   return email.trim().toLowerCase()
@@ -203,7 +206,10 @@ export async function applyGuestSuppression(
 /**
  * Explicit re-consent: clear suppression list entry and turn marketing back on.
  */
-export async function applyMarketingOptIn(userId: string): Promise<{ ok: boolean }> {
+export async function applyMarketingOptIn(
+  userId: string,
+  source: OptInSource = 'preferences'
+): Promise<{ ok: boolean }> {
   const admin = getAdminSupabase()
   const now = new Date().toISOString()
 
@@ -218,14 +224,19 @@ export async function applyMarketingOptIn(userId: string): Promise<{ ok: boolean
     }
   }
 
-  const { error: updateError } = await admin
+  const optIn = {
+    marketing_opt_in: true,
+    marketing_opted_out_at: null,
+    updated_at: now,
+  }
+  let { error: updateError } = await admin
     .from('profiles')
-    .update({
-      marketing_opt_in: true,
-      marketing_opted_out_at: null,
-      updated_at: now,
-    })
+    .update({ ...optIn, marketing_opt_in_at: now, marketing_opt_in_source: source })
     .eq('id', userId)
+  if (isMissingSchema(updateError)) {
+    // Before migration 096 there is nowhere to record the consent yet.
+    ;({ error: updateError } = await admin.from('profiles').update(optIn).eq('id', userId))
+  }
 
   if (updateError) {
     console.error('[opt-in] profile update', updateError)

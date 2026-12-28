@@ -46,12 +46,14 @@ export async function POST(
     const subject = personalizeEmailContent(`[Test] ${template.subject}`, { firstName: 'there' })
     const html = personalizeEmailContent(template.html_content, { firstName: 'there' })
 
+    const userId = await findAccountIdByEmail(admin, to)
     await sendEmail({
       to,
       subject,
       html,
       from: FROM_EMAIL,
-      userId: await findAccountIdByEmail(admin, to),
+      ...(userId ? { userId } : { previewUnsubscribe: true }),
+      plainTextFromHtml: true,
     })
 
     return NextResponse.json({ success: true, message: `Test email sent to ${to}` })

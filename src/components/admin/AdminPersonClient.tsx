@@ -6,8 +6,13 @@ import { useRouter } from 'next/navigation'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import { PERSON_STATE_LABELS, type PersonLifecycleState } from '@/lib/admin-metrics'
 import AdminConfirmDialog from '@/components/admin/AdminConfirmDialog'
+import CustomerDetailsCard, { type CustomerDetails } from '@/components/admin/CustomerDetailsCard'
+import PersonNotes from '@/components/admin/PersonNotes'
+import PersonOutreach, { type EmailEvent } from '@/components/admin/PersonOutreach'
+import PersonTags from '@/components/admin/PersonTags'
 
-interface PersonDetail {
+interface PersonDetail extends CustomerDetails {
+  full_name?: string | null
   id: string
   email: string | null
   email_confirmed_at: string | null
@@ -57,18 +62,8 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
   const router = useRouter()
   const [user, setUser] = useState<PersonDetail | null>(null)
   const [places, setPlaces] = useState<PlaceRow[] | null>(null)
-  const [emailEvents, setEmailEvents] = useState<
-    {
-      id: string
-      templateSlug: string
-      campaignId: string | null
-      sentAt: string
-      status: string
-      openedAt: string | null
-      bouncedAt: string | null
-      unsubscribedAt: string | null
-    }[]
-  >([])
+  const [emailEvents, setEmailEvents] = useState<EmailEvent[]>([])
+  const [schemaReady, setSchemaReady] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -88,6 +83,7 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
       }
       const data = await res.json()
       setUser(data.user)
+      setSchemaReady(data.schema_ready !== false)
       setEmailEvents(data.emailEvents ?? [])
     } catch {
       setError("That didn't work. Try again.")
@@ -271,9 +267,10 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
           <Link href="/app/admin/people" className="text-sm text-[#14639B] hover:underline">
             ← People
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-[#17181A]">
+          <h1 className="mt-2 break-words text-2xl font-semibold text-[#17181A]">
             {user.email || 'No email'}
           </h1>
+          {user.full_name && <p className="mt-1 text-sm text-[#5C574C]">{user.full_name}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <span className="rounded-full bg-[#E4F4FE] px-2.5 py-1 text-xs font-medium text-[#14639B]">
               {PERSON_STATE_LABELS[user.state]}
@@ -292,6 +289,19 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
             {actionError}
           </p>
         )}
+
+        <CustomerDetailsCard
+          userId={userId}
+          details={user}
+          schemaReady={schemaReady}
+          onConsentRecorded={(at, source) =>
+            setUser((prev) => (prev ? { ...prev, marketing_opt_in_at: at, marketing_opt_in_source: source } : prev))
+          }
+        />
+
+        <PersonTags endpoint={`/api/admin/people/${userId}/tags`} />
+
+        <PersonNotes endpoint={`/api/admin/people/${userId}/notes`} />
 
         <section className="rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
           <h2 className="text-base font-semibold text-[#17181A]">History</h2>
@@ -313,39 +323,7 @@ export default function AdminPersonClient({ userId }: { userId: string }) {
           </ol>
         </section>
 
-        <section className="rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#17181A]">Email activity</h2>
-            <Link
-              href={`/app/admin/emails/activity?user_id=${encodeURIComponent(userId)}`}
-              className="text-xs text-[#14639B] underline"
-            >
-              View all
-            </Link>
-          </div>
-          {emailEvents.length === 0 ? (
-            <p className="mt-3 text-sm text-[#8A857A]">No emails sent to this person yet.</p>
-          ) : (
-            <ul className="mt-4 divide-y divide-[#E5E5E5]">
-              {emailEvents.slice(0, 12).map((ev) => {
-                let outcome = 'Sent'
-                if (ev.status === 'failed') outcome = 'Failed'
-                else if (ev.bouncedAt) outcome = 'Bounced'
-                else if (ev.unsubscribedAt) outcome = 'Unsubscribed'
-                else if (ev.openedAt) outcome = 'Opened'
-                return (
-                  <li key={ev.id} className="flex justify-between gap-3 py-2.5 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium text-[#17181A] truncate">{ev.templateSlug}</p>
-                      <p className="text-xs text-[#8A857A]">{formatWhen(ev.sentAt) || '—'}</p>
-                    </div>
-                    <span className="shrink-0 text-[#5C574C]">{outcome}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+        <PersonOutreach userId={userId} emailEvents={emailEvents} />
 
         <section className="rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-[0_1px_2px_rgba(26,26,24,0.06),0_8px_24px_rgba(46,70,120,0.08)]">
           <h2 className="text-base font-semibold text-[#17181A]">Actions</h2>

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import SegmentActions from '@/components/admin/SegmentActions'
+import ConsentIndicator from '@/components/admin/ConsentIndicator'
+import { segmentCampaignFor } from '@/lib/segment-campaign'
 import { getAdminAuthHeaders } from '@/lib/admin-auth-headers'
 import {
   PERSON_STATE_LABELS,
@@ -32,6 +35,7 @@ function formatDate(iso: string | null) {
 }
 
 type Tab = 'accounts' | 'website'
+type OptInFilter = '' | '1' | '0' | 'unrecorded'
 
 export default function EmailContactsClient({
   embedded = false,
@@ -51,7 +55,7 @@ export default function EmailContactsClient({
   const [q, setQ] = useState('')
   const [qDraft, setQDraft] = useState('')
   const [state, setState] = useState<PersonLifecycleState | ''>('')
-  const [optIn, setOptIn] = useState<'' | '1' | '0'>('')
+  const [optIn, setOptIn] = useState<OptInFilter>('')
   const [page, setPage] = useState(0)
   const limit = 50
 
@@ -65,7 +69,8 @@ export default function EmailContactsClient({
       params.set('offset', String(page * limit))
       if (q.trim()) params.set('q', q.trim())
       if (state) params.set('state', state)
-      if (optIn) params.set('marketing_opt_in', optIn)
+      if (optIn === 'unrecorded') params.set('view', 'consent_unrecorded')
+      else if (optIn) params.set('marketing_opt_in', optIn)
       const res = await fetch(`/api/admin/users?${params}`, {
         credentials: 'include',
         headers,
@@ -89,6 +94,14 @@ export default function EmailContactsClient({
   }, [fetchPeople, tab])
 
   const totalPages = Math.max(1, Math.ceil(total / limit))
+
+  const marketingOptIn = optIn === '1' ? true : optIn === '0' ? false : null
+  const view = optIn === 'unrecorded' ? 'consent_unrecorded' : 'all'
+  const exportParams = new URLSearchParams({ tab: 'accounts' })
+  if (q.trim()) exportParams.set('q', q.trim())
+  if (state) exportParams.set('state', state)
+  if (marketingOptIn !== null) exportParams.set('marketing_opt_in', marketingOptIn ? '1' : '0')
+  if (view !== 'all') exportParams.set('view', view)
 
   return (
     <div className={embedded ? '' : 'px-4 py-8 sm:px-6 lg:px-8'}>
@@ -162,7 +175,7 @@ export default function EmailContactsClient({
                   setPage(0)
                   setState(e.target.value as PersonLifecycleState | '')
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="max-w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               >
                 <option value="">All states</option>
                 {STATES.filter(Boolean).map((s) => (
@@ -175,14 +188,22 @@ export default function EmailContactsClient({
                 value={optIn}
                 onChange={(e) => {
                   setPage(0)
-                  setOptIn(e.target.value as '' | '1' | '0')
+                  setOptIn(e.target.value as OptInFilter)
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="max-w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               >
                 <option value="">Opt-in: any</option>
                 <option value="1">Marketing opt-in</option>
+                <option value="unrecorded">Opted in, consent not recorded</option>
                 <option value="0">Opted out</option>
               </select>
+            </div>
+
+            <div className="mb-4">
+              <SegmentActions
+                exportUrl={`/api/admin/emails/contacts/export?${exportParams}`}
+                campaign={segmentCampaignFor({ view, state, q, marketingOptIn })}
+              />
             </div>
 
             {error && (
@@ -196,22 +217,25 @@ export default function EmailContactsClient({
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         Email
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         State
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         Opt-in
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                        Consent
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         Confirmed
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         Last login
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="whitespace-nowrap px-3 py-3 text-left text-xs font-medium uppercase text-gray-500">
                         Places
                       </th>
                     </tr>
@@ -219,13 +243,13 @@ export default function EmailContactsClient({
                   <tbody className="divide-y divide-gray-200">
                     {loading && users.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
+                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
                           Loading…
                         </td>
                       </tr>
                     ) : users.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">
+                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
                           No contacts match. Try another search.
                         </td>
                       </tr>
@@ -236,19 +260,19 @@ export default function EmailContactsClient({
                           className="cursor-pointer hover:bg-gray-50"
                           onClick={() => router.push(`/app/admin/people/${u.id}`)}
                         >
-                          <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                          <td className="min-w-[12rem] px-3 py-3 text-sm font-medium text-gray-900">
                             <Link
                               href={`/app/admin/people/${u.id}`}
-                              className="hover:underline"
+                              className="[overflow-wrap:anywhere] hover:underline"
                               onClick={(e) => e.stopPropagation()}
                             >
                               {u.email || 'No email'}
                             </Link>
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">
+                          <td className="px-3 py-3 text-sm text-gray-600">
                             {PERSON_STATE_LABELS[u.state]}
                           </td>
-                          <td className="px-4 py-3 text-sm">
+                          <td className="px-3 py-3 text-sm">
                             {u.marketing_opt_in ? (
                               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800">
                                 Yes
@@ -259,13 +283,16 @@ export default function EmailContactsClient({
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">
+                          <td className="px-3 py-3 text-sm">
+                            <ConsentIndicator person={u} />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-600">
                             {formatDate(u.email_confirmed_at)}
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">
+                          <td className="whitespace-nowrap px-3 py-3 text-sm text-gray-600">
                             {formatDate(u.last_login_at)}
                           </td>
-                          <td className="px-4 py-3 text-sm text-gray-600">{u.places_count}</td>
+                          <td className="px-3 py-3 text-sm text-gray-600">{u.places_count}</td>
                         </tr>
                       ))
                     )}

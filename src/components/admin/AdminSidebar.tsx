@@ -10,6 +10,7 @@ const NAV = [
     label: 'People',
     items: [
       { href: '/app/admin/people', label: 'All people' },
+      { href: '/app/admin/people/creators', label: 'Creators & beta' },
       { href: '/app/admin/signup-attempts', label: 'Signup attempts' },
     ],
   },
@@ -43,7 +44,7 @@ const NAV = [
 function linkActive(pathname: string, href: string, exact?: boolean) {
   if (exact) return pathname === href
   if (href === '/app/admin/people') {
-    return pathname === href || pathname.startsWith('/app/admin/people/')
+    return pathname === href || (pathname.startsWith('/app/admin/people/') && !pathname.startsWith('/app/admin/people/creators'))
   }
   if (href === '/app/admin/guides') {
     return pathname === href || pathname.startsWith('/app/admin/guides/')

@@ -1,3 +1,4 @@
+import { isMissingSchema } from '@/lib/schema-errors'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, getAdminSupabase } from '@/lib/admin'
 
@@ -18,13 +19,22 @@ export async function GET(
     const { id } = await params
     const admin = getAdminSupabase()
 
-    const { data: campaign, error } = await admin
-      .from('email_campaigns')
-      .select(
-        'id, name, status, audience_count, sent_count, failed_count, opened_count, clicked_count, bounced_count, unsubscribed_count, completed_at, template_slug'
-      )
-      .eq('id', id)
-      .maybeSingle()
+    const columns =
+      'id, name, status, audience_count, sent_count, failed_count, opened_count, clicked_count, bounced_count, unsubscribed_count, completed_at, template_slug'
+    const loadCampaign = (select: string) => admin.from('email_campaigns').select(select).eq('id', id).maybeSingle()
+    let result = await loadCampaign(`${columns}, complained_count`)
+    if (isMissingSchema(result.error)) result = await loadCampaign(columns)
+    const error = result.error
+    const campaign = result.data as unknown as (Record<string, unknown> & {
+      sent_count: number
+      failed_count: number
+      audience_count: number
+      opened_count: number
+      clicked_count: number
+      bounced_count: number
+      complained_count?: number
+      unsubscribed_count: number
+    }) | null
 
     if (error || !campaign) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -32,7 +42,7 @@ export async function GET(
 
     const { data: logs } = await admin
       .from('email_logs')
-      .select('id, status, recipient_email, user_id, opened_at, bounced_at')
+      .select('id, status, recipient_email, user_id, opened_at, bounced_at, complained_at')
       .eq('campaign_id', id)
       .order('sent_at', { ascending: false })
       .limit(200)
@@ -71,6 +81,7 @@ export async function GET(
         opened: campaign.opened_count,
         clicked: campaign.clicked_count,
         bounced: campaign.bounced_count,
+        complained: campaign.complained_count ?? 0,
         unsubscribed: campaign.unsubscribed_count,
         delivered,
       },
@@ -81,6 +92,7 @@ export async function GET(
         status: l.status,
         openedAt: l.opened_at,
         bouncedAt: l.bounced_at,
+        complainedAt: l.complained_at,
       })),
     })
   } catch (e) {

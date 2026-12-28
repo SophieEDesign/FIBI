@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getEmailFooterAddress } from '@/lib/site-settings'
+import { checkFooterAddress } from '@/lib/email-footer-address'
+import { ukToday } from '@/lib/admin-people-views'
 
 export type AdminAttention = {
   claims: number
@@ -11,7 +13,9 @@ export type AdminAttention = {
   marketingOptIns: number
   suppressed: number
   campaignsWaiting: number
-  footerAddressSet: boolean
+  consentUnrecorded: number
+  followUpsDue: number
+  footerAddressUsable: boolean
 }
 
 export type SignupSource = { source: string; count: number }
@@ -35,6 +39,8 @@ export async function loadAdminAttention(admin: SupabaseClient): Promise<AdminAt
     suppressed,
     campaignsWaiting,
     footer,
+    consentUnrecorded,
+    followUpsDue,
   ] = await Promise.all([
     count(admin.from('board_claim_requests').select('id', head).eq('status', 'pending')),
     count(admin.from('experience_submissions').select('id', head).in('status', ['pending', 'needs_changes'])),
@@ -57,6 +63,14 @@ export async function loadAdminAttention(admin: SupabaseClient): Promise<AdminAt
         .or('status.eq.scheduled,and(sent_count.gt.0,status.in.(draft,failed,sending))')
     ),
     getEmailFooterAddress(),
+    count(admin.from('profiles').select('id', head).eq('marketing_opt_in', true).is('marketing_opt_in_at', null)),
+    count(
+      admin
+        .from('admin_creator_tracker')
+        .select('id', head)
+        .lte('next_follow_up_on', ukToday())
+        .not('status', 'in', '(posted,declined)')
+    ),
   ])
 
   return {
@@ -69,7 +83,9 @@ export async function loadAdminAttention(admin: SupabaseClient): Promise<AdminAt
     marketingOptIns,
     suppressed,
     campaignsWaiting,
-    footerAddressSet: Boolean(footer.trim()),
+    consentUnrecorded,
+    followUpsDue,
+    footerAddressUsable: checkFooterAddress(footer).ok,
   }
 }
 

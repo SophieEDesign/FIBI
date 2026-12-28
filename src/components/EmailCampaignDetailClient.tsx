@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { FooterAddressWarning } from '@/components/admin/EmailSafetyBanners'
+import { checkFooterAddress } from '@/lib/email-footer-address'
 import { useRouter } from 'next/navigation'
 import DOMPurify from 'dompurify'
 import { wrapEmailWithLayout } from '@/lib/email-layout'
@@ -44,6 +46,7 @@ interface Campaign {
   opened_count: number
   clicked_count: number
   bounced_count: number
+  complained_count?: number
   unsubscribed_count: number
   subject: string | null
   preview_text: string | null
@@ -238,6 +241,12 @@ export default function EmailCampaignDetailClient({
       const footer = typeof data.footer_address === 'string' ? data.footer_address : ''
       setFooterAddress(footer)
       applyCampaignToForm(c)
+      if (['draft', 'scheduled', 'failed'].includes(c.status)) {
+        void previewAudience(audienceFromFilters(c.filters), {
+          segmentId: c.segment_id || '',
+          conditions: conditionsToForm(c.filters ?? {}),
+        }).catch(() => undefined)
+      }
 
       if (tRes.ok) {
         const tData = await tRes.json()
@@ -283,10 +292,11 @@ export default function EmailCampaignDetailClient({
               status: string
               openedAt?: string | null
               bouncedAt?: string | null
+              complainedAt?: string | null
             }) => ({
               email: r.email,
               userId: r.userId,
-              status: r.bouncedAt ? 'bounced' : r.openedAt ? 'opened' : r.status,
+              status: r.complainedAt ? 'Marked as spam' : r.bouncedAt ? 'bounced' : r.openedAt ? 'opened' : r.status,
             })
           )
         )
@@ -306,7 +316,7 @@ export default function EmailCampaignDetailClient({
   const stuck = campaign ? isStuckSending(campaign) : false
   const partlySent = campaign ? isPartlySent(campaign) : false
   const canSend = campaign ? ['draft', 'scheduled', 'failed'].includes(campaign.status) || stuck : false
-  const hasFooter = Boolean(footerAddress.trim())
+  const hasFooter = checkFooterAddress(footerAddress).ok
   const canCancel = campaign ? ['draft', 'scheduled'].includes(campaign.status) : false
 
   const checklist = useMemo(() => {
@@ -323,7 +333,14 @@ export default function EmailCampaignDetailClient({
   const allReady =
     checklist.details && checklist.send && checklist.content && checklist.schedule && hasFooter
 
-  const previewAudience = async (nextAudience: CampaignAudience = audience) => {
+  const currentSegmentId = segmentId
+  const currentConditions = conditions
+  const previewAudience = async (
+    nextAudience: CampaignAudience = audience,
+    saved?: { segmentId: string; conditions: typeof conditions }
+  ) => {
+    const segmentId = saved ? saved.segmentId : currentSegmentId
+    const conditions = saved ? saved.conditions : currentConditions
     setAudienceError(null)
     const headers = await getAuthHeaders()
     let qs = ''
@@ -336,7 +353,7 @@ export default function EmailCampaignDetailClient({
         const segData = await segRes.json()
         const c = (segData.segment?.conditions ?? {}) as Record<string, unknown>
         const params = new URLSearchParams()
-        if (c.confirmed === true) params.set('confirmed', '1')
+        if (typeof c.confirmed === 'boolean') params.set('confirmed', c.confirmed ? '1' : '0')
         if (typeof c.places_count_gt === 'number') params.set('places_count_gt', String(c.places_count_gt))
         if (typeof c.places_count_lt === 'number') params.set('places_count_lt', String(c.places_count_lt))
         if (typeof c.itineraries_count_gt === 'number')
@@ -350,7 +367,7 @@ export default function EmailCampaignDetailClient({
     } else {
       const f = formToConditions(conditions)
       const params = new URLSearchParams()
-      if (f.confirmed === true) params.set('confirmed', '1')
+      if (typeof f.confirmed === 'boolean') params.set('confirmed', f.confirmed ? '1' : '0')
       if (typeof f.places_count_gt === 'number') params.set('places_count_gt', String(f.places_count_gt))
       if (typeof f.places_count_lt === 'number') params.set('places_count_lt', String(f.places_count_lt))
       if (typeof f.itineraries_count_gt === 'number')
@@ -609,7 +626,9 @@ export default function EmailCampaignDetailClient({
   const segmentLabel =
     segmentId && audience !== 'mailing_list'
       ? `${audienceLabel} · ${segments.find((s) => s.id === segmentId)?.name || 'Segment'}`
-      : audienceLabel
+      : audience !== 'mailing_list' && Object.keys(formToConditions(conditions)).length > 0
+        ? `${audienceLabel} · Filtered`
+        : audienceLabel
 
   return (
     <div className="flex min-h-[calc(100vh-8rem)] flex-col">
@@ -719,12 +738,13 @@ export default function EmailCampaignDetailClient({
       {view === 'report' ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-base font-semibold text-gray-900">Performance</h2>
-          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[
               ['Sent', String(campaign.sent_count)],
               ['Open rate', pct(campaign.opened_count, campaign.sent_count)],
               ['Click rate', pct(campaign.clicked_count, campaign.sent_count)],
               ['Bounce', pct(campaign.bounced_count, campaign.sent_count)],
+              ['Spam complaints', pct(campaign.complained_count ?? 0, campaign.sent_count)],
               ['Unsub', pct(campaign.unsubscribed_count, campaign.sent_count)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
@@ -781,14 +801,7 @@ export default function EmailCampaignDetailClient({
             <p className="text-sm text-gray-600">
               Check each item, then send. Audience is always limited to people who opted in.
             </p>
-            {!hasFooter && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" role="alert">
-                Add your business name and postal address before sending.{' '}
-                <Link href="/app/admin/settings" className="font-medium underline">
-                  Open Settings
-                </Link>
-              </p>
-            )}
+            {!hasFooter && <FooterAddressWarning className="" />}
             <ul className="space-y-2 text-sm">
               {[
                 { ok: checklist.details, label: `Name: ${name || '—'}` },
@@ -907,6 +920,11 @@ export default function EmailCampaignDetailClient({
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-gray-900">Recipients</span>
                   <span className="block truncate text-xs text-gray-500">{segmentLabel}</span>
+                  {recipientCount != null && (
+                    <span className="block text-xs text-gray-500">
+                      {recipientCount} {recipientCount === 1 ? 'recipient' : 'recipients'}
+                    </span>
+                  )}
                 </span>
               </button>
               {openPanel === 'recipients' && (
