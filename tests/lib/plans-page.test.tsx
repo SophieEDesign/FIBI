@@ -15,6 +15,7 @@ vi.mock('next/link', () => ({
 
 import CalendarView from '@/components/CalendarView'
 import AddFromSavedModal from '@/components/CalendarView/AddFromSavedModal'
+import { TripSharePopover } from '@/components/CalendarView/TripSharePopover'
 
 const user = { id: 'u1' } as never
 const trip = { id: 't1', user_id: 'u1', name: 'Lisbon', start_date: '2026-06-12', end_date: '2026-06-15', published_at: '2026-01-01', public_slug: 'lisbon', created_at: '2026-01-01' } as never
@@ -46,5 +47,89 @@ describe('Plans page', () => {
     expect(modal).not.toContain('Place a')
     expect(modal).not.toContain('Place d')
     expect(modal).not.toContain('checked')
+  })
+
+  it('shows the trip switcher, hero and numbered place cards', () => {
+    params = new URLSearchParams('itinerary_id=t1')
+    const html = renderToStaticMarkup(
+      createElement(CalendarView, {
+        user,
+        initialItineraries: [other, trip],
+        initialItems: [
+          item('a', { liked: true, planned: true, trip_position: 1 }),
+          item('b', { trip_position: 0, location_city: 'Lisbon' }),
+        ],
+      })
+    )
+    const allTrips = html.indexOf('All trips')
+    expect(allTrips).toBeGreaterThan(-1)
+    expect(allTrips).toBeLessThan(html.indexOf('Porto'))
+    expect(html).toMatch(/aria-current="true"[^>]*><span[^>]*>Lisbon/)
+    expect(html).toContain('Create a plan')
+    expect(html).not.toContain('Switch trip')
+
+    expect(html).toMatch(/<h1[^>]*>Lisbon<\/h1>/)
+    expect(html).toContain('12 Jun – 15 Jun 2026')
+    expect(html).toContain('2 places')
+    expect(html).toContain('Invite someone')
+    expect(html).toContain('More trip options')
+
+    expect(html).toContain('aria-label="Places on this trip"')
+    expect(html).toContain('aria-label="Trip details"')
+    expect(html).toContain('See breakdown')
+    expect(html).toContain('Trip notes')
+    expect(html).toContain('Title A–Z')
+    expect(html).toContain('<option value="location">Location</option>')
+
+    expect(html).toContain('aria-label="Place 1"')
+    expect(html).toContain('aria-label="Place 2"')
+    expect(html).toContain('aria-label="Mark as liked"')
+    expect(html).toContain('aria-label="Remove liked"')
+    expect(html).toContain('Mark as planned')
+    expect(html).toContain('<span>Planned</span>')
+    expect(html).toContain('Add a photo')
+  })
+
+  it('keeps owner-only controls from collaborators', () => {
+    params = new URLSearchParams('itinerary_id=t1')
+    const shared = { ...(trip as object), user_id: 'u2', notes: 'Private plans' } as never
+    const html = renderToStaticMarkup(
+      createElement(CalendarView, {
+        user,
+        initialItineraries: [shared],
+        initialItems: [item('a', { user_id: 'u2' })],
+      })
+    )
+    expect(html).toContain('12 Jun – 15 Jun 2026')
+    expect(html).toContain('Comments')
+    for (const hidden of ['Trip notes', 'Private plans', 'Invite someone', 'More trip options', 'Add a photo', 'Change trip dates']) {
+      expect(html).not.toContain(hidden)
+    }
+  })
+
+  it('renders both sections of the share options', () => {
+    const props = {
+      trip: { ...(trip as object), directory_status: 'approved' } as never,
+      isOwner: true,
+      open: true,
+      onOpenChange: () => {},
+      shareUrl: 'https://fibi.world/share/itinerary/abc',
+      publishing: false,
+      onCopyLink: () => {},
+      onStopSharing: () => {},
+      onTogglePublish: () => {},
+      onOpenCollectionSettings: () => {},
+    }
+    const html = renderToStaticMarkup(createElement(TripSharePopover, props))
+    for (const label of ['Shared link', 'Copy link', 'View shared trip', 'Stop sharing', 'Public board', 'Listed in Collections', 'Open public board', 'View Collections', 'Public collection settings']) {
+      expect(html).toContain(label)
+    }
+    expect(html).toContain('href="/board/lisbon"')
+
+    const unpublished = renderToStaticMarkup(createElement(TripSharePopover, { ...props, trip: other, shareUrl: null }))
+    expect(unpublished).toContain('Copy link')
+    expect(unpublished).toContain('Publish as a public board')
+    expect(unpublished).not.toContain('Stop sharing')
+    expect(unpublished).not.toContain('Open public board')
   })
 })

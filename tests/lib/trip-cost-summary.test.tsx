@@ -83,7 +83,7 @@ function render(props: Partial<Parameters<typeof TripCostSummary>[0]> = {}) {
 describe('TripCostSummary', () => {
   it('does not show a total when ticket prices are missing, and asks for them', () => {
     const html = render()
-    expect(html).toMatch(/Cost for this trip/)
+    expect(html).toMatch(/>Trip cost</)
     expect(html).not.toMatch(/a person/)
     expect(html).toMatch(/Estimate my visit/)
     expect(html).not.toMatch(/href="\/item\/a#cost"/)
@@ -148,7 +148,7 @@ describe('TripCostSummary', () => {
 
   it('starts collapsed so cost is not the main focus', () => {
     const html = render({ defaultOpen: false })
-    expect(html).toMatch(/Cost for this trip/)
+    expect(html).toMatch(/>Trip cost</)
     expect(html).not.toMatch(/Estimate my visit/)
     expect(html).not.toMatch(/Add a cost/)
   })

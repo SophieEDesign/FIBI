@@ -5,6 +5,7 @@ import type { SavedItem } from '@/types/database'
 import { buildGoogleMapsRouteUrl } from '@/lib/google-maps-route'
 import { displayExperienceTitle } from '@/lib/utils'
 import { MAP_STYLE, useGoogleMaps } from '@/components/SharedItineraryView'
+import { detailCard, focusRing } from './styles'
 
 type GoogleMaps = Window['google']['maps']
 type GoogleMapsMap = InstanceType<GoogleMaps['Map']>
@@ -20,9 +21,10 @@ function toLatLng(item: SavedItem): { lat: number; lng: number } | null {
 }
 
 function mappedStops(places: SavedItem[]) {
-  return places.flatMap((item) => {
+  // Keep board numbers so map pins match the numbered place cards.
+  return places.flatMap((item, index) => {
     const pos = toLatLng(item)
-    return pos ? [{ item, pos }] : []
+    return pos ? [{ item, pos, number: index + 1 }] : []
   })
 }
 
@@ -78,17 +80,17 @@ function BoardMapCanvas({ places }: { places: SavedItem[] }) {
 
     const stops = mappedStops(places)
     const bounds = new window.google.maps.LatLngBounds()
-    markersRef.current = stops.map(({ item, pos }, i) => {
+    markersRef.current = stops.map(({ item, pos, number }) => {
       bounds.extend(pos)
       return new window.google.maps.Marker({
         position: pos,
         map,
         title: displayExperienceTitle(item),
-        label: { text: String(i + 1), color: '#FFFFFF', fontSize: '12px', fontWeight: '600' },
+        label: { text: String(number), color: '#FFFFFF', fontSize: '12px', fontWeight: '600' },
         icon: {
           path: window.google.maps.SymbolPath?.CIRCLE ?? 0,
           scale: 12,
-          fillColor: '#2E9EE8',
+          fillColor: '#1B80C7',
           fillOpacity: 1,
           strokeColor: '#FFFFFF',
           strokeWeight: 2.5,
@@ -105,7 +107,7 @@ function BoardMapCanvas({ places }: { places: SavedItem[] }) {
   }, [mapsLoaded, places])
 
   return (
-    <div className="relative h-48 w-full overflow-hidden rounded-2xl border border-[color:var(--border-subtle)] bg-gray-100 sm:h-56">
+    <div className="relative h-56 w-full overflow-hidden bg-[color:var(--bg-inset)]">
       <div ref={mapRef} className="absolute inset-0" />
     </div>
   )
@@ -113,7 +115,12 @@ function BoardMapCanvas({ places }: { places: SavedItem[] }) {
 
 export default function TripBoardMap({ places }: { places: SavedItem[] }) {
   const [open, setOpen] = useState(false)
-  const hasMappable = useMemo(() => places.some((item) => toLatLng(item)), [places])
+  const stops = useMemo(() => mappedStops(places), [places])
+  const route = useMemo(
+    () => buildGoogleMapsRouteUrl(stops.map(({ pos }) => ({ latitude: pos.lat, longitude: pos.lng }))),
+    [stops]
+  )
+  const hasMappable = stops.length > 0
   const canMap = hasMappable && !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 
   useEffect(() => {
@@ -123,19 +130,37 @@ export default function TripBoardMap({ places }: { places: SavedItem[] }) {
   if (!hasMappable) return null
 
   return (
-    <section className="mb-4 space-y-2" aria-label="Map of this board">
-      {canMap && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="px-1 text-sm font-medium text-charcoal hover:underline"
-        >
-          {open ? 'Hide map' : 'Show map'}
-        </button>
-      )}
+    <section className={detailCard} aria-label="Map of this board">
       {canMap && open && <BoardMapCanvas places={places} />}
-      <TripRouteLink places={places} />
+      <div className="px-5 py-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          {route && (
+            <a
+              href={route.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-[color:var(--text-link)] hover:text-[color:var(--text-link-hover)] ${focusRing}`}
+            >
+              Open route in Google Maps
+            </a>
+          )}
+          {canMap && (
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className={`min-h-11 rounded-lg text-sm text-secondary hover:text-[color:var(--text-primary)] ${focusRing}`}
+            >
+              {open ? 'Hide map' : 'Show map'}
+            </button>
+          )}
+        </div>
+        {route && route.totalMapped > route.includedCount && (
+          <p className="-mt-1 pb-2 text-xs text-secondary">
+            The route includes the first {route.includedCount} of {route.totalMapped} stops.
+          </p>
+        )}
+      </div>
     </section>
   )
 }

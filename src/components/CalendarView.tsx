@@ -16,18 +16,15 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/core'
-import { cleanDisplayText, displayExperienceTitle, getHostname, isMobileDevice } from '@/lib/utils'
+import { cleanDisplayText, displayExperienceTitle, getHostname, isMobileDevice, uploadScreenshot } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
-import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
 import EmbedPreview from '@/components/EmbedPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import CreateItineraryModal from '@/components/CalendarView/CreateItineraryModal'
 import TripPlanView from '@/components/CalendarView/TripPlanView'
-import PublicBoardDirectoryBar from '@/components/PublicBoardDirectoryBar'
 import VideoFeed from '@/components/VideoFeed'
-import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import TripBoardCard from '@/components/TripBoardCard'
 import LibraryMapPreview from '@/components/LibraryMapPreview'
 import TripCostSummary from '@/components/TripCostSummary'
@@ -40,6 +37,12 @@ import { validateTripDates } from '@/lib/trip-days'
 import { persistTripPositions, removePlaceFromTrip } from '@/lib/trip-place-writes'
 import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 import TripBoardMap from '@/components/CalendarView/TripRouteMap'
+import TripSwitcher from '@/components/CalendarView/TripSwitcher'
+import TripHero from '@/components/CalendarView/TripHero'
+import MoodboardGrid, { PlacePlaceholder, type BoardDisplay, type BoardGroup } from '@/components/CalendarView/TripBoard'
+import { CollectionSettingsDialog } from '@/components/CalendarView/TripSharePopover'
+import { PlansIcon } from '@/components/CalendarView/icons'
+import { detailCard, fieldClass, focusRing, primaryButton, secondaryButton } from '@/components/CalendarView/styles'
 import AddFromSavedModal from '@/components/CalendarView/AddFromSavedModal'
 import { useSearchParams } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
@@ -83,6 +86,8 @@ export default function CalendarView({
   const [collaboratorsLoadedFor, setCollaboratorsLoadedFor] = useState<Set<string>>(() => new Set())
   const [shareUrl, setShareUrl] = useState<string | null>(null)
   const [shareToken, setShareToken] = useState<string | null>(null)
+  const [existingShareType, setExistingShareType] = useState<'copy' | 'collaborate'>('copy')
+  const [showCollectionSettings, setShowCollectionSettings] = useState(false)
   const [shareCostsVisible, setShareCostsVisible] = useState(false)
   const [savingShareCosts, setSavingShareCosts] = useState(false)
   const [loadingShare, setLoadingShare] = useState(false)
@@ -120,7 +125,6 @@ export default function CalendarView({
   const [showLocationDropdown, setShowLocationDropdown] = useState(false)
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false)
   const [isUnplannedExpanded, setIsUnplannedExpanded] = useState(false) // Mobile dropdown state
-  const [tripPickerOpen, setTripPickerOpen] = useState(false) // Mobile trip switcher overlay
   const [tripBoardFilter, setTripBoardFilter] = useState<TripBoardFilter>('all')
   const [justCreatedTripId, setJustCreatedTripId] = useState<string | null>(null)
   const [planTogetherTripId, setPlanTogetherTripId] = useState<string | null>(null)
@@ -859,7 +863,7 @@ export default function CalendarView({
       try {
         const { data: shares, error } = await supabase
           .from('itinerary_shares')
-          .select('share_token')
+          .select('share_token, share_type')
           .eq('itinerary_id', selectedItineraryId)
           .is('revoked_at', null)
           .maybeSingle()
@@ -869,6 +873,7 @@ export default function CalendarView({
           const url = `${baseUrl}/share/itinerary/${shares.share_token}`
           setShareUrl(url)
           setShareToken(shares.share_token)
+          setExistingShareType(shares.share_type === 'collaborate' ? 'collaborate' : 'copy')
         } else {
           setShareUrl(null)
           setShareToken(null)
@@ -939,11 +944,13 @@ export default function CalendarView({
 
   useEffect(() => {
     setShowAddFromSaved(false)
+    setShowCollectionSettings(false)
+    setEditingTripDates(false)
+    setTripDateError(null)
   }, [selectedItineraryId])
 
   // Board display: sorted flat list or grouped by category/location (for Board tab only)
-  type BoardGroup = { label: string; items: SavedItem[] }
-  const boardDisplay = useMemo((): { flat: SavedItem[] } | { groups: BoardGroup[] } => {
+  const boardDisplay = useMemo((): BoardDisplay => {
     if (!selectedItineraryId || tripPlacesOrdered.length === 0) return { flat: [] }
     const getCategoryLabel = (item: SavedItem): string => {
       if (!item.category) return 'Other'
@@ -1086,10 +1093,33 @@ export default function CalendarView({
     }
   }
 
-  const boardOrder = useMemo(
-    () => ('flat' in boardDisplay ? boardDisplay.flat : boardDisplay.groups.flatMap((g) => g.items)),
-    [boardDisplay]
+  const placeNumbers = useMemo(
+    () => new Map(tripPlacesOrdered.map((item, i) => [item.id, i + 1])),
+    [tripPlacesOrdered]
   )
+
+  const handleAddPlacePhoto = async (item: SavedItem, file: File) => {
+    if (!user || item.user_id !== user.id) return
+    try {
+      const screenshotUrl = await uploadScreenshot(file, user.id, item.id, supabase)
+      if (!screenshotUrl) throw new Error('Upload returned no URL')
+      const { error } = await supabase
+        .from('saved_items')
+        .update({ screenshot_url: screenshotUrl })
+        .eq('id', item.id)
+        .eq('user_id', user.id)
+      if (error) throw error
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, screenshot_url: screenshotUrl } : i)))
+    } catch (err) {
+      console.error('Error adding place photo:', err)
+      const message = err instanceof Error ? err.message : ''
+      alert(
+        message.startsWith('Invalid file type') || message.startsWith('File size too large')
+          ? message
+          : "That didn't work. Try again."
+      )
+    }
+  }
 
   // Generate calendar days for current month (kept for reference but not rendered in new UI)
   const calendarDays = useMemo(() => {
@@ -1420,6 +1450,9 @@ export default function CalendarView({
   const hasPlacesNoTrips = !loading && items.length > 0 && itineraries.length === 0
   const hasNothingYet = !loading && items.length === 0 && itineraries.length === 0
 
+  const isTripOwner = !!selectedItinerary && selectedItinerary.user_id === user?.id
+  const showBoardGrid = tripContentView === 'board' && tripPlacesOrdered.length > 0
+
   const filteredItineraries = useMemo(
     () => itineraries.filter((t) => matchesTripFilter(t, tripBoardFilter, user?.id)),
     [itineraries, tripBoardFilter, user?.id]
@@ -1427,7 +1460,7 @@ export default function CalendarView({
 
   return (
     <div className="min-h-screen bg-[color:var(--bg-subtle)]">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12 pb-24 md:pb-12">
+      <main className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${selectedItineraryId ? 'py-5 md:py-6' : 'py-10 md:py-12'} pb-24 ${selectedItineraryId ? 'md:pb-16' : 'md:pb-12'}`}>
         {/* Empty state: user has places but no trips */}
         {hasPlacesNoTrips && (
           <div className="max-w-xl mx-auto text-center py-14 md:py-20">
@@ -1526,235 +1559,13 @@ export default function CalendarView({
 
         {/* Trip selector - only when a trip is open */}
         {!hasPlacesNoTrips && selectedItineraryId !== null && (
-          <div className="mb-6 md:mb-8">
-            {/* Desktop: horizontal pills */}
-            <div className="hidden md:flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
-                <button
-                  type="button"
-                  onClick={() => setSelectedItineraryId(null)}
-                  className="px-4 py-2.5 rounded-full text-sm font-medium whitespace-nowrap bg-[color:var(--bg-inset)] text-secondary hover:bg-sky-100 transition-colors duration-fast"
-                >
-                  All trips
-                </button>
-                {itineraries.map((itinerary) => (
-                  <div key={itinerary.id} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedItineraryId(itinerary.id)}
-                      className={`px-4 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors duration-fast ${
-                        selectedItineraryId === itinerary.id
-                          ? 'bg-accent text-white shadow-soft'
-                          : 'bg-white text-secondary border border-[color:var(--border-subtle)] hover:text-charcoal'
-                      }`}
-                    >
-                      {itinerary.name}
-                    </button>
-                    {selectedItineraryId === itinerary.id && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            handleShareItinerary()
-                          }}
-                          disabled={loadingShare}
-                          className="p-2 rounded-xl text-secondary hover:bg-[color:var(--bg-inset)] transition-colors relative group disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Share trip"
-                        >
-                          {loadingShare ? (
-                            <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                            </svg>
-                          ) : (
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                            </svg>
-                          )}
-                        </button>
-                        {itinerary.user_id === user?.id && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              void handlePublishTripBoard()
-                            }}
-                            disabled={publishingBoard}
-                            className={`px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors disabled:opacity-50 ${
-                              itinerary.published_at
-                                ? 'bg-sky-100 text-sky-700'
-                                : 'text-secondary hover:bg-[color:var(--bg-inset)]'
-                            }`}
-                            title={
-                              itinerary.published_at
-                                ? 'Stop sharing this board'
-                                : 'Share board by link'
-                            }
-                          >
-                            {publishingBoard
-                              ? '…'
-                              : itinerary.published_at
-                                ? copied
-                                  ? 'Link copied'
-                                  : 'Shared'
-                                : 'Share board'}
-                          </button>
-                        )}
-                        {itinerary.published_at && boardUrl && (
-                          <a
-                            href={boardUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-accent hover:underline px-1"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            View
-                          </a>
-                        )}
-                        {itinerary.user_id === user?.id && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setShowRemoveItineraryModal(true)
-                            }}
-                            className="p-2 rounded-xl text-secondary hover:bg-red-50 hover:text-red-600 transition-colors"
-                            title="Remove trip"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setShowCreateItineraryModal(true)}
-                  className="px-4 py-2.5 rounded-full text-sm font-medium whitespace-nowrap bg-white text-secondary border border-dashed border-[color:var(--border-default)] hover:border-accent hover:text-accent transition-colors flex items-center gap-1.5"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  Create a plan
-                </button>
-            </div>
-
-            {selectedItinerary &&
-              selectedItinerary.user_id === user?.id &&
-              selectedItinerary.published_at && (
-                <PublicBoardDirectoryBar
-                  itinerary={selectedItinerary}
-                  boardUrl={boardUrl}
-                  onUpdated={(patch) =>
-                    setItineraries((prev) =>
-                      prev.map((i) =>
-                        i.id === selectedItinerary.id ? { ...i, ...patch } : i
-                      )
-                    )
-                  }
-                />
-              )}
-
-            {/* Mobile: trip switcher */}
-            <div className="md:hidden">
-                <button
-                  type="button"
-                  onClick={() => setTripPickerOpen(true)}
-                  className="w-full flex items-center justify-between gap-3 px-5 py-4 rounded-[22px] bg-white border border-[color:var(--border-subtle)] text-left shadow-soft active:scale-[0.99] transition-transform"
-                  aria-expanded={tripPickerOpen}
-                  aria-haspopup="listbox"
-                >
-                  <span className="flex items-center gap-3 min-w-0">
-                    <span className="flex-shrink-0 w-10 h-10 rounded-xl bg-accent text-white flex items-center justify-center" aria-hidden>
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0h.5a2.5 2.5 0 002.5-2.5V3.935M12 12a2 2 0 104 0 2 2 0 00-4 0z" />
-                      </svg>
-                    </span>
-                    <span className="font-semibold text-charcoal truncate">
-                      {itineraries.find((i) => i.id === selectedItineraryId)?.name ?? 'Trip'}
-                    </span>
-                  </span>
-                  <span className="flex-shrink-0 w-8 h-8 rounded-full bg-[color:var(--bg-inset)] flex items-center justify-center text-secondary" aria-hidden>
-                    <svg className={`w-4 h-4 transition-transform duration-200 ${tripPickerOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </span>
-                </button>
-
-                {tripPickerOpen && (
-                  <div
-                    className="fixed inset-0 z-50 md:hidden"
-                    aria-modal="true"
-                    role="dialog"
-                    aria-label="Choose trip"
-                  >
-                    <div
-                      className="absolute inset-0 bg-indigo-950/48 backdrop-blur-[3px]"
-                      onClick={() => setTripPickerOpen(false)}
-                      aria-hidden
-                    />
-                    <div
-                      className="absolute bottom-0 left-0 right-0 max-h-[75vh] overflow-y-auto rounded-t-3xl bg-[color:var(--bg-subtle)] shadow-soft-md"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="sticky top-0 pt-4 pb-2 px-4 bg-[color:var(--bg-subtle)] flex justify-center">
-                        <span className="w-10 h-1 rounded-full bg-[color:var(--border-default)]" aria-hidden />
-                      </div>
-                      <div className="px-4 pb-8 space-y-2">
-                        <p className="text-xs font-medium text-[color:var(--text-tertiary)] uppercase tracking-[0.11em] px-1 pb-1">
-                          Switch trip
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedItineraryId(null)
-                            setTripPickerOpen(false)
-                          }}
-                          className="w-full flex items-center gap-4 px-4 py-4 rounded-[22px] text-left font-medium bg-white border border-[color:var(--border-subtle)] text-charcoal active:scale-[0.99] transition-all"
-                        >
-                          All trips
-                        </button>
-                        {itineraries.map((itinerary) => {
-                          const isSelected = selectedItineraryId === itinerary.id
-                          return (
-                            <button
-                              key={itinerary.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedItineraryId(itinerary.id)
-                                setTripPickerOpen(false)
-                              }}
-                              className={`w-full flex items-center gap-4 px-4 py-4 rounded-[22px] text-left font-medium transition-all active:scale-[0.99] ${
-                                isSelected
-                                  ? 'bg-accent text-white shadow-soft'
-                                  : 'bg-white border border-[color:var(--border-subtle)] text-charcoal'
-                              }`}
-                            >
-                              <span className="truncate">{itinerary.name}</span>
-                            </button>
-                          )
-                        })}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTripPickerOpen(false)
-                            setShowCreateItineraryModal(true)
-                          }}
-                          className="w-full flex items-center gap-4 px-4 py-4 rounded-[22px] text-left font-medium bg-white border border-dashed border-[color:var(--border-default)] text-secondary"
-                        >
-                          Create a plan
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-            </div>
+          <div className="mb-5 md:mb-6">
+            <TripSwitcher
+              itineraries={itineraries}
+              selectedId={selectedItineraryId}
+              onSelect={setSelectedItineraryId}
+              onCreate={() => setShowCreateItineraryModal(true)}
+            />
           </div>
         )}
 
@@ -1829,412 +1640,186 @@ export default function CalendarView({
           onDragEnd={handleDragEnd}
         >
             <>
-              {/* Trip cover hero: reduced height, image only (title moved below) */}
-              {(() => {
-                const trip = itineraries.find((t) => t.id === selectedItineraryId)
-                if (!trip) return null
-                const coverUrl =
-                  trip.cover_image_url ||
-                  (tripPlacesOrdered[0]?.screenshot_url || tripPlacesOrdered[0]?.thumbnail_url) ||
-                  null
-                return (
-                  <div className="relative -mx-4 sm:-mx-6 md:-mx-8 lg:-mx-12 mb-4 overflow-hidden rounded-2xl">
-                    <div className="relative aspect-[21/7.5] min-h-[96px] md:min-h-[104px] bg-gray-100">
-                      {coverUrl ? (
-                        <img
-                          src={coverUrl}
-                          alt=""
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-gray-200 to-gray-300" />
-                      )}
-                      <div
-                        className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"
-                        aria-hidden
-                      />
-                      {trip.user_id === user?.id && (
-                        <div className="absolute top-3 right-3">
-                          <input
-                            ref={coverInputRef}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={handleCoverUpload}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => coverInputRef.current?.click()}
-                            disabled={uploadingCover}
-                            className="p-2 rounded-lg bg-black/30 hover:bg-black/40 text-white backdrop-blur-sm transition-colors disabled:opacity-50"
-                            title="Change cover"
-                            aria-label="Change cover"
-                          >
-                            {uploadingCover ? (
-                              <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              })()}
-              {/* Title + Date: below hero, editorial hierarchy */}
-              {selectedItineraryId && (() => {
-                const trip = itineraries.find((t) => t.id === selectedItineraryId)
-                if (!trip) return null
-                const canEditDates = trip.user_id === user?.id
-                const hasDates = trip.start_date || trip.end_date
-
-                if (editingTripDates && canEditDates) {
-                  return (
-                    <div className="mb-6">
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <h2 className="text-2xl md:text-3xl font-semibold text-[#36454F] flex-1 min-w-0">{trip.name}</h2>
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleShareItinerary()}
-                            disabled={loadingShare}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-2 text-sm font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Share trip"
-                            aria-label="Share trip"
-                          >
-                            {loadingShare ? (
-                              <svg className="w-4 h-4 animate-spin" aria-hidden fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                              </svg>
-                            ) : (
-                              <svg className="w-4 h-4" aria-hidden fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                              </svg>
-                            )}
-                            Share
-                          </button>
-                          {trip.user_id === user?.id && (
-                            <button
-                              type="button"
-                              onClick={() => setShowRemoveItineraryModal(true)}
-                              className="p-2 rounded-xl text-[#6b7280] hover:bg-red-50 hover:text-red-600 transition-colors"
-                              title="Remove trip"
-                              aria-label="Remove trip"
-                            >
-                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap text-sm">
-                        <input
-                          type="date"
-                          value={editTripStart}
-                          onChange={(e) => {
-                            setEditTripStart(e.target.value)
-                            setTripDateError(null)
-                          }}
-                          className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
-                        />
-                        <span className="text-gray-400">–</span>
-                        <input
-                          type="date"
-                          value={editTripEnd}
-                          onChange={(e) => {
-                            setEditTripEnd(e.target.value)
-                            setTripDateError(null)
-                          }}
-                          className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-sky-400/20 focus:border-gray-400"
-                        />
-                        <button
-                          type="button"
-                          onClick={saveTripDates}
-                          disabled={savingTripDates}
-                          className="text-sm font-medium text-gray-700 hover:text-gray-900"
-                        >
-                          {savingTripDates ? 'Saving…' : 'Save'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingTripDates(false)
-                            setTripDateError(null)
-                            setEditTripStart(trip.start_date || '')
-                            setEditTripEnd(trip.end_date || '')
-                          }}
-                          className="text-sm text-gray-500 hover:text-gray-700"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                      {tripDateError && (
-                        <p className="mt-2 text-sm text-gray-600">{tripDateError}</p>
-                      )}
-                    </div>
-                  )
-                }
-
-                return (
-                  <div className="mb-6">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-2xl md:text-3xl font-semibold text-[#36454F] flex-1 min-w-0">{trip.name}</h2>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {(collaboratorsByItinerary[trip.id] ?? []).length > 0 ? (
-                          <ShareeAvatars people={collaboratorsByItinerary[trip.id] ?? []} max={4} />
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => handleShareItinerary()}
-                          disabled={loadingShare}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-2 text-sm font-medium text-charcoal shadow-soft hover:bg-[color:var(--bg-inset)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Share trip"
-                          aria-label="Share trip"
-                        >
-                          {loadingShare ? (
-                            <svg className="w-4 h-4 animate-spin" aria-hidden fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                          ) : (
-                            <svg className="w-4 h-4" aria-hidden fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                            </svg>
-                          )}
-                          Share
-                        </button>
-                        {trip.user_id === user?.id && (
-                          <button
-                            type="button"
-                            onClick={() => setShowRemoveItineraryModal(true)}
-                            className="p-2 rounded-xl text-[#6b7280] hover:bg-red-50 hover:text-red-600 transition-colors"
-                            title="Remove trip"
-                            aria-label="Remove trip"
-                          >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    {hasDates ? (
-                      canEditDates ? (
-                        <button
-                          type="button"
-                          onClick={() => (setEditingTripDates(true), setEditTripStart(trip.start_date || ''), setEditTripEnd(trip.end_date || ''))}
-                          className="mt-1 text-sm text-gray-500 hover:text-gray-700 transition-colors block text-left"
-                        >
-                          {trip.start_date && new Date(trip.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          {trip.start_date && trip.end_date && ' – '}
-                          {trip.end_date && new Date(trip.end_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </button>
-                      ) : (
-                        <p className="mt-1 text-sm text-gray-500">
-                          {trip.start_date && new Date(trip.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          {trip.start_date && trip.end_date && ' – '}
-                          {trip.end_date && new Date(trip.end_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </p>
-                      )
-                    ) : canEditDates ? (
-                      <button
-                        type="button"
-                        onClick={() => { setEditingTripDates(true); setEditTripStart(''); setEditTripEnd('') }}
-                        className="mt-1 text-sm text-gray-400 hover:text-gray-600 transition-colors underline underline-offset-2"
-                      >
-                        Set trip dates
-                      </button>
-                    ) : null}
-                  </div>
-                )
-              })()}
-
-              {planTogetherEligible && planTogetherTripId === selectedItineraryId && (
-                <div className="mb-4 flex items-start gap-3 rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-4 py-3 shadow-soft">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-charcoal">Plan this with someone</p>
-                      <p className="text-xs text-secondary">Invite a friend to add places and plan together.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        dismissPlanTogether()
-                        void handleShareItinerary('collaborate')
-                      }}
-                      className="rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-inset)] px-3.5 py-1.5 text-xs font-medium text-accent hover:opacity-80 transition-opacity"
-                    >
-                      Invite someone
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={dismissPlanTogether}
-                    aria-label="Dismiss"
-                    className="-mr-1 shrink-0 px-1 text-lg leading-none text-secondary hover:text-charcoal"
-                  >
-                    ×
-                  </button>
-                </div>
+              {selectedItinerary && isTripOwner && (
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleCoverUpload}
+                />
               )}
-
-              {selectedItineraryId && (
-                <TripCostSummary
-                  places={tripPlacesOrdered}
-                  profile={costData.profile}
-                  profileChecked={costData.profileChecked}
-                  scenarios={costData.scenarios}
-                  onScenarioSaved={costData.upsertScenario}
-                  itineraryId={selectedItineraryId}
+              {selectedItinerary && (
+                <TripHero
+                  key={selectedItinerary.id}
+                  trip={selectedItinerary}
+                  isOwner={isTripOwner}
+                  coverUrl={
+                    selectedItinerary.cover_image_url ||
+                    tripPlacesOrdered[0]?.screenshot_url ||
+                    tripPlacesOrdered[0]?.thumbnail_url ||
+                    null
+                  }
+                  placeCount={tripPlacesOrdered.length}
+                  collaborators={collaboratorsByItinerary[selectedItinerary.id] ?? []}
+                  shareUrl={isTripOwner ? shareUrl : null}
+                  publishing={publishingBoard}
+                  uploadingCover={uploadingCover}
+                  showInviteHint={planTogetherEligible && planTogetherTripId === selectedItineraryId}
+                  onEditDates={() => {
+                    setEditTripStart(selectedItinerary.start_date || '')
+                    setEditTripEnd(selectedItinerary.end_date || '')
+                    setTripDateError(null)
+                    setEditingTripDates(true)
+                  }}
+                  onInvite={() => {
+                    dismissPlanTogether()
+                    void handleShareItinerary('collaborate')
+                  }}
+                  onDismissInviteHint={dismissPlanTogether}
+                  onCopyLink={() => void handleShareItinerary(shareUrl ? existingShareType : 'copy')}
+                  onStopSharing={() => void handleRevokeShare()}
+                  onPublish={() => void handlePublishTripBoard()}
+                  onOpenCollectionSettings={() => setShowCollectionSettings(true)}
+                  onChangeCover={() => coverInputRef.current?.click()}
+                  onDelete={() => setShowRemoveItineraryModal(true)}
                 />
               )}
 
-              {/* Trip Notes and Comments - side-by-side on desktop, stacked on mobile, collapsed if empty */}
-              {selectedItineraryId && (() => {
-                const trip = itineraries.find((t) => t.id === selectedItineraryId)
-                const canEditNotes = trip?.user_id === user?.id
-                const hasNotes = !!(trip?.notes && trip.notes.trim())
-                const showTripNotes = canEditNotes || hasNotes
-                return (
-                <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {showTripNotes ? (
-                      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                        <button
-                          onClick={() => setTripNotesOpen(!tripNotesOpen)}
-                          className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors text-left"
-                        >
-                          <h3 className="text-sm font-semibold text-gray-900">Trip notes</h3>
-                          <svg
-                            className={`w-5 h-5 text-gray-500 transition-transform ${tripNotesOpen ? 'rotate-180' : ''}`}
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                          </svg>
-                        </button>
-                        {tripNotesOpen && (
-                          <div className="border-t border-gray-200 p-4">
-                            <textarea
-                              value={tripNotesValue}
-                              onChange={(e) => setTripNotesValue(e.target.value)}
-                              onBlur={() => saveTripNotes(tripNotesValue)}
-                              placeholder="Add notes about this trip..."
-                              rows={3}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent resize-none"
-                            />
-                            {savingTripNotes && <p className="text-xs text-gray-500 mt-2">Saving…</p>}
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-                  <div className={`bg-white rounded-xl border border-gray-200 overflow-hidden ${!showTripNotes ? 'md:col-span-2' : ''}`}>
-                    <button
-                      onClick={() => setCommentsOpen(!commentsOpen)}
-                      className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50 transition-colors text-left"
-                    >
-                      <h3 className="text-sm font-semibold text-gray-900">Comments</h3>
-                      {itineraryComments.length > 0 && (
-                        <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                          {itineraryComments.length}
-                        </span>
-                      )}
-                      <svg
-                        className={`w-5 h-5 text-gray-500 transition-transform ${commentsOpen ? 'rotate-180' : ''}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
+              {/* Trip date editor */}
+              {selectedItinerary && isTripOwner && editingTripDates && (
+                <div className={`${detailCard} mt-3 px-5 py-4`}>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <input
+                      type="date"
+                      aria-label="Start date"
+                      value={editTripStart}
+                      onChange={(e) => {
+                        setEditTripStart(e.target.value)
+                        setTripDateError(null)
+                      }}
+                      className={`${fieldClass} h-11`}
+                    />
+                    <span className="text-secondary">–</span>
+                    <input
+                      type="date"
+                      aria-label="End date"
+                      value={editTripEnd}
+                      onChange={(e) => {
+                        setEditTripEnd(e.target.value)
+                        setTripDateError(null)
+                      }}
+                      className={`${fieldClass} h-11`}
+                    />
+                    <button type="button" onClick={saveTripDates} disabled={savingTripDates} className={primaryButton}>
+                      {savingTripDates ? 'Saving…' : 'Save'}
                     </button>
-                    {commentsOpen && (
-                      <div className="border-t border-gray-200 p-4 space-y-3">
-                        <div className="space-y-2 max-h-40 overflow-y-auto">
-                          {itineraryComments.length === 0 ? (
-                            <p className="text-sm text-gray-500">No comments yet.</p>
-                          ) : (
-                            itineraryComments.map((c) => (
-                              <div key={c.id} className="text-sm">
-                                <span className="font-medium text-gray-900">{c.author_name}</span>
-                                <span className="text-gray-500 text-xs ml-2">
-                                  {new Date(c.created_at).toLocaleString()}
-                                </span>
-                                <p className="text-gray-700 mt-0.5">{c.body}</p>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={newCommentBody}
-                            onChange={(e) => setNewCommentBody(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && postComment()}
-                            placeholder="Add a comment..."
-                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent"
-                          />
-                          <button
-                            type="button"
-                            onClick={postComment}
-                            disabled={postingComment || !newCommentBody.trim()}
-                            className="px-4 py-2 bg-accent text-white rounded-full text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {postingComment ? 'Sending…' : 'Send'}
-                          </button>
-                        </div>
-                      </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingTripDates(false)
+                        setTripDateError(null)
+                        setEditTripStart(selectedItinerary.start_date || '')
+                        setEditTripEnd(selectedItinerary.end_date || '')
+                      }}
+                      className={`min-h-11 rounded-full px-3 text-sm text-secondary hover:text-[color:var(--text-primary)] ${focusRing}`}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  {tripDateError && (
+                    <p role="alert" className="mt-2 text-sm text-[color:var(--status-danger-fg)]">{tripDateError}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Board / Calendar / Videos toolbar */}
+              <div className="my-5 flex flex-wrap items-center justify-between gap-4 md:my-6">
+                <div
+                  role="group"
+                  aria-label="Trip view"
+                  className="flex w-full gap-1 rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--surface-card)] p-1 sm:w-auto"
+                >
+                  {(
+                    [
+                      ['board', 'Board'],
+                      ['calendar', 'Calendar'],
+                      ['videos', 'Videos'],
+                    ] as const
+                  ).map(([view, label]) => (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-pressed={tripContentView === view}
+                      onClick={() => setTripContentView(view)}
+                      className={`min-h-11 flex-1 rounded-full px-4 text-sm font-medium transition-colors duration-fast sm:flex-none sm:px-5 ${
+                        tripContentView === view
+                          ? 'bg-accent text-[color:var(--accent-fg)]'
+                          : 'text-secondary hover:text-[color:var(--text-primary)]'
+                      } ${focusRing}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {showBoardGrid && (
+                  <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2.5 sm:w-auto">
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-secondary sm:flex-none sm:flex-row sm:items-center sm:gap-2">
+                      Sort
+                      <span className="relative block">
+                        <select
+                        value={boardSort}
+                        onChange={(e) => setBoardSort(e.target.value as 'position' | 'title' | 'date-added' | 'category')}
+                        className={`${fieldClass} h-11 w-full cursor-pointer appearance-none bg-none py-0 pr-9`}
+                      >
+                        <option value="position">Order on board</option>
+                        <option value="title">Title A–Z</option>
+                        <option value="date-added">Date added</option>
+                        <option value="category">Category</option>
+                      </select>
+                        <PlansIcon name="chevron" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+                      </span>
+                    </label>
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-secondary sm:flex-none sm:flex-row sm:items-center sm:gap-2">
+                      Group
+                      <span className="relative block">
+                        <select
+                        value={boardGroupBy}
+                        onChange={(e) => setBoardGroupBy(e.target.value as 'none' | 'category' | 'location' | 'liked' | 'planned')}
+                        className={`${fieldClass} h-11 w-full cursor-pointer appearance-none bg-none py-0 pr-9`}
+                      >
+                        <option value="none">None</option>
+                        <option value="category">Category</option>
+                        <option value="location">Location</option>
+                        <option value="liked">Liked</option>
+                        <option value="planned">Planned</option>
+                      </select>
+                        <PlansIcon name="chevron" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+                      </span>
+                    </label>
+                    {selectedItinerary && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddFromSaved(true)}
+                        className={`${secondaryButton} w-full sm:w-auto`}
+                      >
+                        <PlansIcon name="plus" />
+                        Add from saved
+                      </button>
                     )}
                   </div>
-                </div>
-                )
-              })()}
-
-              {/* Board / Calendar / Videos tabs - when a trip is selected */}
-              <div className="mb-4 flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => setTripContentView('board')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    tripContentView === 'board'
-                      ? 'bg-accent text-white'
-                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  Board
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTripContentView('calendar')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    tripContentView === 'calendar'
-                      ? 'bg-accent text-white'
-                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  Calendar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTripContentView('videos')}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    tripContentView === 'videos'
-                      ? 'bg-accent text-white'
-                      : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  {isMobile ? 'Video feed' : 'Videos'}
-                </button>
+                )}
               </div>
 
+              <div
+                className={
+                  showBoardGrid
+                    ? 'grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]'
+                    : 'grid grid-cols-1 gap-6'
+                }
+              >
+              <div className="min-w-0">
               {tripContentView === 'videos' ? (
                 <VideoFeed
                   items={tripPlacesOrdered}
@@ -2258,10 +1843,7 @@ export default function CalendarView({
                   }}
                   canEdit={selectedItinerary.user_id === user?.id}
                 />
-              ) : (
-                <>
-                  {/* Moodboard - primary visual focus with clean spacing */}
-                  {tripPlacesOrdered.length === 0 && (
+              ) : tripPlacesOrdered.length === 0 ? (
                     <div className="max-w-xl mx-auto text-center py-14 md:py-20">
                       <h2 className="text-2xl md:text-3xl font-medium text-[#1f2937] mb-3 leading-tight">
                         Start shaping this trip.
@@ -2287,70 +1869,140 @@ export default function CalendarView({
                         )}
                       </div>
                     </div>
-                  )}
+              ) : (
+                <section aria-label="Places on this trip" className="min-w-0">
+                  <MoodboardGrid
+                    boardDisplay={boardDisplay}
+                    placeNumbers={placeNumbers}
+                    userId={user.id}
+                    activeId={activeId}
+                    onSelect={(item) => setSelectedItem(item)}
+                    onToggleIcon={handleToggleIcon}
+                    onRemoveFromTrip={handleRemovePlaceFromTrip}
+                    onAddPhoto={handleAddPlacePhoto}
+                    onThumbnailPersisted={(itemId, thumbnailUrl) => {
+                      setItems((prev) =>
+                        prev.map((it) =>
+                          it.id === itemId ? { ...it, thumbnail_url: thumbnailUrl } : it
+                        )
+                      )
+                    }}
+                  />
+                </section>
+              )}
+              </div>
 
-                  {tripPlacesOrdered.length > 0 && (
-                    <div className="mt-8">
-                      <TripBoardMap key={selectedItineraryId} places={boardOrder} />
-                      {/* Sort and Group toolbar */}
-                      <div className="flex flex-wrap items-center gap-3 mb-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-600">Sort:</span>
-                          <select
-                            value={boardSort}
-                            onChange={(e) => setBoardSort(e.target.value as 'position' | 'title' | 'date-added' | 'category')}
-                            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-800 focus:ring-2 focus:ring-sky-400 focus:border-transparent"
-                          >
-                            <option value="position">Order on board</option>
-                            <option value="title">Title A–Z</option>
-                            <option value="date-added">Date added</option>
-                            <option value="category">Category</option>
-                          </select>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-600">Group:</span>
-                          <select
-                            value={boardGroupBy}
-                            onChange={(e) => setBoardGroupBy(e.target.value as 'none' | 'category' | 'location' | 'liked' | 'planned')}
-                            className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-800 focus:ring-2 focus:ring-sky-400 focus:border-transparent"
-                          >
-                            <option value="none">None</option>
-                            <option value="category">Category</option>
-                            <option value="location">Location</option>
-                            <option value="liked">Liked</option>
-                            <option value="planned">Planned</option>
-                          </select>
-                        </div>
-                        {selectedItinerary && (
-                          <button
-                            type="button"
-                            onClick={() => setShowAddFromSaved(true)}
-                            className="rounded-full border border-[color:var(--border-subtle)] bg-white px-3.5 py-1.5 text-sm font-medium text-charcoal hover:bg-[color:var(--bg-inset)] transition-colors sm:ml-auto"
-                          >
-                            Add from saved
-                          </button>
+              <aside
+                aria-label="Trip details"
+                className={showBoardGrid ? 'flex min-w-0 flex-col gap-3' : 'grid min-w-0 grid-cols-1 items-start gap-3 lg:grid-cols-3'}
+              >
+                {showBoardGrid && <TripBoardMap key={`map-${selectedItineraryId}`} places={tripPlacesOrdered} />}
+
+                <TripCostSummary
+                  key={`cost-${selectedItineraryId}`}
+                  places={tripPlacesOrdered}
+                  profile={costData.profile}
+                  profileChecked={costData.profileChecked}
+                  scenarios={costData.scenarios}
+                  onScenarioSaved={costData.upsertScenario}
+                  itineraryId={selectedItineraryId}
+                />
+
+                {isTripOwner && (
+                  <div className={detailCard}>
+                    <h2 className="text-[15px] leading-normal">
+                      <button
+                        type="button"
+                        aria-expanded={tripNotesOpen}
+                        onClick={() => setTripNotesOpen(!tripNotesOpen)}
+                        className="flex min-h-14 w-full items-center justify-between gap-3 px-5 text-left text-[15px] font-medium transition-colors duration-fast hover:bg-[color:var(--surface-card-hover)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--border-brand)]"
+                      >
+                        Trip notes
+                        <PlansIcon name="chevron" className={`h-4 w-4 text-secondary transition-transform ${tripNotesOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                    </h2>
+                    {tripNotesOpen && (
+                      <div className="px-5 pb-5">
+                        <textarea
+                          aria-label="Trip notes"
+                          value={tripNotesValue}
+                          onChange={(e) => setTripNotesValue(e.target.value)}
+                          onBlur={() => saveTripNotes(tripNotesValue)}
+                          placeholder="Anything to remember for this trip"
+                          rows={4}
+                          className={`${fieldClass} w-full resize-none`}
+                        />
+                        {savingTripNotes && <p className="mt-2 text-xs text-secondary">Saving…</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className={detailCard}>
+                  <h2 className="text-[15px] leading-normal">
+                    <button
+                      type="button"
+                      aria-expanded={commentsOpen}
+                      onClick={() => setCommentsOpen(!commentsOpen)}
+                      className="flex min-h-14 w-full items-center justify-between gap-3 px-5 text-left text-[15px] font-medium transition-colors duration-fast hover:bg-[color:var(--surface-card-hover)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--border-brand)]"
+                    >
+                      <span className="flex items-center gap-2">
+                        Comments
+                        {itineraryComments.length > 0 && (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-[color:var(--text-brand)]">
+                            {itineraryComments.length}
+                          </span>
+                        )}
+                      </span>
+                      <PlansIcon name="chevron" className={`h-4 w-4 text-secondary transition-transform ${commentsOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                  </h2>
+                  {commentsOpen && (
+                    <div className="space-y-3 px-5 pb-5">
+                      <div className="max-h-56 space-y-3 overflow-y-auto">
+                        {itineraryComments.length === 0 ? (
+                          <p className="text-sm text-secondary">No comments yet.</p>
+                        ) : (
+                          itineraryComments.map((c) => (
+                            <div key={c.id} className="text-sm">
+                              <span className="font-medium">{c.author_name}</span>
+                              <span className="ml-2 text-xs text-secondary">
+                                {new Date(c.created_at).toLocaleString('en-GB', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              <p className="mt-0.5 break-words text-secondary">{c.body}</p>
+                            </div>
+                          ))
                         )}
                       </div>
-                      <MoodboardGrid
-                        boardDisplay={boardDisplay}
-                        activeId={activeId}
-                        draggedItem={draggedItem}
-                        onSelect={(item) => setSelectedItem(item)}
-                        onToggleIcon={handleToggleIcon}
-                        onRemoveFromTrip={handleRemovePlaceFromTrip}
-                        onThumbnailPersisted={(itemId, thumbnailUrl) => {
-                          setItems((prev) =>
-                            prev.map((it) =>
-                              it.id === itemId ? { ...it, thumbnail_url: thumbnailUrl } : it
-                            )
-                          )
-                        }}
-                        isMobile={isMobile}
-                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          aria-label="Add a comment"
+                          value={newCommentBody}
+                          onChange={(e) => setNewCommentBody(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && postComment()}
+                          placeholder="Add a comment"
+                          className={`${fieldClass} h-11 flex-1`}
+                        />
+                        <button
+                          type="button"
+                          onClick={postComment}
+                          disabled={postingComment || !newCommentBody.trim()}
+                          className={`${primaryButton} shrink-0`}
+                        >
+                          {postingComment ? 'Sending…' : 'Send'}
+                        </button>
+                      </div>
                     </div>
                   )}
-                </>
-              )}
+                </div>
+              </aside>
+              </div>
             </>
 
           {/* REMOVED: Unplanned section and calendar grid - replaced by trip moodboard / all grid above */}
@@ -2643,8 +2295,8 @@ export default function CalendarView({
           {/* Drag Overlay - matches MoodboardCard styling */}
           <DragOverlay>
             {draggedItem ? (
-              <div className="w-44 bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xl opacity-95 cursor-grabbing flex flex-col">
-                <div className="aspect-[4/5] relative bg-gray-100">
+              <div className="flex w-44 cursor-grabbing flex-col overflow-hidden rounded-2xl border border-accent bg-[color:var(--surface-card)] opacity-95 shadow-soft-lg">
+                <div className="relative aspect-square bg-[color:var(--bg-inset)]">
                   {draggedItem.screenshot_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -2667,12 +2319,13 @@ export default function CalendarView({
                         thumbnailUrl={null}
                         platform={draggedItem.platform}
                         displayTitle={displayExperienceTitle(draggedItem)}
+                        placeholder={<PlacePlaceholder />}
                       />
                     </div>
                   )}
                 </div>
-                <div className="px-3 py-2 border-t border-gray-100 flex-shrink-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
+                <div className="flex-shrink-0 px-3 py-2.5">
+                  <p className="truncate text-sm font-medium text-[color:var(--text-primary)]">
                     {displayExperienceTitle(draggedItem)}
                   </p>
                 </div>
@@ -2731,6 +2384,24 @@ export default function CalendarView({
             itineraries={itineraries}
             onConfirm={handleAddFromSaved}
             onClose={() => setShowAddFromSaved(false)}
+          />
+        )}
+
+        {showCollectionSettings && selectedItinerary && isTripOwner && selectedItinerary.published_at && (
+          <CollectionSettingsDialog
+            trip={selectedItinerary}
+            boardUrl={boardUrl}
+            publishing={publishingBoard}
+            onUpdated={(patch) =>
+              setItineraries((prev) =>
+                prev.map((i) => (i.id === selectedItinerary.id ? { ...i, ...patch } : i))
+              )
+            }
+            onUnpublish={() => {
+              setShowCollectionSettings(false)
+              void handlePublishTripBoard()
+            }}
+            onClose={() => setShowCollectionSettings(false)}
           />
         )}
 
@@ -3209,255 +2880,6 @@ title: 'Shared trip',
   )
 }
 
-// Moodboard: masonry grid with draggable cards (title + location only, 16px radius)
-type BoardGroup = { label: string; items: SavedItem[] }
-type BoardDisplay = { flat: SavedItem[] } | { groups: BoardGroup[] }
-
-interface MoodboardGridProps {
-  boardDisplay: BoardDisplay
-  activeId: string | null
-  draggedItem: SavedItem | null
-  onSelect: (item: SavedItem) => void
-  onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
-  onRemoveFromTrip: (item: SavedItem) => void
-  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
-  isMobile: boolean
-}
-
-const gridClasses = (isOver: boolean, isMobile: boolean) =>
-  `min-h-[200px] rounded-2xl p-4 transition-colors grid gap-3 sm:gap-4 ${isOver ? 'bg-gray-100' : ''} ${
-    isMobile ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5'
-  }`
-
-function MoodboardGrid({
-  boardDisplay,
-  activeId,
-  draggedItem,
-  onSelect,
-  onToggleIcon,
-  onRemoveFromTrip,
-  onThumbnailPersisted,
-  isMobile,
-}: MoodboardGridProps) {
-  const { setNodeRef, isOver } = useDroppable({ id: 'moodboard' })
-
-  if ('flat' in boardDisplay) {
-    return (
-      <div
-        ref={setNodeRef}
-        className={gridClasses(isOver, isMobile)}
-      >
-        {boardDisplay.flat.map((item) => (
-          <MoodboardCardWrapper key={item.id} item={item}>
-            <MoodboardCard
-              item={item}
-              isDragging={activeId === item.id}
-              onSelect={() => onSelect(item)}
-              onToggleIcon={onToggleIcon}
-              onRemoveFromTrip={() => onRemoveFromTrip(item)}
-              onThumbnailPersisted={onThumbnailPersisted}
-              isMobile={isMobile}
-            />
-          </MoodboardCardWrapper>
-        ))}
-      </div>
-    )
-  }
-
-  // Grouped: separate sections with label and extra spacing
-  return (
-    <div ref={setNodeRef} className="space-y-8">
-      {boardDisplay.groups.map((group) => (
-        <div key={group.label} className="rounded-2xl border border-gray-200/80 bg-gray-50/50 p-4 sm:p-5">
-          <h3 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3 sm:mb-4">
-            {group.label}
-          </h3>
-          <div className={gridClasses(false, isMobile)}>
-            {group.items.map((item) => (
-              <MoodboardCardWrapper key={item.id} item={item}>
-                <MoodboardCard
-                  item={item}
-                  isDragging={activeId === item.id}
-                  onSelect={() => onSelect(item)}
-                  onToggleIcon={onToggleIcon}
-                  onRemoveFromTrip={() => onRemoveFromTrip(item)}
-                  onThumbnailPersisted={onThumbnailPersisted}
-                  isMobile={isMobile}
-                />
-              </MoodboardCardWrapper>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function MoodboardCardWrapper({ item, children }: { item: SavedItem; children: React.ReactNode }) {
-  const { setNodeRef } = useDroppable({ id: item.id })
-  return (
-    <div ref={setNodeRef} className="min-w-0">
-      {children}
-    </div>
-  )
-}
-
-interface MoodboardCardProps {
-  item: SavedItem
-  isDragging: boolean
-  onSelect: () => void
-  onToggleIcon: (item: SavedItem, field: 'liked' | 'planned') => void
-  onRemoveFromTrip: () => void
-  onThumbnailPersisted?: (itemId: string, thumbnailUrl: string) => void
-  isMobile: boolean
-}
-
-function MoodboardCard({
-  item,
-  isDragging,
-  onSelect,
-  onToggleIcon,
-  onRemoveFromTrip,
-  onThumbnailPersisted,
-  isMobile,
-}: MoodboardCardProps) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({ id: item.id })
-  const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined
-  const title = displayExperienceTitle(item)
-  const isLiked = item.liked ?? false
-  const isPlanned = item.planned ?? false
-  const isVisited = item.visited ?? false
-  const both = isLiked && isPlanned
-  const locationStr = item.formatted_address ||
-    (item.location_city && item.location_country ? `${item.location_city}, ${item.location_country}` : item.location_city || item.location_country) || null
-  const [thumbFailed, setThumbFailed] = useState(false)
-
-  useEffect(() => {
-    setThumbFailed(false)
-  }, [item.id, item.thumbnail_url, item.screenshot_url])
-
-  // Signed social CDN links expire. Prefer hosted screenshots / thumbs, then pull a
-  // fresh preview and rehost it so the board keeps a durable image.
-  const thumbnailIsExpiredCdn = Boolean(
-    item.thumbnail_url && getProxiedImageUrl(item.thumbnail_url)?.startsWith('/api/image-proxy')
-  )
-  const showScreenshot = Boolean(item.screenshot_url)
-  const showThumbnail = Boolean(item.thumbnail_url && !thumbnailIsExpiredCdn && !thumbFailed)
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      {...listeners}
-      {...attributes}
-      onClick={(e) => { e.stopPropagation(); onSelect() }}
-      className={`aspect-[4/5] bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm hover:shadow-md hover:border-gray-200 transition-all cursor-pointer flex flex-col min-w-0 ${isDragging ? 'opacity-50' : ''}`}
-    >
-      <div className="flex-1 min-h-0 relative bg-gray-100 overflow-hidden">
-        {showScreenshot ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={item.screenshot_url!}
-            alt={title}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
-          />
-        ) : showThumbnail ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url!}
-            alt={title}
-            className="absolute inset-0 w-full h-full object-cover"
-            loading="lazy"
-            onError={() => setThumbFailed(true)}
-          />
-        ) : (
-          <div className="absolute inset-0">
-            <EmbedPreview
-              url={item.url}
-              thumbnailUrl={null}
-              platform={item.platform}
-              displayTitle={title}
-              onImageResolved={(imageUrl) => {
-                void requestPersistThumbnail(item.id, imageUrl).then((durable) => {
-                  if (durable) onThumbnailPersisted?.(item.id, durable)
-                })
-              }}
-            />
-          </div>
-        )}
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onRemoveFromTrip()
-          }}
-          className="absolute top-2 left-2 z-10 flex items-center justify-center w-6 h-6 rounded-full bg-black/40 text-white hover:bg-black/55 transition-colors duration-200"
-          aria-label="Remove from trip"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-        {/* Card state icons: planned (tick) and liked (heart) - always visible, subtle when off */}
-        <div className="absolute top-2 right-2 flex items-center gap-1.5 z-10">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onToggleIcon(item, 'planned')
-            }}
-            className={`flex items-center justify-center w-6 h-6 rounded-full text-white transition-transform duration-200 hover:scale-110 active:scale-95 ${
-              isPlanned ? 'bg-black/50' : 'bg-black/30 hover:bg-black/40'
-            }`}
-            aria-label={isPlanned ? 'Remove planned' : 'Mark as planned'}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={isPlanned ? 2.5 : 2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onToggleIcon(item, 'liked')
-            }}
-            className={`flex items-center justify-center rounded-full text-white transition-transform duration-200 hover:scale-110 active:scale-95 ${
-              both ? 'w-5 h-5' : 'w-6 h-6'
-            } ${isLiked ? 'bg-black/50' : 'bg-black/30 hover:bg-black/40'}`}
-            aria-label={isLiked ? 'Remove liked' : 'Mark as liked'}
-          >
-            <svg className={both ? 'w-3.5 h-3.5' : 'w-5 h-5'} fill={isLiked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div className="px-3 py-2 flex-shrink-0 border-t border-gray-100 space-y-0.5">
-        <p
-          className={`text-sm font-medium truncate ${
-            isVisited ? 'text-gray-500 line-through decoration-gray-400' : 'text-gray-900'
-          }`}
-        >
-          {title}
-        </p>
-        {isVisited ? (
-          <span className="text-xs text-orchid-500">Crossed off</span>
-        ) : isVideoTypeItem(item) ? (
-          <span className="text-xs text-gray-500">{item.platform}</span>
-        ) : locationStr ? (
-          <p className="text-xs text-gray-500 truncate">{locationStr}</p>
-        ) : null}
-      </div>
-    </div>
-  )
-}
-
-// Unplanned Drop Zone Component
 function UnplannedDropZone({ children, viewMode }: { children: React.ReactNode; viewMode: 'grid' | 'list' }) {
   const { setNodeRef, isOver } = useDroppable({
     id: 'unplanned',

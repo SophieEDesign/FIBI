@@ -133,75 +133,64 @@ export default function TripCostSummary({
     <section
       id="trip-cost"
       aria-label="Trip cost"
-      className="mb-6 rounded-xl border border-gray-200 bg-white overflow-hidden"
+      className="rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-card)] text-[color:var(--text-primary)]"
     >
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-gray-50 transition-colors text-left"
-        aria-expanded={open}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-4">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-gray-900">Cost for this trip</h3>
-          {!open ? (
-            <p className="mt-0.5 text-xs text-gray-500 truncate">{tripTotalLabel(total)}</p>
-          ) : null}
+          <h2 className="text-sm font-normal leading-normal text-secondary">Trip cost</h2>
+          <p className="text-2xl font-semibold leading-[1.35] tracking-[-0.02em]">{tripTotalLabel(total)}</p>
         </div>
-        <svg
-          className={`w-5 h-5 shrink-0 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className="min-h-11 rounded-lg text-sm font-medium text-[color:var(--text-link)] hover:text-[color:var(--text-link-hover)] focus-visible:outline-none focus-visible:shadow-[var(--focus-ring)]"
+          aria-expanded={open}
         >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+          {open ? 'Hide breakdown' : 'See breakdown'}
+        </button>
+      </div>
 
       {open ? (
-        <div className="border-t border-gray-100 px-4 py-4 md:px-5 md:pb-5">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-2xl font-semibold tracking-tight text-gray-900">{tripTotalLabel(total)}</p>
-            {itineraryId ? (
-              <button
-                type="button"
-                onClick={() => setCostModal({ type: 'manual' })}
-                className="shrink-0 text-sm font-medium text-accent hover:underline"
-              >
-                Add a cost
-              </button>
-            ) : null}
-          </div>
+        <div className="border-t border-[color:var(--border-subtle)] px-5 pb-5 pt-2">
+          {itineraryId ? (
+            <button
+              type="button"
+              onClick={() => setCostModal({ type: 'manual' })}
+              className="min-h-11 text-sm font-medium text-[color:var(--text-link)] hover:underline"
+            >
+              Add a cost
+            </button>
+          ) : null}
 
           {total.complete && total.perPersonLowPence != null && total.perPersonHighPence != null ? (
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="mt-1 text-sm text-secondary">
               About {formatPriceRange(total.perPersonLowPence, total.perPersonHighPence)} a person
               {total.partySize > 0 ? `, for ${total.partySize} ${total.partySize === 1 ? 'person' : 'people'}` : ''}.
               {total.confidence === 'estimated' ? ' An estimate, shown as a range.' : ''}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="mt-1 text-sm text-secondary">
               {total.knownHighPence > 0
                 ? 'Not a full total yet. Fill in what is missing and it will add up.'
                 : 'Estimate a visit and the plan total builds here.'}
             </p>
           )}
 
-          {note ? <p className="mt-2 text-sm text-gray-700">{note}</p> : null}
-          {travelHint ? <p className="mt-2 text-sm text-gray-700">{travelHint}</p> : null}
+          {note ? <p className="mt-2 text-sm text-[color:var(--text-primary)]">{note}</p> : null}
+          {travelHint ? <p className="mt-2 text-sm text-[color:var(--text-primary)]">{travelHint}</p> : null}
 
           {noStart ? (
             <p className="mt-2 text-sm">
-              <Link href="/profile" className="text-accent hover:underline">
+              <Link href="/profile" className="text-[color:var(--text-link)] hover:underline">
                 Add your starting point
               </Link>{' '}
-              <span className="text-gray-600">so the journey can be worked out.</span>
+              <span className="text-secondary">so the journey can be worked out.</span>
             </p>
           ) : null}
 
           <div className="mt-4">
-            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">Places</p>
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-secondary">Places</p>
+            <ul className="divide-y divide-[color:var(--border-subtle)] rounded-lg border border-[color:var(--border-subtle)]">
               {places.slice(0, 5).map((item) => {
                 const needsEstimate = unpricedIds.has(item.id)
                 const price = priceSavedItem(item, profile, scenarios[item.id] ?? null, null)
@@ -210,13 +199,13 @@ export default function TripCostSummary({
                     ? formatPriceRange(price.estimate.totalLowPence, price.estimate.totalHighPence)
                     : null
                 return (
-                  <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 truncate text-gray-800">{titleOf(item)}</span>
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                    <span className="min-w-0 max-w-full truncate text-[color:var(--text-primary)]">{titleOf(item)}</span>
                     <button
                       type="button"
                       onClick={() => setEstimating(item)}
                       className={`inline-flex shrink-0 items-center gap-1.5 font-medium ${
-                        pricedLabel ? 'text-gray-700 hover:text-accent' : 'text-accent hover:underline'
+                        pricedLabel ? 'text-[color:var(--text-primary)] hover:text-[color:var(--text-link)]' : 'text-[color:var(--text-link)] hover:underline'
                       }`}
                       aria-label={pricedLabel ? `Edit estimate for ${titleOf(item)}` : `Estimate visit to ${titleOf(item)}`}
                     >
@@ -233,23 +222,23 @@ export default function TripCostSummary({
                 )
               })}
               {places.length > 5 ? (
-                <li className="px-3 py-2 text-xs text-gray-500">And {places.length - 5} more.</li>
+                <li className="px-3 py-2 text-xs text-secondary">And {places.length - 5} more.</li>
               ) : null}
             </ul>
           </div>
 
           {itineraryId && legs.length > 0 ? (
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-secondary">
                 Travel between places
               </p>
-              <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+              <ul className="divide-y divide-[color:var(--border-subtle)] rounded-lg border border-[color:var(--border-subtle)]">
                 {legs.map((leg) => (
-                  <li key={leg.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 truncate text-gray-800">
+                  <li key={leg.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                    <span className="min-w-0 max-w-full truncate text-[color:var(--text-primary)]">
                       {leg.fromTitle} → {leg.toTitle}
                       {leg.expense ? (
-                        <span className="ml-2 text-gray-500">
+                        <span className="ml-2 text-secondary">
                           {formatPriceRange(leg.expense.amountLowPence, leg.expense.amountHighPence)}
                         </span>
                       ) : null}
@@ -260,7 +249,7 @@ export default function TripCostSummary({
                           type="button"
                           disabled={removingId === leg.expense.id}
                           onClick={() => void removeExpense(leg.expense!.id)}
-                          className="text-gray-500 hover:underline"
+                          className="text-secondary hover:underline"
                         >
                           Remove
                         </button>
@@ -268,7 +257,7 @@ export default function TripCostSummary({
                       <button
                         type="button"
                         onClick={() => setCostModal({ type: 'travel_leg', leg })}
-                        className="font-medium text-accent hover:underline"
+                        className="font-medium text-[color:var(--text-link)] hover:underline"
                       >
                         {leg.expense ? 'Edit' : 'Add a price'}
                       </button>
@@ -281,13 +270,13 @@ export default function TripCostSummary({
 
           {itineraryId && manuals.length > 0 ? (
             <div className="mt-4">
-              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500">Other costs</p>
-              <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-secondary">Other costs</p>
+              <ul className="divide-y divide-[color:var(--border-subtle)] rounded-lg border border-[color:var(--border-subtle)]">
                 {manuals.map((line) => (
-                  <li key={line.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                    <span className="min-w-0 truncate text-gray-800">
+                  <li key={line.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                    <span className="min-w-0 max-w-full truncate text-[color:var(--text-primary)]">
                       {line.label}
-                      <span className="ml-2 text-gray-500">
+                      <span className="ml-2 text-secondary">
                         {formatPriceRange(line.amountLowPence, line.amountHighPence)}
                       </span>
                     </span>
@@ -295,7 +284,7 @@ export default function TripCostSummary({
                       type="button"
                       disabled={removingId === line.id}
                       onClick={() => void removeExpense(line.id)}
-                      className="shrink-0 text-gray-500 hover:underline"
+                      className="shrink-0 text-secondary hover:underline"
                     >
                       Remove
                     </button>
@@ -306,8 +295,8 @@ export default function TripCostSummary({
           ) : null}
 
           {total.assumptions.length > 0 ? (
-            <details className="mt-3 text-sm text-gray-600">
-              <summary className="cursor-pointer text-gray-700">How this is worked out</summary>
+            <details className="mt-3 text-sm text-secondary">
+              <summary className="cursor-pointer text-[color:var(--text-primary)]">How this is worked out</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {total.assumptions.map((line) => (
                   <li key={line}>{line}</li>
@@ -316,7 +305,7 @@ export default function TripCostSummary({
               </ul>
             </details>
           ) : (
-            <p className="mt-3 text-xs text-gray-500">Prices are estimates, not live quotes.</p>
+            <p className="mt-3 text-xs text-secondary">Prices are estimates, not live quotes.</p>
           )}
         </div>
       ) : null}

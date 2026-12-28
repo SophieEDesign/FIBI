@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { detectPlatform } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 
@@ -14,6 +14,8 @@ interface EmbedPreviewProps {
   onImageLoad?: () => void
   /** Called with the remote image URL once it actually loads, so callers can rehost it. */
   onImageResolved?: (imageUrl: string) => void
+  /** Replaces the built-in placeholder while no image is available. */
+  placeholder?: ReactNode
 }
 
 interface OEmbedData {
@@ -34,6 +36,7 @@ export default function EmbedPreview({
   description,
   onImageLoad,
   onImageResolved,
+  placeholder,
 }: EmbedPreviewProps) {
   const [oembedThumbnail, setOembedThumbnail] = useState<string | null>(null)
   const [fetchedOgImage, setFetchedOgImage] = useState<string | null>(null)
@@ -137,7 +140,7 @@ export default function EmbedPreview({
   return (
     <div className="w-full h-full flex flex-col">
       <div className="relative flex-1 min-h-0">
-        {showPlaceholder && placeholderContent}
+        {showPlaceholder && (placeholder ?? placeholderContent)}
         {rawImageUrl && imageUrl && (
           <img
             src={imageUrl}
