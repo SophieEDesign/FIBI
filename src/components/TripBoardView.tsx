@@ -68,7 +68,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
-      setUserId(user?.id ?? null)
+      setUserId(user && !isAnonymousUser(user) ? user.id : null)
     })
   }, [supabase])
 
@@ -303,7 +303,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
           </button>
           {!userId ? (
             <p className="text-xs text-mist-faint">
-              You&apos;ll create an account — it only takes a moment.
+              Create an account, then come straight back to this board.
             </p>
           ) : null}
         </div>

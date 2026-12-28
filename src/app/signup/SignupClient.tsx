@@ -8,6 +8,7 @@ import SocialAuthButtons from '@/components/SocialAuthButtons'
 import { getGuideAttributionFromCookie } from '@/lib/guide-attribution'
 import { safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
 import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
+import { getSiteUrl } from '@/lib/utils'
 
 // Explicit render URL: safe to load with defer/async; do not use turnstile.ready() with async load
 const TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
@@ -25,6 +26,7 @@ export default function SignupClient() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const [turnstileReady, setTurnstileReady] = useState(false)
   const [marketingOptIn, setMarketingOptIn] = useState(false)
+  const [magicLink, setMagicLink] = useState(false)
   const turnstileWidgetIdRef = useRef<string | null>(null)
   const turnstileContainerRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
@@ -159,6 +161,14 @@ export default function SignupClient() {
     }
   }, [router, redirectParam, supabase])
 
+  const switchMode = (useMagicLink: boolean) => {
+    setMagicLink(useMagicLink)
+    setError(null)
+    setSuccessMessage(null)
+    setPassword('')
+    setConfirmPassword('')
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
@@ -167,6 +177,31 @@ export default function SignupClient() {
     setSuccessMessage(null)
 
     try {
+      if (magicLink) {
+        if (!supabase) {
+          setError("That didn't work. Try again.")
+          return
+        }
+        const siteUrl = getSiteUrl()
+        const callbackUrl = redirectParam
+          ? `${siteUrl}/auth/callback?next=${encodeURIComponent(redirectParam)}`
+          : `${siteUrl}/auth/callback`
+        const { error: linkError } = await supabase.auth.signInWithOtp({
+          email: email.trim(),
+          options: {
+            emailRedirectTo: callbackUrl,
+            shouldCreateUser: true,
+          },
+        })
+        if (linkError) {
+          console.error('Magic link error:', linkError)
+          setError(linkError.message || "That didn't work. Try again.")
+          return
+        }
+        setSuccessMessage('Check your email for a link to finish creating your account.')
+        return
+      }
+
       if (password !== confirmPassword) {
         setError('Passwords do not match.')
         setLoading(false)
@@ -325,27 +360,37 @@ export default function SignupClient() {
 
         <div className="bg-white rounded-2xl shadow-sm p-8 space-y-6">
           <div className="text-center">
-            <h2 className="text-2xl font-semibold text-gray-900 mb-2">Create your account</h2>
-            <p className="text-sm text-gray-600">Already have an account? <Link href={redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : '/login'} className="text-gray-900 font-medium hover:underline">Sign in</Link></p>
+            <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+              {magicLink ? 'Email me a link' : 'Create your account'}
+            </h2>
+            {magicLink ? (
+              <p className="text-sm text-gray-600">We&apos;ll send a one-time link to your inbox. No password needed.</p>
+            ) : (
+              <p className="text-sm text-gray-600">Already have an account? <Link href={redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : '/login'} className="text-gray-900 font-medium hover:underline">Sign in</Link></p>
+            )}
           </div>
 
-          <SocialAuthButtons
-            disabled={loading}
-            redirectPath={redirectParam}
-            onError={(message) => {
-              setSuccessMessage(null)
-              setError(message || null)
-            }}
-          />
+          {!magicLink && (
+            <>
+              <SocialAuthButtons
+                disabled={loading}
+                redirectPath={redirectParam}
+                onError={(message) => {
+                  setSuccessMessage(null)
+                  setError(message || null)
+                }}
+              />
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center" aria-hidden="true">
-              <div className="w-full border-t border-gray-200" />
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="bg-white px-3 text-gray-500">or</span>
-            </div>
-          </div>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-gray-200" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-white px-3 text-gray-500">or</span>
+                </div>
+              </div>
+            </>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading} aria-describedby={error ? 'signup-error' : successMessage ? 'signup-success' : undefined}>
             {successMessage && (
@@ -360,7 +405,7 @@ export default function SignupClient() {
                 </div>
                 {(error.includes('already') && (error.includes('exist') || error.includes('registered'))) && (
                   <p className="text-sm text-gray-600">
-                    Forgot your password? <Link href="/login" className="text-gray-900 font-medium hover:underline">Sign in</Link> and use &quot;Forgot password?&quot; to reset it.
+                    Forgot your password? <Link href={redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : '/login'} className="text-gray-900 font-medium hover:underline">Sign in</Link> and use &quot;Forgot password?&quot; to reset it.
                   </p>
                 )}
               </div>
@@ -381,9 +426,12 @@ export default function SignupClient() {
                 required
                 className="w-full px-4 py-2 border border-gray-400 rounded-lg focus:ring-2 focus:ring-sky-400 focus:border-sky-400 text-gray-900 bg-white"
                 placeholder="you@example.com"
+                autoComplete="email"
               />
             </div>
 
+            {!magicLink && (
+            <>
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
                 Password
@@ -457,6 +505,16 @@ export default function SignupClient() {
               </div>
             </div>
 
+            <div className="text-sm">
+              <button
+                type="button"
+                onClick={() => switchMode(true)}
+                className="text-gray-600 hover:text-gray-900 underline"
+              >
+                Email me a link
+              </button>
+            </div>
+
             <div className="flex items-start gap-3">
               <input
                 id="marketingOptIn"
@@ -470,9 +528,11 @@ export default function SignupClient() {
                 Send me product updates and tips (optional). You can unsubscribe anytime.
               </label>
             </div>
+            </>
+            )}
 
             {siteKey && (
-              <div className="flex justify-center">
+              <div className={magicLink ? 'hidden' : 'flex justify-center'}>
                 {turnstileReady ? (
                   <div ref={turnstileContainerRef} />
                 ) : (
@@ -486,8 +546,22 @@ export default function SignupClient() {
               disabled={loading}
               className="w-full bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2"
             >
-              {loading ? 'Creating account...' : 'Sign up'}
+              {magicLink
+                ? loading ? 'Sending link...' : 'Send sign-up link'
+                : loading ? 'Creating account...' : 'Sign up'}
             </button>
+
+            {magicLink && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => switchMode(false)}
+                  className="text-sm text-gray-600 hover:text-gray-900 underline"
+                >
+                  Use a password instead
+                </button>
+              </div>
+            )}
 
             <p className="text-xs text-gray-500 text-center">
               By signing up, you agree to our{' '}

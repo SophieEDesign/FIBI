@@ -8,6 +8,7 @@ import Link from 'next/link'
 import SocialAuthButtons from '@/components/SocialAuthButtons'
 import { mergeGuestSavesToAccount } from '@/lib/guest-saves'
 import { safeRedirectPath, setRedirectCookie } from '@/lib/auth-redirect'
+import { isAnonymousUser } from '@/lib/anonymous-auth'
 
 type ViewMode = 'login' | 'forgot-password' | 'magic-link'
 
@@ -83,7 +84,7 @@ export default function LoginClient() {
 
         if (!isMounted) return
 
-        if (session) {
+        if (session && !isAnonymousUser(session.user)) {
           router.replace(redirectParam || '/app')
         } else {
           setCheckingAuth(false)

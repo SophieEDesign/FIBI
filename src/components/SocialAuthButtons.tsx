@@ -35,14 +35,6 @@ function GoogleIcon({ className }: { className?: string }) {
   )
 }
 
-function AppleIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M16.365 1.43c0 1.14-.42 2.2-1.18 3.02-.84.9-2.22 1.6-3.38 1.5-.14-1.08.42-2.22 1.18-3.02.84-.92 2.28-1.6 3.38-1.5zM20.5 17.36c-.58 1.34-.86 1.92-1.62 3.1-1.06 1.62-2.56 3.64-4.42 3.66-1.66.02-2.1-1.08-4.36-1.06-2.26.02-2.74 1.1-4.4 1.08-1.86-.02-3.28-1.84-4.34-3.46C-.02 17.3-.9 12.9.86 9.86c1.1-1.9 2.84-3.1 4.8-3.1 1.78 0 2.9 1.1 4.38 1.1 1.44 0 2.32-1.12 4.4-1.12 1.58 0 3.24.86 4.34 2.34-3.8 2.08-3.18 7.5.72 8.28z" />
-    </svg>
-  )
-}
-
 function buildCallbackUrl(redirectPath?: string | null): string {
   const siteUrl = getSiteUrl()
   const safe = safeRedirectPath(redirectPath ?? null)
@@ -55,9 +47,9 @@ export default function SocialAuthButtons({
   onError,
   redirectPath,
 }: SocialAuthButtonsProps) {
-  const [loadingProvider, setLoadingProvider] = useState<'google' | 'apple' | null>(null)
+  const [loadingProvider, setLoadingProvider] = useState<'google' | null>(null)
 
-  const signInWithProvider = async (provider: 'google' | 'apple') => {
+  const signInWithProvider = async (provider: 'google') => {
     setLoadingProvider(provider)
     onError?.('')
 
@@ -67,10 +59,7 @@ export default function SocialAuthButtons({
         provider,
         options: {
           redirectTo: buildCallbackUrl(redirectPath),
-          queryParams:
-            provider === 'google'
-              ? { prompt: 'select_account' }
-              : undefined,
+          queryParams: { prompt: 'select_account' },
         },
       })
 
@@ -98,16 +87,6 @@ export default function SocialAuthButtons({
       >
         <GoogleIcon className="w-5 h-5 shrink-0" />
         {loadingProvider === 'google' ? 'Opening Google…' : 'Continue with Google'}
-      </button>
-
-      <button
-        type="button"
-        onClick={() => signInWithProvider('apple')}
-        disabled={busy}
-        className="w-full flex items-center justify-center gap-3 bg-accent text-white py-3 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2"
-      >
-        <AppleIcon className="w-5 h-5 shrink-0" />
-        {loadingProvider === 'apple' ? 'Opening Apple…' : 'Continue with Apple'}
       </button>
     </div>
   )

@@ -33,9 +33,16 @@ export async function GET(request: NextRequest) {
   const oauthError = requestUrl.searchParams.get('error')
   const errorDescription = requestUrl.searchParams.get('error_description')
   const origin = getRedirectOrigin(request)
+  const nextParam = requestUrl.searchParams.get('next')
+  const loginFallback = () => {
+    const url = new URL('/login', origin)
+    const retryPath = safeRedirectPath(nextParam)
+    if (retryPath) url.searchParams.set('redirect', retryPath)
+    return url
+  }
 
   if (oauthError) {
-    const loginUrl = new URL('/login', origin)
+    const loginUrl = loginFallback()
     loginUrl.searchParams.set('error', oauthError)
     if (errorDescription) {
       loginUrl.searchParams.set('error_description', errorDescription)
@@ -92,7 +99,6 @@ export async function GET(request: NextRequest) {
       }
 
       // Prefer ?next= (OAuth/magic-link) so shared URLs survive even if the cookie is missing
-      const nextParam = requestUrl.searchParams.get('next')
       const redirectCookie = request.cookies.get(REDIRECT_COOKIE)?.value
       const fromCookie = redirectCookie ? decodeURIComponent(redirectCookie) : null
       const safePath = safeRedirectPath(nextParam) || safeRedirectPath(fromCookie)
@@ -107,7 +113,7 @@ export async function GET(request: NextRequest) {
     }
 
     console.error('Auth callback exchange failed:', error?.message || 'no session')
-    const loginUrl = new URL('/login', origin)
+    const loginUrl = loginFallback()
     loginUrl.searchParams.set('error', 'auth_failed')
     if (error?.message) {
       loginUrl.searchParams.set('error_description', error.message)
@@ -115,5 +121,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  return NextResponse.redirect(new URL('/login', origin))
+  return NextResponse.redirect(loginFallback())
 }

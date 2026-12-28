@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react'
 import BottomNavigation from '@/components/BottomNavigation'
 import UpdatesSignupPopup from '@/components/UpdatesSignupPopup'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
+import { publicAuthHref } from '@/lib/auth-redirect'
 import { useAuth } from '@/lib/useAuth'
 
 const APP_LINKS = [
@@ -98,10 +99,10 @@ export default function PublicShell({ children }: { children: ReactNode }) {
               <Link href="/saved" className="hidden sm:inline-flex px-4 h-10 items-center rounded-full text-sm font-medium text-mist-muted hover:bg-night-800 hover:text-mist transition-colors">
                 Saved
               </Link>
-              <Link href="/login" className="px-3 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
+              <Link href={publicAuthHref('/login', pathname)} className="px-3 sm:px-4 h-10 inline-flex items-center rounded-full text-sm font-medium text-mist hover:bg-night-800 transition-colors">
                 Sign in
               </Link>
-              <Link href="/signup" className="px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
+              <Link href={publicAuthHref('/signup', pathname)} className="px-4 h-10 inline-flex items-center rounded-full text-sm font-medium bg-sky-400 text-night-950 hover:bg-sky-300 transition-colors">
                 Join free
               </Link>
             </nav>

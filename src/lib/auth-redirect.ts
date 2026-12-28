@@ -22,6 +22,19 @@ export function intendedPathFromLocation(pathname: string, search: string): stri
   return q ? `${pathname}?${q}` : pathname
 }
 
+/** On a public board, send auth back to that board so it is added after sign-in. */
+export function publicAuthHref(target: '/login' | '/signup', pathname: string | null | undefined): string {
+  const match = pathname?.match(/^\/board\/([^/]+)\/?$/)
+  if (!match) return target
+  let slug = match[1]
+  try {
+    slug = decodeURIComponent(slug)
+  } catch {
+    // keep the raw slug
+  }
+  return `${target}?redirect=${encodeURIComponent(`/board/${slug}?save=1`)}`
+}
+
 export const REDIRECT_COOKIE = 'redirect_after_login'
 /** 24h — long enough for email confirmation / magic-link opens. */
 export const REDIRECT_COOKIE_MAX_AGE = 60 * 60 * 24
