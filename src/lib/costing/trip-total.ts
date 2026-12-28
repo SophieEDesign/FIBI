@@ -53,6 +53,8 @@ export interface TripTotal {
   statuses: PriceStatus[]
   confidence: Confidence
   assumptions: string[]
+  /** Known amounts by cost line, as counted in the total. */
+  breakdown: Partial<Record<LineKey | 'expenses', { lowPence: number; highPence: number }>>
 }
 
 export interface TripTotalOptions {
@@ -160,10 +162,17 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
   const folded = withEstimate.map((place) => ({ place, lines: fold(place.estimate as CostEstimate) }))
   for (const { place } of folded) partySize = Math.max(partySize, (place.estimate as CostEstimate).partySize)
 
-  const count = (f: Folded) => {
+  const breakdown: TripTotal['breakdown'] = {}
+  const addToBreakdown = (key: LineKey | 'expenses', low: number, high: number) => {
+    const prior = breakdown[key] ?? { lowPence: 0, highPence: 0 }
+    breakdown[key] = { lowPence: prior.lowPence + low, highPence: prior.highPence + high }
+  }
+
+  const count = (key: LineKey, f: Folded) => {
     knownLow += f.low
     knownHigh += f.high
     statuses.add(f.status)
+    if (f.high > 0 || !f.optional) addToBreakdown(key, f.low, f.high)
   }
 
   // Added up: every place has its own.
@@ -171,7 +180,7 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
     for (const { place, lines } of folded) {
       const f = lines.get(key)
       if (!f) continue
-      if (f.complete) count(f)
+      if (f.complete) count(key, f)
       else if (!f.optional) {
         unpricedPlaceIds.add(place.id)
         blocked = true
@@ -202,9 +211,9 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
         const known = members.filter((m) => m.complete)
         if (known.length > 0) {
           if (mode === 'sum') {
-            for (const m of known) count(m)
+            for (const m of known) count(key, m)
           } else {
-            count(known.reduce((best, m) => (m.high > best.high || (m.high === best.high && m.low > best.low) ? m : best)))
+            count(key, known.reduce((best, m) => (m.high > best.high || (m.high === best.high && m.low > best.low) ? m : best)))
           }
         } else if (members.some((m) => !m.optional)) {
           missingShared.add(LABELS[key])
@@ -227,6 +236,7 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
     knownLow += line.amountLowPence
     knownHigh += line.amountHighPence
     statuses.add('manual')
+    addToBreakdown('expenses', line.amountLowPence, line.amountHighPence)
     if (line.kind === 'travel_leg' && line.fromSavedItemId && line.toSavedItemId) {
       pricedTravelKeys.add(`${line.fromSavedItemId}:${line.toSavedItemId}`)
     }
@@ -282,6 +292,7 @@ export function tripTotal(places: TripPlace[], options: TripTotalOptions = {}): 
     statuses: [...statuses],
     confidence,
     assumptions,
+    breakdown,
   }
 }
 

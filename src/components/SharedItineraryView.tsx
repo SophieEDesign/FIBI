@@ -554,7 +554,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
 
         {data?.items?.length ? (
           <div className="mt-5">
-            <CalculateTripForMe places={data.items} source="share" />
+            <CalculateTripForMe places={orderedItems} source="share" />
           </div>
         ) : null}
 

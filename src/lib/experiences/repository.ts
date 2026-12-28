@@ -397,6 +397,37 @@ export async function fetchCanonicalBaselineForSavedItem(
   }
 }
 
+/** Public baseline pricing for several published experiences, by UUID or slug. */
+export async function fetchCanonicalBaselines(
+  idsOrSlugs: string[],
+  client?: SupabaseClient | null
+): Promise<Map<string, CanonicalExperienceCostBaseline>> {
+  const out = new Map<string, CanonicalExperienceCostBaseline>()
+  const keys = [...new Set(idsOrSlugs.filter(Boolean))]
+  if (keys.length === 0) return out
+  const supabase = client ?? createPublicDirectoryClient()
+  if (!supabase) return out
+
+  const ids = keys.filter(isUuid)
+  const slugs = keys.filter((k) => !isUuid(k))
+  const load = async (column: 'id' | 'slug', values: string[]) => {
+    if (values.length === 0) return
+    try {
+      const { data, error } = await selectPublicExperiences((columns) =>
+        supabase.from('experiences').select(columns).eq('status', 'published').in(column, values)
+      )
+      if (error || !data) return
+      for (const row of data as unknown as Experience[]) {
+        out.set(String(row[column]), mapExperienceToBaselinePricing(row))
+      }
+    } catch {
+      // Directory prices are optional. The estimate still works without them.
+    }
+  }
+  await Promise.all([load('id', ids), load('slug', slugs)])
+  return out
+}
+
 export async function listPublishedExperienceSlugs(
   client?: SupabaseClient | null
 ): Promise<Array<{ slug: string; updated_at: string }>> {

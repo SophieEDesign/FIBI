@@ -624,7 +624,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
           />
         </section>
 
-        <CalculateTripForMe places={items} source="public_board" />
+        <CalculateTripForMe places={plan.items} source="public_board" />
 
         <div className="pt-1 space-y-3">
           <ReportOrSuggestEditPanel targetType="board" targetId={board.id} variant="dark" />
