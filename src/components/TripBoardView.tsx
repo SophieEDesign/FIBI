@@ -10,6 +10,7 @@ import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
 import ClaimBoardPanel from '@/components/ClaimBoardPanel'
 import MadeWithFibi from '@/components/MadeWithFibi'
 import BoardOsmRouteMap from '@/components/BoardOsmRouteMap'
+import BoardPhotoCredits from '@/components/BoardPhotoCredits'
 import { boardPlaceImageSrc } from '@/lib/board-place-image'
 import { boardCreditLine } from '@/lib/board-credit'
 import { hasFiniteCoords } from '@/lib/board-place-coords'
@@ -618,6 +619,9 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
               })}
             </ul>
           )}
+          <BoardPhotoCredits
+            urls={[coverUrl, ...items.filter((item) => !item.screenshot_url).map((item) => item.thumbnail_url)]}
+          />
         </section>
 
         <CalculateTripForMe places={items} source="public_board" />

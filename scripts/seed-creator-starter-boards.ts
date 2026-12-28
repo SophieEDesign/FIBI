@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { geocodeMismatch, locationContext, type LocationContext } from '../src/lib/board-coordinate-backfill'
+import { BOARD_PHOTO_CREDITS, isSeededBoardImage } from '../src/lib/board-photo-credits'
 import { hasFiniteCoords } from '../src/lib/board-place-coords'
 import { planBoardRoute } from '../src/lib/board-route'
 import { serverGeocodePlaceQuery, type ServerGeocodedPlace } from '../src/lib/experiences/server-geocode'
@@ -114,7 +115,7 @@ const BOARDS: BoardSeed[] = [
     description:
       'Canalside brunch tables, tucked-away bakeries, and small-batch gelato spots worth crossing London for.',
     places: [
-      place('Towpath', 'London', UK, 'Food / Brunch', "Seasonal canalside plates and coffee right on Regent's Canal in De Beauvoir.", "Regent's Canal"),
+      place('Towpath', 'London', UK, 'Food / Brunch', "Seasonal canalside plates and coffee right on Regent's Canal in De Beauvoir.", 'Cafe, De Beauvoir Crescent'),
       place('Bageriet', 'London', UK, 'Bakery / Café', 'Tiny Swedish bakery tucked down Rose Street in Covent Garden for cinnamon buns.', 'Rose Street'),
       place('Pavilion Bakery Victoria Park', 'London', UK, 'Bakery / Brunch', 'Lakeside sourdough, cardamom buns, and relaxed weekend brunch in Victoria Park.'),
       place('Gelupo', 'London', UK, 'Dessert / Food', 'Small-batch Italian gelato and sorbets on Archer Street in Soho.', 'Archer Street'),
@@ -164,10 +165,12 @@ type ExistingBoard = {
   public_credit_approved: boolean
   start_date: string | null
   end_date: string | null
+  cover_image_url: string | null
 }
 
 type ExistingItem = {
   id: string
+  thumbnail_url: string | null
   title: string | null
   place_name: string | null
   place_id: string | null
@@ -188,6 +191,7 @@ type PlacePlan = {
   existing: ExistingItem | null
   fields: Record<string, unknown>
   coords: Coords | null
+  image: string | null
 }
 
 type BoardPlan = {
@@ -195,7 +199,44 @@ type BoardPlan = {
   existing: ExistingBoard | null
   skipReason: string | null
   metadata: Record<string, unknown>
+  hero: string | null
   places: PlacePlan[]
+}
+
+const IMAGES_DIR = path.resolve(process.cwd(), 'scripts/board-images')
+
+function imageKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+function requireImage(key: string): string {
+  if (!existsSync(path.join(IMAGES_DIR, `${key}.jpg`))) throw new Error(`Missing scripts/board-images/${key}.jpg`)
+  return key
+}
+
+/** A credited photo of the place when we have one, otherwise a small map of where it is. */
+function placeImage(seed: PlaceSeed): string {
+  const photo = `photos/${imageKey(seed.name)}`
+  return requireImage(BOARD_PHOTO_CREDITS[photo] ? photo : `maps/${imageKey(seed.name)}`)
+}
+
+/** Fill empty thumbnails and replace our own images or Google Maps' generic link preview. Keep anything else. */
+function canSetThumbnail(item: ExistingItem | null): boolean {
+  if (!item?.thumbnail_url) return true
+  return isSeededBoardImage(item.thumbnail_url) || item.thumbnail_url.endsWith(`/thumbs/${item.id}.png`)
+}
+
+async function uploadImage(admin: SupabaseClient, ownerId: string, key: string): Promise<string> {
+  const filePath = `${ownerId}/board-images/${key}.jpg`
+  const bytes = readFileSync(path.join(IMAGES_DIR, `${key}.jpg`))
+  const bucket = admin.storage.from('screenshots')
+  const { error } = await bucket.upload(filePath, bytes, {
+    contentType: 'image/jpeg',
+    cacheControl: '86400',
+    upsert: true,
+  })
+  if (error) throw new Error(`Could not upload ${filePath}: ${error.message}`)
+  return bucket.getPublicUrl(filePath).data.publicUrl
 }
 
 function loadLocalEnv() {
@@ -377,7 +418,7 @@ async function loadItems(admin: SupabaseClient, boardId: string): Promise<Existi
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await admin
       .from('saved_items')
-      .select('id, title, place_name, place_id, latitude, longitude, formatted_address')
+      .select('id, thumbnail_url, title, place_name, place_id, latitude, longitude, formatted_address')
       .eq('itinerary_id', boardId)
       .order('trip_position', { ascending: true, nullsFirst: false })
       .order('id')
@@ -428,10 +469,13 @@ async function planBoard(
   const skipReason = existing ? await claimedReason(admin, existing) : null
   if (skipReason) {
     console.log(`  skip board: ${skipReason}`)
-    return { seed, existing, skipReason, metadata, places: [] }
+    return { seed, existing, skipReason, metadata, hero: null, places: [] }
   }
 
   console.log(`  ${existing ? 'update' : 'create'} board ${JSON.stringify(metadata)}`)
+  const cover = existing?.cover_image_url
+  const hero = !cover || isSeededBoardImage(cover) ? requireImage(`heroes/${seed.slug}`) : null
+  console.log(`  cover: ${hero ? BOARD_PHOTO_CREDITS[hero]?.label || hero : 'keep existing image'}`)
 
   const items = existing ? await loadItems(admin, existing.id) : []
   const used = new Set<string>()
@@ -488,7 +532,9 @@ async function planBoard(
 
     console.log(`  ${item ? 'update' : 'create'} ${index + 1}. ${p.name} [${fields.category}] ${p.city}, ${p.country}`)
     console.log(`       ${where}`)
-    places.push({ seed: p, existing: item, fields, coords })
+    const image = canSetThumbnail(item) ? placeImage(p) : null
+    console.log(`       image: ${image ? image.split('/')[0].replace(/s$/, '') : 'keep existing'}`)
+    places.push({ seed: p, existing: item, fields, coords, image })
   }
 
   const extras = items.filter((item) => !used.has(item.id))
@@ -506,10 +552,15 @@ async function planBoard(
     }
   }
 
-  return { seed, existing, skipReason: null, metadata, places }
+  return { seed, existing, skipReason: null, metadata, hero, places }
 }
 
 async function writeBoard(admin: SupabaseClient, plan: BoardPlan, ownerId: string, boardExample: boolean) {
+  if (plan.hero) plan.metadata.cover_image_url = await uploadImage(admin, ownerId, plan.hero)
+  for (const p of plan.places) {
+    if (p.image) p.fields.thumbnail_url = await uploadImage(admin, ownerId, p.image)
+  }
+
   let boardId = plan.existing?.id
   if (boardId) {
     const { error } = await admin.from('itineraries').update(plan.metadata).eq('id', boardId)
@@ -602,7 +653,7 @@ async function main() {
   const { data, error } = await admin
     .from('itineraries')
     .select(
-      'id, user_id, public_slug, published_at, public_credit_label, public_credit_handle, public_credit_approved, start_date, end_date'
+      'id, user_id, public_slug, published_at, public_credit_label, public_credit_handle, public_credit_approved, start_date, end_date, cover_image_url'
     )
     .in(
       'public_slug',
