@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import SuggestExamplePlaces from '@/components/SuggestExamplePlaces'
 import SuggestExperienceForm from '@/components/SuggestExperienceForm'
 
 export default function SuggestPage() {
@@ -8,14 +9,40 @@ export default function SuggestPage() {
         ← Back to Discover
       </Link>
       <h1 className="mt-4 text-3xl sm:text-4xl font-semibold tracking-tight">
-        Suggest a place or event
+        Share a place you love
       </h1>
       <p className="mt-2 text-base text-mist-muted max-w-2xl">
-        Know somewhere worth the journey? Share the basics and our team will verify the details for Discover.
+        Found somewhere worth remembering? Send it our way. A link or a name is enough, and our team
+        checks every suggestion before it appears on FIBI.
       </p>
       <div className="mt-8">
         <SuggestExperienceForm />
       </div>
+
+      <ol className="mt-10 grid gap-3 sm:grid-cols-3 text-sm text-mist-muted">
+        <li className="rounded-2xl border border-night-700 bg-night-800/70 px-4 py-3">
+          <span className="block text-xs text-sky-300 mb-1">1</span>
+          Share a link or name
+        </li>
+        <li className="rounded-2xl border border-night-700 bg-night-800/70 px-4 py-3">
+          <span className="block text-xs text-sky-300 mb-1">2</span>
+          We check the details
+        </li>
+        <li className="rounded-2xl border border-night-700 bg-night-800/70 px-4 py-3">
+          <span className="block text-xs text-sky-300 mb-1">3</span>
+          It joins FIBI for everyone
+        </li>
+      </ol>
+
+      <SuggestExamplePlaces />
+
+      <p className="mt-10 text-sm text-mist-muted">
+        Just want to save it for yourself?{' '}
+        <Link href="/add" className="text-sky-300 hover:text-sky-200">
+          Save a place
+        </Link>
+        .
+      </p>
     </div>
   )
 }

@@ -396,7 +396,17 @@ export default function AdminModerationPage() {
                 </div>
 
                 <div className="rounded-xl border border-[#E5E5E5] bg-[#FAF9F6] px-4 py-3 text-xs text-[#5C574C] space-y-1">
-                  {sub.submitter ? (
+                  {sub.submitted_as_guest ? (
+                    <>
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-[#17181A]">Suggested by: </span>
+                        <span className="rounded-full bg-[#E8F1F8] px-2 py-0.5 text-[11px] font-medium text-[#14639B]">
+                          Guest
+                        </span>
+                        {sub.submitter_email ? <span>{sub.submitter_email}</span> : <span>No email left</span>}
+                      </p>
+                    </>
+                  ) : sub.submitter ? (
                     <>
                       <p>
                         <span className="font-medium text-[#17181A]">Suggested by: </span>
@@ -424,6 +434,20 @@ export default function AdminModerationPage() {
                 </div>
 
                 {sub.summary ? <p className="text-sm text-[#17181A]">{sub.summary}</p> : null}
+
+                {sub.source_url ? (
+                  <p className="text-xs text-[#5C574C]">
+                    <span className="font-medium text-[#17181A]">Pasted link: </span>
+                    <a
+                      href={sub.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#14639B] underline break-all"
+                    >
+                      {sub.source_url}
+                    </a>
+                  </p>
+                ) : null}
 
                 <div className="grid gap-3 sm:grid-cols-3 text-xs text-[#5C574C]">
                   <div>

@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import PublicShell from '@/components/PublicShell'
 
 export const metadata: Metadata = {
-  title: 'Suggest a place or event',
+  title: 'Share a place you love',
   description:
-    'Know somewhere worth the journey? Share the basics and our team will verify the details for Discover.',
+    'Found somewhere worth remembering? Send it our way. A link or a name is enough, and our team checks every suggestion before it appears on FIBI.',
   alternates: { canonical: '/suggest' },
 }
 

@@ -458,6 +458,11 @@ export interface ExperienceSubmission {
   reviewed_by: string | null
   reviewed_at: string | null
   published_experience_id: string | null
+  /** Admin-only guest email. Never returned on public APIs. */
+  submitter_email?: string | null
+  /** Admin-only pasted source link. Never copied onto public experiences. */
+  source_url?: string | null
+  submitted_as_guest?: boolean
   created_at: string
   updated_at: string
 }
