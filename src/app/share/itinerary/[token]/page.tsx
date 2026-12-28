@@ -1,5 +1,6 @@
 import { ShareOpenBeacon } from '@/components/AnalyticsBeacon'
 import SharedItineraryView from '@/components/SharedItineraryView'
+import { pickSharePreviewImage } from '@/lib/share-preview-image'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 
@@ -34,6 +35,20 @@ export async function generateMetadata({
     const itinerary = metaRows?.[0]
 
     if (itinerary) {
+      let items: Array<{ thumbnail_url?: string | null; screenshot_url?: string | null }> = []
+      if (!itinerary.cover_image_url) {
+        const { data: itemRows } = await supabase.rpc('get_shared_itinerary_items', {
+          share_token_param: token,
+        })
+        items = itemRows ?? []
+      }
+
+      const image = pickSharePreviewImage({
+        coverImageUrl: itinerary.cover_image_url,
+        items,
+        siteUrl,
+      })
+
       return {
         title: `${itinerary.name} - Shared trip | FIBI`,
         description: `View this shared travel trip: ${itinerary.name}`,
@@ -44,7 +59,7 @@ export async function generateMetadata({
           url: `${siteUrl}/share/itinerary/${token}`,
           images: [
             {
-              url: `${siteUrl}/hero-image.png`,
+              url: image,
               width: 1200,
               height: 630,
               alt: `${itinerary.name} - Shared trip`,
@@ -55,7 +70,7 @@ export async function generateMetadata({
           card: 'summary_large_image',
           title: `${itinerary.name} - Shared trip`,
           description: `View this shared travel trip: ${itinerary.name}`,
-          images: [`${siteUrl}/hero-image.png`],
+          images: [image],
         },
       }
     }
@@ -103,4 +118,3 @@ export default async function SharedItineraryPage({
     </>
   )
 }
-

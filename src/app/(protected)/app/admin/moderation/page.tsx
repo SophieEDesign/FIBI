@@ -11,7 +11,7 @@ import type {
 } from '@/types/database'
 
 
-type TabKey = 'submissions' | 'duplicates' | 'boards' | 'reports'
+type TabKey = 'submissions' | 'duplicates' | 'boards' | 'claims' | 'reports'
 
 interface QueueSubmitter {
   userId: string
@@ -44,6 +44,28 @@ interface EnrichedReport extends ExperienceReport {
   target_experience: { id: string; slug: string; name: string } | null
 }
 
+interface ClaimBoard {
+  id: string
+  name: string
+  public_slug: string | null
+  public_credit_label: string | null
+  public_credit_handle: string | null
+  public_credit_approved: boolean
+  claim_enabled: boolean
+}
+
+interface BoardClaim {
+  id: string
+  itinerary_id: string
+  claimant_name: string
+  claimant_email: string
+  claimant_handle: string | null
+  message: string | null
+  status: string
+  created_at: string
+  board: ClaimBoard | null
+}
+
 export default function AdminModerationPage() {
   const [tab, setTab] = useState<TabKey>('submissions')
   const [loading, setLoading] = useState(true)
@@ -55,12 +77,26 @@ export default function AdminModerationPage() {
     duplicates: 0,
     pendingBoards: 0,
     reports: 0,
+    claims: 0,
   })
   const [submissions, setSubmissions] = useState<QueueSubmission[]>([])
   const [duplicates, setDuplicates] = useState<EnrichedDuplicate[]>([])
   const [boards, setBoards] = useState<ModerationBoard[]>([])
   const [reports, setReports] = useState<EnrichedReport[]>([])
+  const [claims, setClaims] = useState<BoardClaim[]>([])
+  const [creditBoards, setCreditBoards] = useState<ClaimBoard[]>([])
   const [notesByItem, setNotesByItem] = useState<Record<string, string>>({})
+  const [creditDrafts, setCreditDrafts] = useState<Record<string, ClaimBoard>>({})
+  const [lookupSlug, setLookupSlug] = useState('')
+  const [lookupDraft, setLookupDraft] = useState<ClaimBoard>({
+    id: '',
+    name: '',
+    public_slug: '',
+    public_credit_label: 'Curated by FIBI',
+    public_credit_handle: '',
+    public_credit_approved: true,
+    claim_enabled: true,
+  })
 
   const loadQueues = useCallback(async () => {
     setLoading(true)
@@ -73,11 +109,17 @@ export default function AdminModerationPage() {
       })
       if (!res.ok) throw new Error('Failed to load moderation queues')
       const data = await res.json()
-      setCounts(data.counts ?? { submissions: 0, duplicates: 0, pendingBoards: 0, reports: 0 })
+      setCounts(data.counts ?? { submissions: 0, duplicates: 0, pendingBoards: 0, reports: 0, claims: 0 })
       setSubmissions(data.submissions ?? [])
       setDuplicates(data.duplicates ?? [])
       setBoards(data.boards ?? [])
       setReports(data.reports ?? [])
+      setClaims(data.claims ?? [])
+      const nextCreditBoards: ClaimBoard[] = data.creditBoards ?? []
+      setCreditBoards(nextCreditBoards)
+      setCreditDrafts(
+        Object.fromEntries(nextCreditBoards.map((board) => [board.id, { ...board }]))
+      )
     } catch {
       setError("That didn't work. Try again.")
     } finally {
@@ -169,6 +211,71 @@ export default function AdminModerationPage() {
     }
   }
 
+  const saveBoardCredit = async (draft: ClaimBoard) => {
+    setBusyId(draft.id || draft.public_slug || 'credit')
+    setError(null)
+    try {
+      const headers = {
+        ...(await getAdminAuthHeaders()),
+        'Content-Type': 'application/json',
+      }
+      const res = await fetch('/api/admin/moderation/board-credit', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          itinerary_id: draft.id || undefined,
+          public_slug: draft.public_slug || undefined,
+          claim_enabled: draft.claim_enabled,
+          public_credit_label: draft.public_credit_label,
+          public_credit_handle: draft.public_credit_handle,
+          public_credit_approved: draft.public_credit_approved,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Action failed')
+      await loadQueues()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const actOnClaim = async (claim: BoardClaim, status: 'approved' | 'declined') => {
+    setBusyId(claim.id)
+    setError(null)
+    try {
+      const headers = {
+        ...(await getAdminAuthHeaders()),
+        'Content-Type': 'application/json',
+      }
+      const res = await fetch(`/api/admin/moderation/claims/${claim.id}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          status,
+          public_credit_label:
+            status === 'approved'
+              ? notesByItem[`claim-label-${claim.id}`] || claim.claimant_name
+              : undefined,
+          public_credit_handle:
+            status === 'approved'
+              ? notesByItem[`claim-handle-${claim.id}`] || claim.claimant_handle
+              : undefined,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Action failed')
+      await loadQueues()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That didn't work. Try again.")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const actOnReport = async (id: string, status: 'resolved' | 'dismissed') => {
     setBusyId(id)
     setError(null)
@@ -199,6 +306,7 @@ export default function AdminModerationPage() {
     { key: 'submissions', label: 'Submissions', badge: counts.submissions },
     { key: 'duplicates', label: 'Duplicates & venues', badge: counts.duplicates },
     { key: 'boards', label: 'Creator collections', badge: counts.pendingBoards },
+    { key: 'claims', label: 'Claims', badge: counts.claims },
     { key: 'reports', label: 'Reports & corrections', badge: counts.reports },
   ]
 
@@ -611,6 +719,253 @@ export default function AdminModerationPage() {
                       Return to unlisted
                     </button>
                   ) : null}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {!loading && tab === 'claims' ? (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#E5E5E5] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#17181A]">Board credit and claims</h2>
+            <p className="text-xs text-[#5C574C]">
+              Turn claims on for a starter board, then set the public credit. Credit only appears when it is approved. This does not change who owns the board.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={lookupSlug}
+                onChange={(e) => {
+                  setLookupSlug(e.target.value)
+                  setLookupDraft((prev) => ({ ...prev, public_slug: e.target.value.trim() }))
+                }}
+                placeholder="Board slug, e.g. cornwall-escapes"
+                className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+              />
+              <input
+                type="text"
+                value={lookupDraft.public_credit_label || ''}
+                onChange={(e) =>
+                  setLookupDraft((prev) => ({ ...prev, public_credit_label: e.target.value }))
+                }
+                placeholder="Credit label"
+                className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+              />
+              <input
+                type="text"
+                value={lookupDraft.public_credit_handle || ''}
+                onChange={(e) =>
+                  setLookupDraft((prev) => ({ ...prev, public_credit_handle: e.target.value }))
+                }
+                placeholder="Optional handle"
+                className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+              />
+              <label className="flex items-center gap-2 text-xs text-[#5C574C]">
+                <input
+                  type="checkbox"
+                  checked={lookupDraft.claim_enabled}
+                  onChange={(e) =>
+                    setLookupDraft((prev) => ({ ...prev, claim_enabled: e.target.checked }))
+                  }
+                />
+                Claims enabled
+              </label>
+              <label className="flex items-center gap-2 text-xs text-[#5C574C]">
+                <input
+                  type="checkbox"
+                  checked={lookupDraft.public_credit_approved}
+                  onChange={(e) =>
+                    setLookupDraft((prev) => ({ ...prev, public_credit_approved: e.target.checked }))
+                  }
+                />
+                Credit approved
+              </label>
+            </div>
+            <button
+              type="button"
+              disabled={!lookupSlug.trim() || busyId === (lookupDraft.public_slug || 'credit')}
+              onClick={() =>
+                void saveBoardCredit({
+                  ...lookupDraft,
+                  public_slug: lookupSlug.trim(),
+                })
+              }
+              className="rounded-full bg-[#14639B] px-4 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-50"
+            >
+              Save board credit
+            </button>
+          </div>
+
+          {creditBoards.length > 0 ? (
+            <div className="space-y-3">
+              {creditBoards.map((board) => {
+                const draft = creditDrafts[board.id] || board
+                return (
+                  <div
+                    key={board.id}
+                    className="rounded-2xl border border-[#E5E5E5] bg-white p-5 space-y-3"
+                  >
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#17181A]">{board.name}</h3>
+                      {board.public_slug ? (
+                        <a
+                          href={`/board/${board.public_slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-[#14639B] hover:underline"
+                        >
+                          /board/{board.public_slug}
+                        </a>
+                      ) : null}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={draft.public_credit_label || ''}
+                        onChange={(e) =>
+                          setCreditDrafts((prev) => ({
+                            ...prev,
+                            [board.id]: { ...draft, public_credit_label: e.target.value },
+                          }))
+                        }
+                        placeholder="Credit label"
+                        className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+                      />
+                      <input
+                        type="text"
+                        value={draft.public_credit_handle || ''}
+                        onChange={(e) =>
+                          setCreditDrafts((prev) => ({
+                            ...prev,
+                            [board.id]: { ...draft, public_credit_handle: e.target.value },
+                          }))
+                        }
+                        placeholder="Optional handle"
+                        className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-4 text-xs text-[#5C574C]">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={draft.claim_enabled}
+                          onChange={(e) =>
+                            setCreditDrafts((prev) => ({
+                              ...prev,
+                              [board.id]: { ...draft, claim_enabled: e.target.checked },
+                            }))
+                          }
+                        />
+                        Claims enabled
+                      </label>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={draft.public_credit_approved}
+                          onChange={(e) =>
+                            setCreditDrafts((prev) => ({
+                              ...prev,
+                              [board.id]: { ...draft, public_credit_approved: e.target.checked },
+                            }))
+                          }
+                        />
+                        Credit approved
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyId === board.id}
+                      onClick={() => void saveBoardCredit(draft)}
+                      className="rounded-full border border-[#E5E5E5] bg-white px-4 py-2 text-xs font-medium text-[#17181A] hover:bg-[#F5F2EC] disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          ) : null}
+
+          {claims.length === 0 ? (
+            <p className="rounded-2xl border border-[#E5E5E5] bg-white p-8 text-center text-sm text-[#5C574C]">
+              No pending board claims.
+            </p>
+          ) : (
+            claims.map((claim) => (
+              <div
+                key={claim.id}
+                className="rounded-2xl border border-[#E5E5E5] bg-white p-5 space-y-3"
+              >
+                <div>
+                  <h3 className="text-sm font-semibold text-[#17181A]">
+                    {claim.board?.name || 'Board'}
+                  </h3>
+                  {claim.board?.public_slug ? (
+                    <a
+                      href={`/board/${claim.board.public_slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[#14639B] hover:underline"
+                    >
+                      /board/{claim.board.public_slug}
+                    </a>
+                  ) : null}
+                </div>
+                <p className="text-sm text-[#17181A]">
+                  {claim.claimant_name} · {claim.claimant_email}
+                  {claim.claimant_handle ? ` · ${claim.claimant_handle}` : ''}
+                </p>
+                {claim.message ? (
+                  <p className="text-sm text-[#5C574C]">{claim.message}</p>
+                ) : null}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={notesByItem[`claim-label-${claim.id}`] ?? claim.claimant_name}
+                    onChange={(e) =>
+                      setNotesByItem((prev) => ({
+                        ...prev,
+                        [`claim-label-${claim.id}`]: e.target.value,
+                      }))
+                    }
+                    placeholder="Approved credit label"
+                    className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+                  />
+                  <input
+                    type="text"
+                    value={notesByItem[`claim-handle-${claim.id}`] ?? claim.claimant_handle ?? ''}
+                    onChange={(e) =>
+                      setNotesByItem((prev) => ({
+                        ...prev,
+                        [`claim-handle-${claim.id}`]: e.target.value,
+                      }))
+                    }
+                    placeholder="Optional handle"
+                    className="w-full rounded-xl border border-[#E5E5E5] px-3 py-2 text-xs text-[#17181A]"
+                  />
+                </div>
+                <p className="text-xs text-[#8A857A]">
+                  Approving sets the public credit. Ownership stays as it is until you change it by hand.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busyId === claim.id}
+                    onClick={() => void actOnClaim(claim, 'approved')}
+                    className="rounded-full bg-[#14639B] px-4 py-2 text-xs font-medium text-white hover:opacity-95 disabled:opacity-50"
+                  >
+                    Approve credit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === claim.id}
+                    onClick={() => void actOnClaim(claim, 'declined')}
+                    className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    Decline
+                  </button>
                 </div>
               </div>
             ))

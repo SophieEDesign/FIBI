@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   const admin = getAdminSupabase()
 
-  const [subRes, dupRes, boardRes, repRes] = await Promise.all([
+  const [subRes, dupRes, boardRes, repRes, claimRes, creditBoardRes] = await Promise.all([
     admin
       .from('experience_submissions')
       .select('*')
@@ -53,6 +53,24 @@ export async function GET(request: NextRequest) {
       .eq('status', 'open')
       .order('created_at', { ascending: true })
       .limit(100),
+    admin
+      .from('board_claim_requests')
+      .select(
+        'id, itinerary_id, claimant_name, claimant_email, claimant_handle, message, status, created_at, reviewed_at, reviewed_by'
+      )
+      .eq('status', 'pending')
+      .order('created_at', { ascending: true })
+      .limit(100),
+    admin
+      .from('itineraries')
+      .select(
+        'id, name, public_slug, published_at, claim_enabled, public_credit_label, public_credit_handle, public_credit_approved'
+      )
+      .not('published_at', 'is', null)
+      .not('public_slug', 'is', null)
+      .or('claim_enabled.eq.true,public_credit_label.not.is.null')
+      .order('published_at', { ascending: false })
+      .limit(100),
   ])
 
   const rawSubmissions = isMissingTable(subRes.error) ? [] : (subRes.data ?? [])
@@ -69,6 +87,8 @@ export async function GET(request: NextRequest) {
   const rawDuplicates = isMissingTable(dupRes.error) ? [] : (dupRes.data ?? [])
   const boards = isMissingTable(boardRes.error) ? [] : (boardRes.data ?? [])
   const reports = isMissingTable(repRes.error) ? [] : (repRes.data ?? [])
+  const rawClaims = isMissingTable(claimRes.error) ? [] : (claimRes.data ?? [])
+  const creditBoards = isMissingTable(creditBoardRes.error) ? [] : (creditBoardRes.data ?? [])
 
   // Enrich duplicate candidates and reports with experience names/slugs
   const expIds = new Set<string>()
@@ -116,16 +136,61 @@ export async function GET(request: NextRequest) {
 
   const pendingBoardsCount = boards.filter((b) => b.directory_status === 'pending_review').length
 
+  const claimBoardIds = [
+    ...new Set(rawClaims.map((c) => String(c.itinerary_id)).filter(Boolean)),
+  ]
+  const claimBoardMap = new Map<
+    string,
+    {
+      id: string
+      name: string
+      public_slug: string | null
+      public_credit_label: string | null
+      public_credit_handle: string | null
+      public_credit_approved: boolean
+      claim_enabled: boolean
+    }
+  >()
+  if (claimBoardIds.length > 0) {
+    const { data: claimBoards, error: claimBoardError } = await admin
+      .from('itineraries')
+      .select(
+        'id, name, public_slug, public_credit_label, public_credit_handle, public_credit_approved, claim_enabled'
+      )
+      .in('id', claimBoardIds)
+    if (!isMissingTable(claimBoardError)) {
+      for (const b of claimBoards ?? []) {
+        claimBoardMap.set(String(b.id), {
+          id: String(b.id),
+          name: String(b.name || 'Board'),
+          public_slug: b.public_slug ?? null,
+          public_credit_label: b.public_credit_label ?? null,
+          public_credit_handle: b.public_credit_handle ?? null,
+          public_credit_approved: Boolean(b.public_credit_approved),
+          claim_enabled: Boolean(b.claim_enabled),
+        })
+      }
+    }
+  }
+
+  const claims = rawClaims.map((c) => ({
+    ...c,
+    board: claimBoardMap.get(String(c.itinerary_id)) ?? null,
+  }))
+
   return NextResponse.json({
     counts: {
       submissions: submissions.length,
       duplicates: duplicates.length,
       pendingBoards: pendingBoardsCount,
       reports: enrichedReports.length,
+      claims: claims.length,
     },
     submissions,
     duplicates,
     boards,
     reports: enrichedReports,
+    claims,
+    creditBoards,
   })
 }

@@ -6,6 +6,7 @@ import { getHostname, isMobileDevice } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
 import CalculateTripForMe from '@/components/CalculateTripForMe'
+import MadeWithFibi from '@/components/MadeWithFibi'
 import LinkPreview from '@/components/LinkPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import { createClient } from '@/lib/supabase/client'
@@ -627,6 +628,8 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
             })}
           </ol>
         )}
+
+        <MadeWithFibi source="shared_trip" variant="light" />
       </section>
 
       {selectedItem && (

@@ -36,6 +36,8 @@ export const AnalyticsEvents = {
   tripCreate: 'trip_create',
   planComplete: 'plan_complete',
   shareOpen: 'share_open',
+  boardShare: 'board_share',
+  boardOpen: 'board_open',
   registration: 'registration',
   calculateTripForMe: 'calculate_trip_for_me',
   affiliateClick: 'affiliate_click',

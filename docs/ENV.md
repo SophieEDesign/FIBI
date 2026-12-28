@@ -26,6 +26,7 @@ Required and optional environment variables by context. Never commit secrets; us
 | Variable | Required | Notes |
 |----------|----------|--------|
 | `RESEND_API_KEY` | Yes (if sending email) | Resend.com API key for transactional and automation emails. |
+| `BOARD_CLAIMS_NOTIFY_EMAIL` | Optional | Inbox for public board claim requests. Falls back to `hello@fibi.world`. |
 | `CONFIRM_EMAIL_SECRET` | Yes | Secret for email verification token signing (confirm-email flow). |
 | `EMAIL_UNSUB_SECRET` | Optional | Secret for unsubscribe token signing (32+ chars). Falls back to `CONFIRM_EMAIL_SECRET` if unset. |
 | `EMAIL_FOOTER_ADDRESS` | Optional | CAN-SPAM footer; can also be set in Admin → Site settings. |

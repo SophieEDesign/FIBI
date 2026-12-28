@@ -7,7 +7,11 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import CalculateTripForMe from '@/components/CalculateTripForMe'
 import ReportOrSuggestEditPanel from '@/components/ReportOrSuggestEditPanel'
+import ClaimBoardPanel from '@/components/ClaimBoardPanel'
+import MadeWithFibi from '@/components/MadeWithFibi'
 import { boardPlaceImageSrc } from '@/lib/board-place-image'
+import { boardCreditLine } from '@/lib/board-credit'
+import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 import { getHostname } from '@/lib/utils'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
@@ -24,6 +28,10 @@ type BoardMeta = {
   public_slug: string
   author_name: string
   place_count: number
+  public_credit_label?: string | null
+  public_credit_handle?: string | null
+  public_credit_approved?: boolean | null
+  claim_enabled?: boolean | null
 }
 
 interface TripBoardViewProps {
@@ -38,6 +46,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
+  const [linkCopied, setLinkCopied] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
@@ -110,6 +119,23 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
     if (mapped.length > 1) map.fitBounds(bounds, 40)
   }, [isGoogleLoaded, mapped])
 
+  const handleShareBoard = async () => {
+    const url = `${window.location.origin}/board/${slug}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: board.name, url })
+        trackEvent(AnalyticsEvents.boardShare, { slug, method: 'native' })
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 2000)
+      trackEvent(AnalyticsEvents.boardShare, { slug, method: 'clipboard' })
+    } catch {
+      // Share sheet dismissed
+    }
+  }
+
   const handleSaveBoard = async () => {
     setError(null)
     const { data: { user } } = await supabase.auth.getUser()
@@ -162,12 +188,25 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
           <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight text-mist">
             {board.name}
           </h1>
-          <p className="mt-2 text-sm text-mist-faint">
-            {placeCount} place{placeCount === 1 ? '' : 's'}
-            {cityHint ? ` in ${cityHint}` : ''}
-            {' · '}
-            By {board.author_name}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-sm text-mist-faint">
+              {placeCount} place{placeCount === 1 ? '' : 's'}
+              {cityHint ? ` in ${cityHint}` : ''}
+              {' · '}
+              {boardCreditLine(board)}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleShareBoard()}
+              aria-label="Share this board"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-night-700 bg-night-800 text-sm font-medium text-mist hover:border-sky-400/50 hover:text-sky-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24" aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" />
+              </svg>
+              {linkCopied ? 'Link copied' : 'Share this board'}
+            </button>
+          </div>
           <p className="mt-4 text-base text-mist-muted leading-relaxed">{description}</p>
           <p className="mt-3 text-sm text-mist-faint leading-relaxed">
             This is a collection — a trip board you can adopt. Browse the places below, then keep
@@ -245,8 +284,9 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
 
         <CalculateTripForMe places={items} source="public_board" />
 
-        <div className="pt-1">
+        <div className="pt-1 space-y-3">
           <ReportOrSuggestEditPanel targetType="board" targetId={board.id} variant="dark" />
+          {board.claim_enabled ? <ClaimBoardPanel slug={slug} /> : null}
         </div>
 
         {error ? <p className="text-sm text-red-300 text-center">{error}</p> : null}
@@ -267,6 +307,8 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
             </p>
           ) : null}
         </div>
+
+        <MadeWithFibi source="shared_board" />
       </main>
     </div>
   )

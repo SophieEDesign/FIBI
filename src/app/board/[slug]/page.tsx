@@ -1,4 +1,6 @@
+import { BoardOpenBeacon } from '@/components/AnalyticsBeacon'
 import TripBoardView from '@/components/TripBoardView'
+import { boardCreditLine } from '@/lib/board-credit'
 import { createClient } from '@/lib/supabase/server'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -61,7 +63,7 @@ export async function generateMetadata({
       ? `${count} places in ${cities[0]}`
       : `${count} place${count === 1 ? '' : 's'}`
 
-  const description = `${placeHint}, saved on FIBI. By ${board.author_name}.`
+  const description = `${placeHint}, saved on FIBI. ${boardCreditLine(board)}.`
   const image =
     board.cover_image_url ||
     items.find((i: { screenshot_url?: string | null; thumbnail_url?: string | null }) =>
@@ -101,10 +103,13 @@ export default async function TripBoardPage({
   if (!loaded) notFound()
 
   return (
-    <TripBoardView
-      slug={slug}
-      board={loaded.board}
-      items={loaded.items}
-    />
+    <>
+      <BoardOpenBeacon slug={slug} />
+      <TripBoardView
+        slug={slug}
+        board={loaded.board}
+        items={loaded.items}
+      />
+    </>
   )
 }

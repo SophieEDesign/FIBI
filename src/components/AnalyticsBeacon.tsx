@@ -39,3 +39,12 @@ export function ShareOpenBeacon({ shareType }: { shareType?: string }) {
     />
   )
 }
+
+export function BoardOpenBeacon({ slug }: { slug: string }) {
+  return (
+    <AnalyticsBeacon
+      event={AnalyticsEvents.boardOpen}
+      params={{ slug }}
+    />
+  )
+}
