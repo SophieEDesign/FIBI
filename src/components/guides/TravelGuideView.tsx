@@ -16,6 +16,7 @@ import {
 } from '@/lib/guest-saves'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 import {
+  boardForGuide,
   defaultBoardNameFromGuide,
   formatGuideDate,
   groupPlacesBySection,
@@ -216,6 +217,7 @@ export default function TravelGuideView({
   }
 
   const saveAllLabel = savingAll ? 'Saving…' : saveAllText(places.length)
+  const pairedBoard = boardForGuide(guide.slug)
   const sources = useMemo(() => sharedGuideSources(places), [places])
   const sharedUrls = new Set(sources.map((s) => s.url))
 
@@ -390,6 +392,15 @@ export default function TravelGuideView({
                     </Button>
                   )}
                 </div>
+              )}
+
+              {pairedBoard && (
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-mist">
+                  These places also sit on a {pairedBoard.name} board, with a few more corners worth keeping.{' '}
+                  <Link href={`/board/${pairedBoard.slug}`} className="font-medium underline underline-offset-4 hover:text-sky-300">
+                    Open the {pairedBoard.name} board
+                  </Link>
+                </p>
               )}
 
               {(message || error) && (

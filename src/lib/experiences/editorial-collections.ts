@@ -297,6 +297,7 @@ export const EDITORIAL_COLLECTIONS: EditorialCollectionDef[] = [
       if (exp.slug === 'sky-garden') return false
       if (GARDEN_SLUGS.has(exp.slug) || SLOW_WEEKEND_SLUGS.has(exp.slug)) return true
       if (isStay(exp.category)) return false
+      if (exp.category === 'event' || exp.category === 'festival') return false
       return hasTag(exp.tags, 'garden')
     },
   },

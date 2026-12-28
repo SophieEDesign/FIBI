@@ -41,6 +41,7 @@ import {
   socialGuidePlatform,
   type GuideCard,
 } from '@/lib/travel-guides'
+import { boardForGuide } from '@/lib/travel-guides-shared'
 
 function guide(overrides: Partial<GuideCard> = {}): GuideCard {
   return {
@@ -81,6 +82,16 @@ describe('guide metadata title', () => {
     expect(meta.title).toBe('Mallorca gems')
     state.guides = []
     expect((await generateMetadata({ params: Promise.resolve({ slug: 'x' }) })).title).toBe('Travel Guide')
+  })
+})
+
+describe('guide boards', () => {
+  it('pairs the North Wales guide with the North Wales board', () => {
+    expect(boardForGuide('north-wales-hidden-gems')).toEqual({
+      slug: 'north-wales-escapes',
+      name: 'North Wales escapes',
+    })
+    expect(boardForGuide('mallorca-hidden-gems')).toBeNull()
   })
 })
 

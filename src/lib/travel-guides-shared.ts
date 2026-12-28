@@ -22,6 +22,16 @@ export function destinationSlug(input: string): string {
   return slugify(input).slice(0, 60) || 'destination'
 }
 
+/** Ready-made boards that sit beside a published guide. */
+export const GUIDE_BOARD_BY_SLUG: Record<string, { slug: string; name: string }> = {
+  'north-wales-hidden-gems': { slug: 'north-wales-escapes', name: 'North Wales escapes' },
+}
+
+export function boardForGuide(slug: string | null | undefined): { slug: string; name: string } | null {
+  if (!slug) return null
+  return GUIDE_BOARD_BY_SLUG[slug] ?? null
+}
+
 /** Prefer country for destination hubs; fall back to destination_name. */
 export function guideDestinationKey(
   guide: Pick<TravelGuide, 'country' | 'destination_name'>
