@@ -64,6 +64,7 @@ describe('Directory privacy & costing separation guarantees', () => {
     expect(cleaned.data.normalized_official_url).toBe(
       'https://nationaltrust.org.uk/visit/wiltshire/stourhead'
     )
+    expect(cleaned.data.submitter_email).toBeNull()
   })
 
   it('keeps the public credit name only when the contributor opts in, and never stores user identifiers with it', () => {

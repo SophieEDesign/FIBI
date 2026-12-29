@@ -10,6 +10,7 @@ import EmbedPreview from '@/components/EmbedPreview'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import { PlansIcon } from './icons'
 import { focusRing, iconButton } from './styles'
+import { formatTripDates } from '@/lib/trip-board-meta'
 
 export type BoardGroup = { label: string; items: SavedItem[] }
 export type BoardDisplay = { flat: SavedItem[] } | { groups: BoardGroup[] }
@@ -133,6 +134,7 @@ function MoodboardCard({
   const isPlanned = item.planned ?? false
   const isVisited = item.visited ?? false
   const locationStr = item.location_city || item.location_country || item.formatted_address || null
+  const eventDates = formatTripDates(item.event_start_date, item.event_end_date)
   const [thumbFailed, setThumbFailed] = useState(false)
   const [uploading, setUploading] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -274,6 +276,9 @@ function MoodboardCard({
             <p className="mt-0.5 truncate text-sm text-secondary">{locationStr}</p>
           ) : isVideoTypeItem(item) ? (
             <p className="mt-0.5 truncate text-sm text-secondary">{item.platform}</p>
+          ) : null}
+          {eventDates ? (
+            <p className="mt-0.5 truncate text-sm text-secondary">{eventDates}</p>
           ) : null}
         </div>
         <div className="flex items-center justify-between gap-0.5">

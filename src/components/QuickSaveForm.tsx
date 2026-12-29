@@ -92,7 +92,7 @@ export default function QuickSaveForm() {
   useEffect(() => {
     const sharedUrl = searchParams.get('url')
     const sharedText = searchParams.get('text')
-    const sharedTitle = searchParams.get('title')
+    const sharedTitle = searchParams.get('title') || searchParams.get('name')
 
     let found = sharedUrl?.trim() || ''
     if (!found && sharedText) {
@@ -339,8 +339,8 @@ export default function QuickSaveForm() {
   }
 
   const persistSave = async () => {
-    if (!url.trim()) {
-      setError('Paste a link to save.')
+    if (!url.trim() && !title.trim()) {
+      setError('Add a link or a name to save.')
       return
     }
 
@@ -353,13 +353,14 @@ export default function QuickSaveForm() {
       let saveDescription = description
       let saveThumbnail = thumbnailUrl
       const needsMeta =
-        !metadataFetchedRef.current ||
+        Boolean(url.trim()) &&
+        (!metadataFetchedRef.current ||
         !saveThumbnail ||
         !saveTitle.trim() ||
         isGenericOgTitle(saveTitle) ||
         /^place from\s+/i.test(saveTitle.trim()) ||
         /^experience from\s+/i.test(saveTitle.trim()) ||
-        !saveDescription.trim()
+        !saveDescription.trim())
 
       if (needsMeta) {
         const raced = await Promise.race([
@@ -402,7 +403,7 @@ export default function QuickSaveForm() {
         title:
           saveTitle.trim() ||
           activeEnrich?.title?.trim() ||
-          generateHostnameTitle(url),
+          (url.trim() ? generateHostnameTitle(url) : null),
         description: saveDescription.trim() || null,
         thumbnail_url: saveThumbnail || null,
       }
@@ -542,9 +543,9 @@ export default function QuickSaveForm() {
       <main className="max-w-lg mx-auto px-4 py-10">
         <Card className="p-6 sm:p-8 space-y-6" elevation="sm">
           <div>
-            <h1 className="text-2xl font-semibold text-[color:var(--text-primary)]">Save an experience</h1>
+            <h1 className="text-2xl font-semibold text-[color:var(--text-primary)]">Save a place</h1>
             <p className="text-sm text-secondary mt-1">
-              Paste a link. We&apos;ll do the rest.
+              Paste a link from Instagram, TikTok, Google Maps or anywhere else, and FIBI keeps it for you.
             </p>
           </div>
 
@@ -573,7 +574,6 @@ export default function QuickSaveForm() {
                 placeholder="https://…"
                 className="w-full px-4 py-3 rounded-xl border border-[color:var(--border-default)] bg-white focus:outline-none focus:ring-2 focus:ring-sky-400/40 focus:border-sky-400"
                 autoFocus
-                required
               />
               {(fetchingMetadata || aiLoading) && (
                 <p className="text-xs text-secondary mt-1.5">Fetching preview…</p>
@@ -609,6 +609,20 @@ export default function QuickSaveForm() {
             )}
 
             <div>
+              <label htmlFor="place-name" className="block text-sm font-medium text-[color:var(--text-primary)] mb-1.5">
+                Name <span className="text-secondary font-normal">(optional if you paste a link)</span>
+              </label>
+              <input
+                id="place-name"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Stourhead House and Garden"
+                className="w-full px-4 py-3 rounded-xl border border-[color:var(--border-default)] bg-white focus:outline-none focus:border-sky-400"
+              />
+            </div>
+
+            <div>
               <label htmlFor="notes" className="block text-sm font-medium text-[color:var(--text-primary)] mb-1.5">
                 Note <span className="text-secondary font-normal">(optional)</span>
               </label>
@@ -622,9 +636,25 @@ export default function QuickSaveForm() {
               />
             </div>
 
-            <Button type="submit" disabled={loading || !url.trim()} fullWidth size="lg">
+            <Button type="submit" disabled={loading || (!url.trim() && !title.trim())} fullWidth size="lg">
               {loading ? 'Saving…' : 'Save'}
             </Button>
+
+            <p className="text-xs text-secondary text-center">
+              Want to share it with everyone?{' '}
+              <Link
+                href={(() => {
+                  const params = new URLSearchParams()
+                  if (url.trim()) params.set('url', url.trim())
+                  if (title.trim()) params.set('name', title.trim())
+                  const qs = params.toString()
+                  return qs ? `/suggest?${qs}` : '/suggest'
+                })()}
+                className="text-sky-600 hover:underline"
+              >
+                Suggest it for FIBI
+              </Link>
+            </p>
 
             {(!isAuthenticated || isAnonymous) && (
               <p className="text-xs text-secondary text-center">

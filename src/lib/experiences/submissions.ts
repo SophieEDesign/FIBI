@@ -72,6 +72,124 @@ export interface SanitizedSubmissionPayload {
   verification_source_url: string | null
   show_credit: boolean
   credit_display_name: string | null
+  source_url: string | null
+  submitter_email: string | null
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const PUBLIC_SUBMISSION_KEYS = [
+  'id',
+  'name',
+  'summary',
+  'category',
+  'experience_type',
+  'city',
+  'country',
+  'where_label',
+  'status',
+  'published_experience_id',
+  'created_at',
+] as const
+
+export type PublicMatchCandidate = {
+  name: string
+  slug: string
+  whereLabel: string | null
+  relation: string
+}
+
+/** True for Google Maps, Apple Maps, and common short map links. */
+export function isMapsUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl) return false
+  try {
+    const parsed = new URL(rawUrl.trim())
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'maps.app.goo.gl' || host === 'maps.apple.com') return true
+    if (host === 'goo.gl' && parsed.pathname.toLowerCase().startsWith('/maps')) return true
+    if (host.startsWith('maps.google.') || host === 'maps.google.com') return true
+    if ((host === 'google.com' || host.endsWith('.google.com') || /(^|\.)google\.[a-z.]+$/.test(host)) &&
+      parsed.pathname.toLowerCase().includes('/maps')) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+/** Social posts and map links belong in source_url, never official_url. */
+export function isSourceOnlyUrl(rawUrl: string | null | undefined): boolean {
+  return isSocialPlatformUrl(rawUrl) || isMapsUrl(rawUrl)
+}
+
+export function classifyPastedSuggestUrl(rawUrl: string | null | undefined): {
+  sourceUrl: string | null
+  officialUrl: string | null
+} {
+  const sourceUrl = cleanHttpUrl(rawUrl, false)
+  if (!sourceUrl) return { sourceUrl: null, officialUrl: null }
+  if (isSourceOnlyUrl(sourceUrl)) return { sourceUrl, officialUrl: null }
+  return { sourceUrl, officialUrl: sourceUrl }
+}
+
+export function sanitizeSubmitterEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim().toLowerCase()
+  if (!trimmed) return null
+  if (trimmed.length > 254 || !EMAIL_RE.test(trimmed)) return null
+  return trimmed
+}
+
+export function isHoneypotFilled(raw: Record<string, unknown>): boolean {
+  const trap = raw.website ?? raw.company ?? raw.hp
+  return typeof trap === 'string' && trap.trim().length > 0
+}
+
+export function submissionStatusLabel(status: string): string {
+  switch (status) {
+    case 'pending':
+      return 'Being checked'
+    case 'needs_changes':
+      return 'Needs a bit more detail'
+    case 'approved':
+      return 'Live on FIBI'
+    case 'rejected':
+      return 'Not added this time'
+    case 'duplicate':
+      return 'Already on FIBI'
+    default:
+      return 'Being checked'
+  }
+}
+
+/** Strip admin-only and internal fields before a public API response. */
+export function toPublicSubmissionView(
+  row: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!row) return null
+  const out: Record<string, unknown> = {}
+  for (const key of PUBLIC_SUBMISSION_KEYS) {
+    if (key in row) out[key] = row[key]
+  }
+  if (typeof row.published_slug === 'string') out.published_slug = row.published_slug
+  return out
+}
+
+export function toPublicMatchCandidates(
+  candidates: Array<{
+    name: string
+    slug: string
+    whereLabel: string | null
+    relation: string
+  }>
+): PublicMatchCandidate[] {
+  return candidates.slice(0, 3).map((c) => ({
+    name: c.name,
+    slug: c.slug,
+    whereLabel: c.whereLabel,
+    relation: c.relation,
+  }))
 }
 
 function cleanStr(value: unknown, maxLen = 500): string | null {
@@ -156,6 +274,11 @@ export function sanitizePublicSubmissionInput(
   const normalized_official_url = official_url ? normalizeOfficialUrl(official_url) : null
   const booking_url = cleanHttpUrl(raw.booking_url, true)
   const verification_source_url = cleanHttpUrl(raw.verification_source_url, true)
+  const source_url = cleanHttpUrl(raw.source_url, false)
+  const submitter_email = sanitizeSubmitterEmail(raw.submitter_email)
+  if (typeof raw.submitter_email === 'string' && raw.submitter_email.trim() && !submitter_email) {
+    return { ok: false, error: 'Add a valid email, or leave it blank.' }
+  }
 
   const latNum =
     raw.latitude != null && raw.latitude !== '' && Number.isFinite(Number(raw.latitude))
@@ -210,6 +333,8 @@ export function sanitizePublicSubmissionInput(
       show_credit: raw.show_credit === true && cleanStr(raw.credit_display_name, 40) !== null,
       credit_display_name:
         raw.show_credit === true ? cleanStr(raw.credit_display_name, 40) : null,
+      source_url,
+      submitter_email,
     },
   }
 }

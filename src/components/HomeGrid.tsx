@@ -27,6 +27,8 @@ import {
 import type { StoredScenarioLike } from '@/lib/costing/saved-item'
 import { poundsToPence } from '@/lib/costing/currency'
 import type { TravelProfile } from '@/lib/travel-profile'
+import { plannedDateWhenAddedToTrip } from '@/lib/trip-event-dates'
+import { syncPlanDatesFromEvents } from '@/lib/sync-plan-event-dates'
 
 const LIBRARY_GROUP_BY_KEY = 'fibi-library-group-by'
 
@@ -596,9 +598,11 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
         updateData.trip_position = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
       }
 
-      // Day plans belong to a trip — clear them when leaving or changing trip.
+      // Day plans belong to a trip — clear them when leaving, or use the event date on the new trip.
       if (tripChanged) {
-        updateData.planned_date = null
+        updateData.planned_date = selectedItineraryId
+          ? plannedDateWhenAddedToTrip(selectedItemForCalendar)
+          : null
       }
 
       const { error } = await supabase
@@ -608,6 +612,15 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
 
       if (error) throw error
 
+      if (tripChanged && selectedItineraryId) {
+        const datePatch = await syncPlanDatesFromEvents(supabase, selectedItineraryId)
+        if (datePatch) {
+          setItineraries((prev) =>
+            prev.map((trip) => (trip.id === selectedItineraryId ? { ...trip, ...datePatch } : trip))
+          )
+        }
+      }
+
       // Update local state
       setItems((prev) =>
         prev.map((item) =>
@@ -616,7 +629,7 @@ export default function HomeGrid({ user, confirmed }: HomeGridProps) {
                 ...item,
                 itinerary_id: selectedItineraryId,
                 trip_position: updateData.trip_position,
-                ...(tripChanged ? { planned_date: null } : {}),
+                ...(tripChanged ? { planned_date: updateData.planned_date ?? null } : {}),
               }
             : item
         )

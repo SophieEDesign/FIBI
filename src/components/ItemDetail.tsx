@@ -17,6 +17,8 @@ import EmbedPreview from '@/components/EmbedPreview'
 import SavedItemCostPanel from '@/components/SavedItemCostPanel'
 import ExperienceKindField from '@/components/ExperienceKindField'
 import SavedItemDirectoryLinkCard from '@/components/SavedItemDirectoryLinkCard'
+import { plannedDateWhenAddedToTrip } from '@/lib/trip-event-dates'
+import { syncPlanDatesFromEvents } from '@/lib/sync-plan-event-dates'
 
 interface ItemDetailProps {
   itemId: string
@@ -498,17 +500,25 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
       tripPosition = maxRow?.trip_position != null ? maxRow.trip_position + 1 : 0
     }
     const tripChanged = itineraryId !== (item.itinerary_id || null)
+    const plannedDate = tripChanged
+      ? itineraryId
+        ? plannedDateWhenAddedToTrip(item)
+        : null
+      : item.planned_date
     const { error } = await supabase
       .from('saved_items')
       .update({
         itinerary_id: itineraryId,
         trip_position: tripPosition,
-        ...(tripChanged ? { planned_date: null } : {}),
+        ...(tripChanged ? { planned_date: plannedDate } : {}),
       })
       .eq('id', item.id)
     if (error) {
       console.error('Error updating trip:', error)
       return
+    }
+    if (tripChanged && itineraryId) {
+      await syncPlanDatesFromEvents(supabase, itineraryId)
     }
     loadItem()
   }

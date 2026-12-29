@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
+import { isAnonymousUser } from '@/lib/anonymous-auth'
 import {
   findCanonicalExperienceMatches,
   type ExperienceMatchQuery,
 } from '@/lib/experiences/matching'
-import { rateLimit } from '@/lib/rate-limit'
+import { toPublicMatchCandidates } from '@/lib/experiences/submissions'
+import { clientIp, rateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,15 +23,22 @@ function optionalNum(val: unknown): number | null {
 /**
  * Match extracted place/event signals from a user import against published canonical experiences.
  * Never reads or stores private notes, screenshots, or travel profiles.
+ * Guests may use this for the public "Already in Discover?" check; they only receive public fields.
  */
 export async function POST(request: NextRequest) {
   const auth = await requireUser(request)
-  if (auth instanceof NextResponse) return auth
+  const signedInUser =
+    !(auth instanceof NextResponse) && !isAnonymousUser(auth.user) ? auth.user : null
 
-  const limited = rateLimit(`exp-match:${auth.user.id}`, {
-    limit: 120,
-    windowMs: 60 * 60 * 1000,
-  })
+  const limited = signedInUser
+    ? rateLimit(`exp-match:${signedInUser.id}`, {
+        limit: 120,
+        windowMs: 60 * 60 * 1000,
+      })
+    : rateLimit(`exp-match:guest:${clientIp(request)}`, {
+        limit: 40,
+        windowMs: 60 * 60 * 1000,
+      })
   if (!limited.ok) {
     return NextResponse.json(
       { error: 'Too many checks right now. Try again shortly.' },
@@ -61,5 +70,16 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await findCanonicalExperienceMatches(query)
+
+  if (!signedInUser) {
+    return NextResponse.json(
+      {
+        decision: result.decision,
+        candidates: toPublicMatchCandidates(result.candidates),
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
   return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
 }

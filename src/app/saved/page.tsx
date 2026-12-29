@@ -170,14 +170,16 @@ function GuestSaveRow({
         {save.notes && (
           <p className="text-xs text-secondary mt-0.5 line-clamp-2">{save.notes}</p>
         )}
-        <a
-          href={save.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-xs text-fibi-primary hover:underline mt-1 inline-block"
-        >
-          Open original
-        </a>
+        {save.url ? (
+          <a
+            href={save.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-fibi-primary hover:underline mt-1 inline-block"
+          >
+            Open original
+          </a>
+        ) : null}
       </div>
       <button
         type="button"
