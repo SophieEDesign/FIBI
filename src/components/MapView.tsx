@@ -8,6 +8,8 @@ import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
 import EmbedPreview from '@/components/EmbedPreview'
 import { getHostname } from '@/lib/utils'
+import { plannedDateWhenAddedToTrip } from '@/lib/trip-event-dates'
+import { syncPlanDatesFromEvents } from '@/lib/sync-plan-event-dates'
 
 // Parse a saved item's coordinates (PostgreSQL numeric can arrive as string)
 function toLatLng(item: SavedItem): { lat: number; lng: number } | null {
@@ -240,7 +242,9 @@ export default function MapView() {
       }
 
       if (tripChanged) {
-        updateData.planned_date = null
+        updateData.planned_date = calendarModalItineraryId
+          ? plannedDateWhenAddedToTrip(selectedItem)
+          : null
       }
 
       const { error } = await supabase
@@ -250,6 +254,15 @@ export default function MapView() {
 
       if (error) throw error
 
+      if (tripChanged && calendarModalItineraryId) {
+        const datePatch = await syncPlanDatesFromEvents(supabase, calendarModalItineraryId)
+        if (datePatch) {
+          setItineraries((prev) =>
+            prev.map((trip) => (trip.id === calendarModalItineraryId ? { ...trip, ...datePatch } : trip))
+          )
+        }
+      }
+
       setItems((prev) =>
         prev.map((item) =>
           item.id === selectedItem.id
@@ -257,7 +270,7 @@ export default function MapView() {
                 ...item,
                 itinerary_id: calendarModalItineraryId || null,
                 trip_position: updateData.trip_position ?? null,
-                ...(tripChanged ? { planned_date: null } : {}),
+                ...(tripChanged ? { planned_date: updateData.planned_date ?? null } : {}),
               }
             : item
         )
@@ -267,7 +280,7 @@ export default function MapView() {
         ...selectedItem,
         itinerary_id: calendarModalItineraryId || null,
         trip_position: updateData.trip_position ?? null,
-        ...(tripChanged ? { planned_date: null } : {}),
+        ...(tripChanged ? { planned_date: updateData.planned_date ?? null } : {}),
       })
 
       setShowCalendarModal(false)

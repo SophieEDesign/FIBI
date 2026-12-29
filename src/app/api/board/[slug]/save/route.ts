@@ -5,6 +5,7 @@ import { hasFiniteCoords, mergeExperienceCoords, type BoardCoordItem } from '@/l
 import { deriveLocationStatus } from '@/lib/location-status'
 import { persistAndUpdateItemThumbnail } from '@/lib/persist-thumbnail'
 import { createClient } from '@/lib/supabase/server'
+import { planDatesFromBoard, plannedDateWhenAddedToTrip } from '@/lib/trip-event-dates'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,6 +70,15 @@ export async function POST(
       sharedItems = mergeExperienceCoords(sharedItems, experiences ?? [])
     }
 
+    const planDates = planDatesFromBoard({
+      boardStart: board.start_date ?? null,
+      boardEnd: board.end_date ?? null,
+      items: sharedItems.map((item) => ({
+        event_start_date: (item.event_start_date as string | null) ?? null,
+        event_end_date: (item.event_end_date as string | null) ?? null,
+      })),
+    })
+
     const { data: newItinerary, error: insertItineraryError } = await supabase
       .from('itineraries')
       .insert({
@@ -76,6 +86,8 @@ export async function POST(
         name: board.name,
         notes: board.public_description ?? null,
         cover_image_url: board.cover_image_url ?? null,
+        start_date: planDates?.start ?? null,
+        end_date: planDates?.end ?? null,
       })
       .select('id, name')
       .single()
@@ -113,6 +125,9 @@ export async function POST(
           liked: false,
           visited: false,
           planned: false,
+          planned_date: plannedDateWhenAddedToTrip({
+            event_start_date: (item.event_start_date as string | null) ?? null,
+          }),
           location_status: deriveLocationStatus({
             latitude: lat,
             longitude: lng,

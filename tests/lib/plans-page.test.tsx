@@ -90,6 +90,25 @@ describe('Plans page', () => {
     expect(html).toContain('Add a photo')
   })
 
+  it('shows event dates on places in a plan', () => {
+    params = new URLSearchParams('itinerary_id=t1')
+    const html = renderToStaticMarkup(
+      createElement(CalendarView, {
+        user,
+        initialItineraries: [trip],
+        initialItems: [
+          item('fest', {
+            title: 'Hat Fair',
+            event_start_date: '2027-07-03',
+            event_end_date: '2027-07-04',
+          }),
+        ],
+      })
+    )
+    expect(html).toContain('Hat Fair')
+    expect(html).toContain('3 Jul – 4 Jul 2027')
+  })
+
   it('keeps owner-only controls from collaborators', () => {
     params = new URLSearchParams('itinerary_id=t1')
     const shared = { ...(trip as object), user_id: 'u2', notes: 'Private plans' } as never

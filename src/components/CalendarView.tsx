@@ -35,6 +35,8 @@ import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
 import { validateTripDates } from '@/lib/trip-days'
 import { persistTripPositions, removePlaceFromTrip } from '@/lib/trip-place-writes'
+import { eventStartDay, plannedDateWhenAddedToTrip, suggestedPlanDates } from '@/lib/trip-event-dates'
+import { syncPlanDatesFromEvents } from '@/lib/sync-plan-event-dates'
 import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
 import TripBoardMap from '@/components/CalendarView/TripRouteMap'
 import TripSwitcher from '@/components/CalendarView/TripSwitcher'
@@ -735,6 +737,30 @@ export default function CalendarView({
             : t
         )
       )
+      const undatedEvents = tripPlacesOrdered.filter(
+        (item) => !item.planned_date && eventStartDay(item)
+      )
+      if (undatedEvents.length > 0) {
+        const results = await Promise.all(
+          undatedEvents.map((item) =>
+            supabase
+              .from('saved_items')
+              .update({ planned_date: eventStartDay(item) })
+              .eq('id', item.id)
+              .eq('user_id', user.id)
+              .select('id')
+          )
+        )
+        const failed = results.find((r) => r.error || !r.data?.length)
+        if (failed) throw failed.error ?? new Error('Event day was not saved')
+        const plannedById = new Map(undatedEvents.map((item) => [item.id, eventStartDay(item)]))
+        setItems((prev) =>
+          prev.map((item) => {
+            const day = plannedById.get(item.id)
+            return day ? { ...item, planned_date: day } : item
+          })
+        )
+      }
       setEditingTripDates(false)
     } catch (err) {
       console.error('Error saving trip dates:', err)
@@ -1064,11 +1090,20 @@ export default function CalendarView({
       }
 
       const added = new Map(itemIds.map((id, i) => [id, next + i]))
+      const plannedById = new Map(
+        items
+          .filter((item) => added.has(item.id))
+          .map((item) => [item.id, plannedDateWhenAddedToTrip(item)])
+      )
       const results = await Promise.all(
         [...added].map(([id, trip_position]) =>
           supabase
             .from('saved_items')
-            .update({ itinerary_id: tripId, trip_position, planned_date: null })
+            .update({
+              itinerary_id: tripId,
+              trip_position,
+              planned_date: plannedById.get(id) ?? null,
+            })
             .eq('id', id)
             .eq('user_id', user.id)
             .select('id')
@@ -1081,12 +1116,23 @@ export default function CalendarView({
         prev.map((item) => {
           const addedPos = added.get(item.id)
           if (addedPos !== undefined) {
-            return { ...item, itinerary_id: tripId, trip_position: addedPos, planned_date: null }
+            return {
+              ...item,
+              itinerary_id: tripId,
+              trip_position: addedPos,
+              planned_date: plannedById.get(item.id) ?? null,
+            }
           }
           const pos = positions.get(item.id)
           return pos === undefined ? item : { ...item, trip_position: pos }
         })
       )
+      const datePatch = await syncPlanDatesFromEvents(supabase, tripId)
+      if (datePatch) {
+        setItineraries((prev) =>
+          prev.map((trip) => (trip.id === tripId ? { ...trip, ...datePatch } : trip))
+        )
+      }
       setShowAddFromSaved(false)
     } catch (err) {
       console.error('Error adding saved places to trip:', err)
@@ -1670,8 +1716,9 @@ export default function CalendarView({
                   uploadingCover={uploadingCover}
                   showInviteHint={planTogetherEligible && planTogetherTripId === selectedItineraryId}
                   onEditDates={() => {
-                    setEditTripStart(selectedItinerary.start_date || '')
-                    setEditTripEnd(selectedItinerary.end_date || '')
+                    const suggested = suggestedPlanDates(selectedItinerary, tripPlacesOrdered)
+                    setEditTripStart(selectedItinerary.start_date || suggested?.start || '')
+                    setEditTripEnd(selectedItinerary.end_date || suggested?.end || '')
                     setTripDateError(null)
                     setEditingTripDates(true)
                   }}
@@ -1838,8 +1885,9 @@ export default function CalendarView({
                   onSelectItem={setSelectedItem}
                   onReload={loadItems}
                   onRequestEditDates={() => {
-                    setEditTripStart(selectedItinerary.start_date || '')
-                    setEditTripEnd(selectedItinerary.end_date || '')
+                    const suggested = suggestedPlanDates(selectedItinerary, tripPlacesOrdered)
+                    setEditTripStart(selectedItinerary.start_date || suggested?.start || '')
+                    setEditTripEnd(selectedItinerary.end_date || suggested?.end || '')
                     setTripDateError(null)
                     setEditingTripDates(true)
                     window.scrollTo({ top: 0, behavior: 'smooth' })

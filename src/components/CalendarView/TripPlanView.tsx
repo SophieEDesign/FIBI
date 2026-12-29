@@ -17,6 +17,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import type { Itinerary, SavedItem } from '@/types/database'
 import { displayExperienceTitle } from '@/lib/utils'
+import { formatTripDates } from '@/lib/trip-board-meta'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import {
   UNPLANNED_DAY,
@@ -512,6 +513,7 @@ function PlanPlaceRow({
       ? `${item.location_city}, ${item.location_country}`
       : item.location_city || item.location_country) ||
     null
+  const eventDates = formatTripDates(item.event_start_date, item.event_end_date)
 
   return (
     <li
@@ -546,6 +548,7 @@ function PlanPlaceRow({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-charcoal truncate">{title}</p>
           {locationStr && <p className="text-xs text-secondary truncate">{locationStr}</p>}
+          {eventDates && <p className="text-xs text-secondary truncate">{eventDates}</p>}
         </div>
       </button>
       {canEdit && (
