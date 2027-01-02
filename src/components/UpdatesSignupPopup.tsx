@@ -3,8 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
-
-const QUIET_PATHS = ['/suggest', '/add']
+import { shouldSkipUpdatesPopupAutoOpen } from '@/lib/updates-popup'
 
 const DISMISS_KEY = 'fibi_updates_popup_dismissed_at'
 const SUBSCRIBED_KEY = 'fibi_updates_subscribed'
@@ -26,7 +25,7 @@ export default function UpdatesSignupPopup({
   const pathname = usePathname()
   const titleId = useId()
   const descId = useId()
-  const skipAutoOpen = QUIET_PATHS.some((path) => pathname === path || pathname?.startsWith(`${path}/`))
+  const skipAutoOpen = shouldSkipUpdatesPopupAutoOpen(pathname)
   const [visible, setVisible] = useState(false)
   const [source, setSource] = useState<'popup' | 'footer'>('popup')
   const [email, setEmail] = useState('')
