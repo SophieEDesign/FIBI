@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { FilterToggle } from '@/components/DiscoverFilterChips'
 import { useAuth } from '@/lib/useAuth'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
-import { CATEGORY_LABELS, CATEGORY_ORDER } from '@/lib/discover/types'
+import type { PlaceOption } from '@/lib/discover/quick-filters'
+import { CATEGORY_LABELS, CATEGORY_ORDER, type ExperienceCategory } from '@/lib/discover/types'
 
 import { EMPTY_DEFAULTS, type DiscoverSearchDefaults } from '@/lib/discover/search-defaults'
 
@@ -29,6 +31,15 @@ const field =
   'w-full h-12 px-3.5 rounded-xl border border-night-600 bg-night-900 text-mist text-[15px] placeholder:text-mist-faint focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent'
 const label = 'block text-[13px] font-medium text-mist-muted mb-1.5'
 
+export interface DiscoverChipFilters {
+  categories: ExperienceCategory[]
+  places: PlaceOption[]
+  showFree?: boolean
+  showFamily?: boolean
+  showAdultsOnly?: boolean
+  thisMonth?: string | null
+}
+
 export default function DiscoverSearch({
   action = '/discover',
   defaults = EMPTY_DEFAULTS,
@@ -37,6 +48,9 @@ export default function DiscoverSearch({
   idPrefix = 'ds',
   compact = false,
   stacked = false,
+  hideCategorySelect = false,
+  chipFilters,
+  onSubmitted,
 }: {
   action?: string
   defaults?: DiscoverSearchDefaults
@@ -47,6 +61,11 @@ export default function DiscoverSearch({
   compact?: boolean
   /** Two columns at every width, for narrow spaces such as the homepage hero. */
   stacked?: boolean
+  /** On Discover, category chips replace the dropdown. Other pages keep the select. */
+  hideCategorySelect?: boolean
+  /** When set, category, place and quick refinements are form controls rather than links. */
+  chipFilters?: DiscoverChipFilters
+  onSubmitted?: () => void
 }) {
   // Wide layout uses six columns from lg. Stacked stays on two so it fits a half-width card.
   const lg2 = stacked ? '' : 'lg:col-span-2'
@@ -67,8 +86,13 @@ export default function DiscoverSearch({
   const [miles, setMiles] = useState(defaults.miles)
   const [hours, setHours] = useState(defaults.hours)
   const [q, setQ] = useState(defaults.q)
+  const [place, setPlace] = useState(defaults.place ?? '')
+  const [free, setFree] = useState(defaults.free === '1')
+  const [family, setFamily] = useState(defaults.family === '1')
+  const [adultsOnly, setAdultsOnly] = useState(defaults.adultsOnly === '1')
   const [profileNote, setProfileNote] = useState<string | null>(null)
   const months = useMemo(upcomingMonths, [])
+  const useChips = Boolean(chipFilters) && !compact
 
   // A signed-in person with a travel profile does not have to type it all again.
   useEffect(() => {
@@ -108,12 +132,88 @@ export default function DiscoverSearch({
   }
 
   return (
-    <form action={action} method="get" className="text-left" aria-label="Discover experiences">
-      {defaults.free ? <input type="hidden" name="free" value={defaults.free} /> : null}
-      {defaults.family ? <input type="hidden" name="family" value={defaults.family} /> : null}
-      {defaults.adultsOnly ? <input type="hidden" name="adults_only" value={defaults.adultsOnly} /> : null}
-      {defaults.place ? <input type="hidden" name="place" value={defaults.place} /> : null}
+    <form
+      action={action}
+      method="get"
+      className="text-left"
+      aria-label="Discover experiences"
+      onSubmit={() => onSubmitted?.()}
+    >
+      {useChips ? (
+        <>
+          {free ? <input type="hidden" name="free" value="1" /> : null}
+          {family ? <input type="hidden" name="family" value="1" /> : null}
+          {adultsOnly ? <input type="hidden" name="adults_only" value="1" /> : null}
+          {place ? <input type="hidden" name="place" value={place} /> : null}
+          {hideCategorySelect && category ? <input type="hidden" name="category" value={category} /> : null}
+        </>
+      ) : (
+        <>
+          {defaults.free ? <input type="hidden" name="free" value={defaults.free} /> : null}
+          {defaults.family ? <input type="hidden" name="family" value={defaults.family} /> : null}
+          {defaults.adultsOnly ? <input type="hidden" name="adults_only" value={defaults.adultsOnly} /> : null}
+          {defaults.place ? <input type="hidden" name="place" value={defaults.place} /> : null}
+        </>
+      )}
       {defaults.season ? <input type="hidden" name="season" value={defaults.season} /> : null}
+      {defaults.mpg ? <input type="hidden" name="mpg" value={defaults.mpg} /> : null}
+      {defaults.fuel ? <input type="hidden" name="fuel" value={defaults.fuel} /> : null}
+      {useChips && chipFilters ? (
+        <div className="mb-5 space-y-5">
+          <fieldset>
+            <legend className="mb-2 text-[13px] font-medium text-mist">Category</legend>
+            <div className="flex flex-wrap gap-2">
+              <FilterToggle label="Anything" active={!category} onClick={() => setCategory('')} />
+              {chipFilters.categories.map((key) => (
+                <FilterToggle
+                  key={key}
+                  label={CATEGORY_LABELS[key]}
+                  active={category === key}
+                  onClick={() => setCategory(category === key ? '' : key)}
+                />
+              ))}
+            </div>
+          </fieldset>
+          {chipFilters.places.length > 0 ? (
+            <fieldset>
+              <legend className="mb-2 text-[13px] font-medium text-mist">Place</legend>
+              <div className="flex flex-wrap gap-2">
+                {chipFilters.places.map((option) => (
+                  <FilterToggle
+                    key={option.slug}
+                    label={option.label}
+                    active={place === option.slug}
+                    onClick={() => setPlace(place === option.slug ? '' : option.slug)}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          {chipFilters.showFree || chipFilters.showFamily || chipFilters.showAdultsOnly || chipFilters.thisMonth ? (
+            <fieldset>
+              <legend className="mb-2 text-[13px] font-medium text-mist">Quick refinements</legend>
+              <div className="flex flex-wrap gap-2">
+                {chipFilters.showFree ? (
+                  <FilterToggle label="Free" active={free} onClick={() => setFree((value) => !value)} />
+                ) : null}
+                {chipFilters.thisMonth ? (
+                  <FilterToggle
+                    label="This month"
+                    active={when === chipFilters.thisMonth}
+                    onClick={() => setWhen(when === chipFilters.thisMonth ? 'any' : chipFilters.thisMonth!)}
+                  />
+                ) : null}
+                {chipFilters.showFamily ? (
+                  <FilterToggle label="Family" active={family} onClick={() => setFamily((value) => !value)} />
+                ) : null}
+                {chipFilters.showAdultsOnly ? (
+                  <FilterToggle label="Adults only" active={adultsOnly} onClick={() => setAdultsOnly((value) => !value)} />
+                ) : null}
+              </div>
+            </fieldset>
+          ) : null}
+        </div>
+      ) : null}
       <div className={`grid gap-4 sm:grid-cols-2 ${stacked ? '' : 'lg:grid-cols-6'}`}>
         <div className={`sm:col-span-2 ${lg2}`}>
           <label htmlFor={`${idPrefix}-q`} className={label}>
@@ -129,7 +229,7 @@ export default function DiscoverSearch({
           />
         </div>
 
-        {compact ? null : (
+        {compact || hideCategorySelect ? null : (
           <div className={lg2}>
             <label htmlFor={`${idPrefix}-category`} className={label}>
               What kind of thing

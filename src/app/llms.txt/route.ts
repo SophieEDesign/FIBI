@@ -22,7 +22,7 @@ function categoryPhrase(category: string): string {
   const singular: Record<string, string> = {
     'Days out': 'day out',
     Attractions: 'attraction',
-    'Food and drink': 'food spot',
+    'Food & drink': 'food spot',
     Activities: 'activity',
     Events: 'event',
     Festivals: 'festival',

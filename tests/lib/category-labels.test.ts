@@ -8,7 +8,7 @@ describe('formatCategoryLabel', () => {
     expect(formatCategoryLabel('weekend_break')).toBe('Weekend break')
     expect(formatCategoryLabel('places_to_stay')).toBe('Place to stay')
     expect(formatCategoryLabel('festival')).toBe('Festival')
-    expect(formatCategoryLabel('restaurant')).toBe('Food and drink')
+    expect(formatCategoryLabel('restaurant')).toBe('Food & drink')
   })
 
   it('tidies other underscore slugs', () => {

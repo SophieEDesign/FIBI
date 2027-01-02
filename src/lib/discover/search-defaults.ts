@@ -24,6 +24,8 @@ export interface DiscoverSearchDefaults {
   adultsOnly?: string
   place?: string
   season?: string
+  mpg?: string
+  fuel?: string
 }
 
 export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
@@ -41,6 +43,8 @@ export const EMPTY_DEFAULTS: DiscoverSearchDefaults = {
   family: '',
   adultsOnly: '',
   place: '',
+  mpg: '',
+  fuel: '',
 }
 
 /** Quick filter values read from Discover search params. */

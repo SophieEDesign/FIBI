@@ -163,7 +163,7 @@ export default async function DiscoverDestinationPage({
           subtitle="Indicative stays nearby — check rates before you book."
           items={hub.stays}
         />
-        <HubSection title="Food and drink" items={hub.restaurants} />
+        <HubSection title="Food & drink" items={hub.restaurants} />
         <HubSection title="Events" items={hub.events} />
 
         {hub.guides.length > 0 ? (

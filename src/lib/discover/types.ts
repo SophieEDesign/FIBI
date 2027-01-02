@@ -26,7 +26,7 @@ export type ExperienceCategory =
 export const CATEGORY_LABELS: Record<ExperienceCategory, string> = {
   day_out: 'Days out',
   attraction: 'Attractions',
-  restaurant: 'Food and drink',
+  restaurant: 'Food & drink',
   activity: 'Activities',
   event: 'Events',
   festival: 'Festivals',

@@ -121,7 +121,7 @@ describe('category affinity', () => {
     const taste = buildTasteProfile({ catalogue: [food, sport], saves: [save({ category: 'Food' })] })
     const scored = scoreExperience(food, taste, NOW)
     expect(scored.score).toBeGreaterThan(scoreExperience(sport, taste, NOW).score)
-    expect(scored.reason).toBe('More food and drink')
+    expect(scored.reason).toBe('More food & drink')
   })
 
   it('uses experience_kind when present', () => {

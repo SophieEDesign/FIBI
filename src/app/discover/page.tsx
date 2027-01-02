@@ -3,10 +3,10 @@ import type { Metadata } from 'next'
 import { DiscoverViewBeacon } from '@/components/AnalyticsBeacon'
 import CollectionBoardCard from '@/components/CollectionBoardCard'
 import { featuredBadgeIds } from '@/lib/discover/board-regions'
-import DiscoverFilterChips, { FilterChip } from '@/components/DiscoverFilterChips'
+import { FilterChip } from '@/components/DiscoverFilterChips'
+import DiscoverFilterPanel from '@/components/DiscoverFilterPanel'
 import DiscoverHeroMontage from '@/components/DiscoverHeroMontage'
 import GuideCardLink from '@/components/guides/GuideCardLink'
-import DiscoverSearch from '@/components/DiscoverSearch'
 import ExperienceCard from '@/components/ExperienceCard'
 import { InspirationRail, MoodTile } from '@/components/InspirationRail'
 import { formatGbpWhole } from '@/lib/costing/currency'
@@ -16,11 +16,14 @@ import {
   availableCategories,
   currentMonthParam,
   DISCOVER_PARAMS,
+  discoverHref,
+  isAdultsOnlyExperience,
+  isFamilyExperience,
+  isFreeExperience,
   listPlaceOptions,
-  placeChips,
   QUICK_FILTER_PARAMS,
-  quickFilterChips,
 } from '@/lib/discover/quick-filters'
+import { isCuratedDiscoverRegion } from '@/lib/discover/regions'
 import { loadSavedRows, savedChecker } from '@/lib/discover/saved-state'
 import { listPublishedGuides } from '@/lib/travel-guides'
 import { MOOD_TILES } from '@/lib/discover/editorial-images'
@@ -46,6 +49,16 @@ import { listApprovedDirectoryBoards } from '@/lib/experiences/repository'
 export const dynamic = 'force-dynamic'
 
 type SearchParams = Record<string, string | string[] | undefined>
+
+const DISCOVER_INTENTS = [
+  { key: 'days-out', label: 'Days out', param: 'category', value: 'day_out' },
+  { key: 'festivals', label: 'Festivals', param: 'category', value: 'festival' },
+  { key: 'food-drink', label: CATEGORY_LABELS.restaurant, param: 'category', value: 'restaurant' },
+  { key: 'getaways', label: 'Getaways', param: 'stay', value: 'overnight' },
+  { key: 'places-to-stay', label: 'Places to stay', param: 'category', value: 'places_to_stay' },
+  { key: 'adventure', label: 'Adventure', param: 'category', value: 'activity' },
+  { key: 'hidden-gems', label: 'Hidden gems', href: '/travel-guides' },
+] as const
 
 function one(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? ''
@@ -153,14 +166,23 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const isSaved = savedChecker(savedRows, catalogue)
   const now = new Date()
   const places = listPlaceOptions(catalogue)
-  const quickChips = quickFilterChips(catalogue, sp, { now, availableInMonth })
   const pills = activeFilters(sp, places)
   const quick = quickFilterDefaults((key) => one(sp[key]))
   const hasQuickFilters = Boolean(quick.free || quick.family || quick.adultsOnly || quick.place || quick.season)
   const { query, results, located, hiddenByDate } = response
   const featuredBoards = approvedBoards.slice(0, 3)
   const featuredBadges = featuredBadgeIds(featuredBoards)
-  const browsePlaces = destinationHubs.slice(0, 10)
+  const hubSlugs = new Set(destinationHubs.map((hub) => hub.slug))
+  const browsePlaces = places.filter((place) => isCuratedDiscoverRegion(place.slug)).slice(0, 10)
+  const monthNumber = now.getUTCMonth() + 1
+  const chipFilters = {
+    categories: availableCategories(catalogue),
+    places,
+    showFree: catalogue.some(isFreeExperience),
+    showFamily: catalogue.some(isFamilyExperience),
+    showAdultsOnly: catalogue.some(isAdultsOnlyExperience),
+    thisMonth: catalogue.some((item) => availableInMonth(item, monthNumber)) ? currentMonthParam(now) : null,
+  }
   const carry = carryParams(sp)
   const hrefFor = (id: string) => `/discover/${id}${carry}`
   const stayFilter = one(sp.stay)
@@ -199,6 +221,8 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
     miles: one(sp.miles),
     hours: one(sp.hours),
     q: one(sp.q),
+    mpg: one(sp.mpg),
+    fuel: one(sp.fuel),
     ...quick,
   }
 
@@ -247,55 +271,69 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const freeThings = withoutIds(pickFreeThings(results, 6), used)
 
   return (
-    <div className="bg-night-950 min-h-screen">
+    <div className="bg-night-950 min-h-screen overflow-x-hidden">
       <DiscoverViewBeacon />
       <section className="relative overflow-hidden">
-        <div className="relative min-h-[340px] sm:min-h-[420px]">
+        <div className="relative min-h-[280px] sm:min-h-[360px]">
           <DiscoverHeroMontage />
-          <div className="relative z-10 max-w-[1180px] mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-10 sm:pb-14 flex flex-col justify-end min-h-[340px] sm:min-h-[420px]">
+          <div className="relative z-10 max-w-[1180px] mx-auto px-5 sm:px-8 pt-12 sm:pt-20 pb-8 sm:pb-12 flex flex-col justify-end min-h-[280px] sm:min-h-[360px]">
             <p className="text-sm font-medium text-sky-300">Discover</p>
             <h1 className="mt-2 max-w-3xl text-[36px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-mist drop-shadow-[0_2px_24px_rgba(0,0,0,0.45)]">
               What would you love to do?
             </h1>
-            <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist/90">
-              Browse beautiful experiences first. Filters are optional — use them only when you want to refine.
+            <p className="mt-3 max-w-2xl text-base sm:text-lg text-mist">
+              Find your next favourite place.
             </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {[
-                { href: '/discover?category=day_out', label: 'Days out' },
-                { href: '/discover?category=festival', label: 'Festivals' },
-                { href: '/discover?category=restaurant', label: 'Food & drink' },
-                { href: '/discover?stay=overnight', label: 'Getaways' },
-                { href: '/discover?category=places_to_stay', label: 'Places to stay' },
-                { href: '/discover?category=activity', label: 'Adventure' },
-                { href: '/travel-guides', label: 'Hidden gems' },
-              ].map((chip) => (
-                <Link
-                  key={chip.href}
-                  href={chip.href}
-                  className="inline-flex h-9 items-center rounded-full border border-white/15 bg-night-950/55 backdrop-blur-md px-3.5 text-[13px] font-medium text-mist hover:border-sky-400/50 hover:bg-night-900/70 transition-colors"
-                >
-                  {chip.label}
-                </Link>
-              ))}
-            </div>
+            <nav
+              aria-label="Browse by intent"
+              className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            >
+              {DISCOVER_INTENTS.map((chip) => {
+                const active = 'href' in chip ? false : one(sp[chip.param]) === chip.value
+                const href =
+                  'href' in chip
+                    ? chip.href
+                    : discoverHref(sp, { [chip.param]: active ? null : chip.value })
+                return (
+                  <Link
+                    key={chip.key}
+                    href={href}
+                    scroll={false}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium backdrop-blur-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-night-950 sm:min-h-9 ${
+                      active
+                        ? 'border-sky-400 bg-sky-400 text-night-950'
+                        : 'border-white/15 bg-night-950/55 text-mist hover:border-sky-400/50 hover:bg-night-900/70'
+                    }`}
+                  >
+                    {active ? <span className="mr-1.5" aria-hidden>✓</span> : null}
+                    {chip.label}
+                  </Link>
+                )
+              })}
+            </nav>
           </div>
         </div>
       </section>
 
       <div className="max-w-[1180px] mx-auto px-5 sm:px-8 relative z-10">
-        <div className="space-y-2 pt-4 pb-4">
-          <DiscoverFilterChips label="Quick filters" chips={quickChips} />
-          <DiscoverFilterChips label="Filter by place" lead="Place" chips={placeChips(places, sp)} />
+        <div className="space-y-3 pt-4">
+          <DiscoverFilterPanel
+            key={carry}
+            defaults={defaults}
+            openOnDesktop={openPanel}
+            activeCount={pills.length}
+            chipFilters={chipFilters}
+          />
           {pills.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 pt-2" aria-label="Active filters" role="group">
+            <div className="flex flex-wrap items-center gap-2" aria-label="Active filters" role="group">
               {pills.map((pill) => (
                 <Link
                   key={pill.key}
                   href={pill.href}
                   scroll={false}
                   aria-label={`Remove filter: ${pill.label}`}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-sky-400/40 bg-night-800 px-3 text-xs font-medium text-sky-300 hover:bg-night-700"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-sky-400/40 bg-night-800 px-3 text-xs font-medium text-sky-300 hover:bg-night-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 md:min-h-8"
                 >
                   {pill.label}
                   <span aria-hidden>×</span>
@@ -307,23 +345,9 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             </div>
           ) : null}
         </div>
-        <details
-          className="rounded-2xl border border-night-700 bg-night-800/95 backdrop-blur shadow-soft-lg overflow-hidden"
-          open={openPanel}
-        >
-          <summary className="cursor-pointer select-none list-none px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-mist">
-              {hasFilters ? 'Filters on · refine your browse' : 'Optional filters · location, date, budget and more'}
-            </span>
-            <span className="text-xs text-sky-300">{hasFilters ? 'Edit' : 'Open'}</span>
-          </summary>
-          <div className="border-t border-night-700 px-4 sm:px-6 py-5">
-            <DiscoverSearch key={carry} defaults={defaults} idPrefix="page" />
-          </div>
-        </details>
       </div>
 
-      <div className="pt-12 sm:pt-14">
+      <div className="pt-8 sm:pt-10">
         <InspirationRail title="What's your mood?" subtitle="Jump straight into a feeling.">
           {MOOD_TILES.map((mood) => (
             <MoodTile key={mood.id} href={mood.href} title={mood.title} image={mood.image} />
@@ -430,15 +454,15 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         {browsePlaces.length > 0 && !hasFilters ? (
           <section className="mt-14" aria-label="Browse by place">
             <h2 className="text-[26px] sm:text-[34px] font-semibold tracking-[-0.02em]">Browse by place</h2>
-            <p className="mt-1.5 text-mist-muted">Countries, regions and towns with enough published experiences.</p>
+            <p className="mt-1.5 text-mist-muted">Regions with published experiences.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              {browsePlaces.map((h) => (
+              {browsePlaces.map((place) => (
                 <Link
-                  key={h.slug}
-                  href={`/discover/in/${h.slug}`}
-                  className="inline-flex h-9 items-center rounded-full border border-night-600 px-3.5 text-sm text-mist hover:border-sky-400/50"
+                  key={place.slug}
+                  href={hubSlugs.has(place.slug) ? `/discover/in/${place.slug}` : discoverHref({}, { place: place.slug })}
+                  className="inline-flex min-h-11 items-center rounded-full border border-night-600 px-3.5 text-sm text-mist hover:border-sky-400/50 md:min-h-9"
                 >
-                  {h.label}
+                  {place.label}
                 </Link>
               ))}
             </div>

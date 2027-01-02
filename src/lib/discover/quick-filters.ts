@@ -3,6 +3,12 @@
  */
 
 import { containsWords, experiencePlaces, normaliseText, placeSlug } from '@/lib/discover/places'
+import {
+  DISCOVER_REGIONS,
+  curatedRegionsForExperience,
+  discoverRegionBySlug,
+  experienceInDiscoverRegion,
+} from '@/lib/discover/regions'
 import { parseSeason, SEASON_LABELS } from '@/lib/discover/seasons'
 import {
   CATEGORY_LABELS,
@@ -50,11 +56,16 @@ export function isAdultsOnlyExperience(item: Pick<CatalogueItem, 'adultsOnly'>):
   return item.adultsOnly === true
 }
 
-export function matchesPlace(item: Pick<CatalogueItem, 'where' | 'city' | 'region'>, place: string): boolean {
+export function matchesPlace(
+  item: Pick<CatalogueItem, 'where' | 'city' | 'region' | 'country'>,
+  place: string
+): boolean {
   const slug = placeSlug(place)
   if (!slug) return true
+  if (discoverRegionBySlug(slug)) return experienceInDiscoverRegion(item, slug)
   const needle = normaliseText(slug.replace(/-/g, ' '))
-  return experiencePlaces(item).some((label) => placeSlug(label) === slug || containsWords(normaliseText(label), needle))
+  const labels = [...experiencePlaces(item), item.country].filter((label): label is string => Boolean(label?.trim()))
+  return labels.some((label) => placeSlug(label) === slug || containsWords(normaliseText(label), needle))
 }
 
 export interface PlaceOption {
@@ -63,21 +74,19 @@ export interface PlaceOption {
   count: number
 }
 
-/** Places with published experiences, busiest first. */
+/** Curated Discover regions that have at least one published experience, in display order. */
 export function listPlaceOptions(catalogue: CatalogueItem[]): PlaceOption[] {
-  const counts = new Map<string, PlaceOption>()
+  const counts = new Map<string, number>()
   for (const item of catalogue) {
-    const seen = new Set<string>()
-    for (const label of experiencePlaces(item)) {
-      const slug = placeSlug(label)
-      if (!slug || seen.has(slug)) continue
-      seen.add(slug)
-      const prev = counts.get(slug)
-      if (prev) prev.count += 1
-      else counts.set(slug, { slug, label, count: 1 })
+    for (const slug of curatedRegionsForExperience(item)) {
+      counts.set(slug, (counts.get(slug) ?? 0) + 1)
     }
   }
-  return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+  return DISCOVER_REGIONS.filter((region) => (counts.get(region.slug) ?? 0) > 0).map((region) => ({
+    slug: region.slug,
+    label: region.label,
+    count: counts.get(region.slug) ?? 0,
+  }))
 }
 
 export function availableCategories(catalogue: CatalogueItem[]): ExperienceCategory[] {
@@ -178,7 +187,7 @@ export function activeFilters(sp: DiscoverParams, places: PlaceOption[] = []): A
   if (season) add('season', SEASON_LABELS[season])
   if (v('place')) {
     const slug = placeSlug(v('place'))
-    add('place', places.find((p) => p.slug === slug)?.label ?? v('place'))
+    add('place', places.find((p) => p.slug === slug)?.label ?? discoverRegionBySlug(slug)?.label ?? v('place'))
   }
   if (v('free') === '1') add('free', 'Free')
   if (v('family') === '1') add('family', 'Family')

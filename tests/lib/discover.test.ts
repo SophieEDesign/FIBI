@@ -3,7 +3,8 @@ import { CATALOGUE } from '@/lib/discover/catalogue'
 import { discover, priceItem, seasonMultiplier } from '@/lib/discover/afford'
 import { parseChildAges, parseMonth } from '@/lib/discover/parse'
 import type { CatalogueItem, DiscoverQuery } from '@/lib/discover/types'
-import { activeFilters, discoverHref, listPlaceOptions, quickFilterChips } from '@/lib/discover/quick-filters'
+import { activeFilters, discoverHref, listPlaceOptions, matchesPlace, quickFilterChips } from '@/lib/discover/quick-filters'
+import { curatedRegionsForExperience } from '@/lib/discover/regions'
 import { relatedBoards, relatedExperiences, relatedGuides } from '@/lib/discover/related'
 
 const eastleigh = { lat: 50.9697, lng: -1.3504 }
@@ -174,6 +175,38 @@ describe('discover quick filters', () => {
     expect(ids({ place: 'nowhere' })).toEqual([])
   })
 
+  it('maps locality aliases onto curated regions and keeps unmatched places in the feed', () => {
+    const bodelva = make('bodelva-only', { where: 'Bodelva', city: 'Bodelva', region: null, country: 'United Kingdom' })
+    const northWales = make('snowdon', { where: 'North Wales', country: 'United Kingdom' })
+    const pembroke = make('pembroke', { where: 'Wales', city: 'Pembrokeshire', country: 'United Kingdom' })
+    const faroe = make('froyar', {
+      where: 'Tórshavn, Faroe Islands',
+      city: 'Tórshavn',
+      region: 'Faroe Islands',
+      country: 'Faroe Islands',
+    })
+    const france = make('disney', { where: 'France', city: 'Marne-la-Vallée', country: 'France' })
+    const kent = make('kent', { where: 'Kent', country: 'United Kingdom' })
+    const catalogue = [bodelva, northWales, pembroke, faroe, france, kent]
+
+    expect(curatedRegionsForExperience(bodelva)).toEqual(['cornwall'])
+    expect(matchesPlace(bodelva, 'cornwall')).toBe(true)
+    expect(matchesPlace(bodelva, 'bodelva')).toBe(true)
+    expect(matchesPlace(northWales, 'wales')).toBe(true)
+    expect(matchesPlace(northWales, 'north-wales')).toBe(true)
+    expect(matchesPlace(pembroke, 'wales')).toBe(true)
+    expect(matchesPlace(pembroke, 'north-wales')).toBe(false)
+    expect(matchesPlace(faroe, 'faroe-islands')).toBe(true)
+    expect(matchesPlace(france, 'france')).toBe(true)
+    expect(matchesPlace(kent, 'cornwall')).toBe(false)
+
+    const unfiltered = discover(query({ origin: null, budgetPence: null }), catalogue).results.map((r) => r.item.id)
+    expect(unfiltered).toContain('kent')
+    expect(
+      discover(query({ origin: null, budgetPence: null, place: 'cornwall' }), catalogue).results.map((r) => r.item.id)
+    ).toEqual(['bodelva-only'])
+  })
+
   it('filters free, family and adults-only experiences', () => {
     expect(ids({ free: true })).toEqual(['free', 'status-free'])
     expect(ids({ family: true })).toEqual(['kids', 'tagged'])
@@ -192,11 +225,17 @@ describe('discover quick filters', () => {
   it('counts places and builds removable filters', () => {
     const places = listPlaceOptions(items)
     expect(places[0]).toEqual({ slug: 'cornwall', label: 'Cornwall', count: 2 })
+    expect(places.map((place) => place.slug)).not.toContain('newquay')
+    expect(places.map((place) => place.slug)).not.toContain('bodelva')
+    expect(places.map((place) => place.slug)).not.toContain('kent')
     const sp = { place: 'cornwall', free: '1', from: 'SO50 5AA' }
     const pills = activeFilters(sp, places)
     expect(pills.map((p) => p.label)).toEqual(['Cornwall', 'Free', 'From SO50 5AA'])
     expect(pills[0].href).toBe('/discover?from=SO50+5AA&free=1')
     expect(discoverHref({}, { family: '1' })).toBe('/discover?family=1')
+    expect(activeFilters({ stay: 'any', when: 'any' }, places)).toEqual([])
+    expect(activeFilters({ category: 'day_out', place: 'cornwall' }, places)).toHaveLength(2)
+    expect(activeFilters({ place: 'bodelva' }, places).map((pill) => pill.label)).toEqual(['bodelva'])
   })
 
   it('finds related experiences, boards and guides for a place', () => {
