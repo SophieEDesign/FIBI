@@ -10,7 +10,7 @@ import EmbedPreview from '@/components/EmbedPreview'
 import { isVideoTypeItem } from '@/components/TripVideoViewer'
 import { PlansIcon } from './icons'
 import { focusRing, iconButton } from './styles'
-import { formatTripDates } from '@/lib/trip-board-meta'
+import { formatPlaceWhen } from '@/lib/trip-board-meta'
 
 export type BoardGroup = { label: string; items: SavedItem[] }
 export type BoardDisplay = { flat: SavedItem[] } | { groups: BoardGroup[] }
@@ -134,7 +134,7 @@ function MoodboardCard({
   const isPlanned = item.planned ?? false
   const isVisited = item.visited ?? false
   const locationStr = item.location_city || item.location_country || item.formatted_address || null
-  const eventDates = formatTripDates(item.event_start_date, item.event_end_date)
+  const eventDates = formatPlaceWhen(item.event_start_date, item.event_end_date, item.recurrence_note)
   const [thumbFailed, setThumbFailed] = useState(false)
   const [uploading, setUploading] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)

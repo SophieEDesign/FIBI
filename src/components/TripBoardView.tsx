@@ -14,7 +14,7 @@ import BoardPhotoCredits from '@/components/BoardPhotoCredits'
 import PublicBoardPlaceCard from '@/components/PublicBoardPlaceCard'
 import { PlansIcon } from '@/components/CalendarView/icons'
 import { detailCard, focusRing, primaryButton, secondaryButton } from '@/components/CalendarView/styles'
-import { formatTripDates } from '@/lib/trip-board-meta'
+import { formatPlaceWhen, formatTripDates } from '@/lib/trip-board-meta'
 import { boardCategoryLabel, boardPlaceTitle, isBoardEventCategory } from '@/lib/board-place-labels'
 import { boardPlaceImageSrc, boardPlaceMapThumb } from '@/lib/board-place-image'
 import { boardCover } from '@/lib/board-cover'
@@ -65,7 +65,7 @@ function categoryLabel(category: string | null | undefined): string | undefined 
 }
 
 function placeDates(item: BoardItem): string | undefined {
-  return formatTripDates(item.event_start_date, item.event_end_date) || undefined
+  return formatPlaceWhen(item.event_start_date, item.event_end_date, item.recurrence_note) || undefined
 }
 
 function placeLocationLine(item: BoardItem): string {

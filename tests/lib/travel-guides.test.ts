@@ -143,6 +143,14 @@ describe('place content', () => {
     })
   })
 
+  it('does not split a sentence that happens to mention a FIBI save', () => {
+    const parsed = parseGuidePlaceDescription(
+      'This might be my favourite kind of place to save: somewhere you see once in a Reel and immediately want to find.\n\nGood for: sunset · wine'
+    )
+    expect(parsed.body).toContain('somewhere you see once in a Reel')
+    expect(parsed.tip).toBeNull()
+  })
+
   it('finds repeated non-social sources', () => {
     const shared = 'https://www.illesbalears.travel/en/mallorca/'
     const social = 'https://www.tiktok.com/@a/video/1'

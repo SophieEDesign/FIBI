@@ -4,6 +4,7 @@ import { useState } from 'react'
 import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import type { Itinerary, SavedItem } from '@/types/database'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
+import { REGION_BY_SLUG } from '@/lib/discover/board-regions'
 import {
   formatTripDates,
   hasInvertedDates,
@@ -41,7 +42,10 @@ export default function TripBoardCard({
   const places = tripPlaces(itinerary.id, items)
   const coverUrl = tripCoverUrl(itinerary, places, unusableCovers)
   const [failedCover, setFailedCover] = useState<string | null>(null)
-  const location = tripLocationHint(places)
+  const location = tripLocationHint(
+    places,
+    itinerary.public_slug ? REGION_BY_SLUG[itinerary.public_slug] : null
+  )
   const dates = formatTripDates(itinerary.start_date, itinerary.end_date)
   const status = tripStatusMeta(tripStatus(itinerary))
   const placeCount = places.length

@@ -33,6 +33,7 @@ import { useCostData } from '@/lib/costing/use-cost-data'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
 import { matchesTripFilter, tripCoverUrl, tripLocationHint, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { REGION_BY_SLUG } from '@/lib/discover/board-regions'
 import { isBrandAssetBytes, isBrandAssetUrl } from '@/lib/brand-assets'
 import { useBrandTripCovers } from '@/lib/use-brand-trip-covers'
 import { isValidEmail, normaliseEmail } from '@/lib/email-validation'
@@ -1732,7 +1733,10 @@ export default function CalendarView({
                   trip={selectedItinerary}
                   isOwner={isTripOwner}
                   coverUrl={tripCoverUrl(selectedItinerary, tripPlacesOrdered, brandCovers)}
-                  locationHint={tripLocationHint(tripPlacesOrdered)}
+                  locationHint={tripLocationHint(
+                    tripPlacesOrdered,
+                    selectedItinerary.public_slug ? REGION_BY_SLUG[selectedItinerary.public_slug] : null
+                  )}
                   placeCount={tripPlacesOrdered.length}
                   collaborators={collaboratorsByItinerary[selectedItinerary.id] ?? []}
                   shareUrl={isTripOwner ? shareUrl : null}

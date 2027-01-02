@@ -26,7 +26,7 @@ $intro$,
   'Mallorca',
   'Balearic Islands',
   'Spain',
-  'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?auto=format&fit=crop&w=1600&q=80',
+  'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/mallorca-hero.jpg',
   '8 Mallorca Hidden Gems Worth Saving | FIBI',
   'Mountain villages, tiny coves and old fishing ports in Mallorca worth saving to FIBI.',
   'published',
@@ -88,22 +88,20 @@ $d2$,
     'Mountain villages', 1, 39.7828::float8, 2.7411::float8,
     'Sóller Valley', 'Spain',
     'https://www.illesbalears.travel/en/mallorca/',
-    'Web', 'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80'
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/fornalutx.jpg'
   ),
   (
     'Banyalbufar',
     $d3$
-This might be my favourite type of FIBI save: somewhere you see once in a Reel and immediately think where IS that?
-
-Banyalbufar clings to the Tramuntana coast above terraced vineyards, with mountain and sea views and smaller coves nearby. The official tourism guide describes it as less touristy than some of Mallorca’s other famous villages.
+Banyalbufar sits on the Tramuntana coast, where cultivated terraces look out over the Mediterranean. The Balearic tourism board describes the village and its historic centre, and notes that Malvasía grapes were once prized here. Wineries in the area now offer tours and tastings.
 
 Good for: sunset · wine · coastal drives
 FIBI category: Village / Viewpoint
 $d3$,
     'Mountain villages', 2, 39.6872::float8, 2.5139::float8,
     'West Mallorca', 'Spain',
-    'https://www.illesbalears.travel/en/mallorca/',
-    'Web', 'https://images.unsplash.com/photo-1483683804023-6ccdb62f86ef?auto=format&fit=crop&w=1200&q=80'
+    'https://www.illesbalears.travel/en/mallorca/municipalities/banyalbufar',
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/banyalbufar.jpg'
   ),
   (
     'S''Amarador',

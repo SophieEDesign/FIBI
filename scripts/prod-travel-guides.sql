@@ -179,7 +179,7 @@ $intro$,
   'North Wales',
   'Wales',
   'United Kingdom',
-  'https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1600&q=80',
+  'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/north-wales-hero.jpg',
   '8 Hidden Gems in North Wales Worth Saving | FIBI',
   'Quiet lakes, coastal villages and Eryri walks worth saving to FIBI for the next North Wales road trip.',
   'published',
@@ -225,7 +225,7 @@ $d1$,
     'Villages & walks', 0, 53.0117::float8, -4.1019::float8,
     'Eryri · Gwynedd', 'United Kingdom',
     'https://www.visitwales.com/destinations/north-wales/eryri-snowdonia-mountains-and-coast/things-do-kids-family-break-beddgelert',
-    'Web', 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&q=80'
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/beddgelert.jpg'
   ),
   (
     'Llynnau Mymbyr',
@@ -240,8 +240,8 @@ FIBI tip: One for a sunrise/sunset board.
 $d2$,
     'Lakes & viewpoints', 1, 53.097::float8, -3.912::float8,
     'Capel Curig · Eryri', 'United Kingdom',
-    'https://www.visitwales.com/things-do/nature-and-landscapes/national-parks/eryri-snowdonia-national-park-what-see-and-do',
-    'Web', 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80'
+    'https://www.visitconwy.org.uk/explore/towns-and-villages/capel-curig/',
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/llynnau-mymbyr.jpg'
   ),
   (
     'Llyn Crafnant',
@@ -255,7 +255,7 @@ $d3$,
     'Lakes & viewpoints', 2, 53.133::float8, -3.866::float8,
     'Trefriw · Conwy Valley', 'United Kingdom',
     'https://www.visitconwy.org.uk/explore/ideas-inspiration/the-north-wales-way/walking-trails/',
-    'Web', 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=800&q=80'
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/llyn-crafnant.jpg'
   ),
   (
     'Fairy Glen',
@@ -274,9 +274,7 @@ $d4$,
   (
     'Porthdinllaen',
     $d5$
-This one is gorgeous.
-
-Porthdinllaen is an old fishing village curled around a sheltered bay on the Llŷn Peninsula. You approach on foot rather than simply driving into the village, which makes arriving at the beach feel even better.
+Porthdinllaen is an old fishing village curled around a sheltered bay on the Llŷn Peninsula. You approach on foot rather than driving into the village, which makes arriving at the beach feel even better.
 
 There's clear water, fishing cottages and Tŷ Coch Inn sitting right on the beach. The bay also contains an important seagrass habitat.
 
@@ -285,7 +283,7 @@ $d5$,
     'Coast', 4, 52.942::float8, -4.563::float8,
     'Llŷn Peninsula · Gwynedd', 'United Kingdom',
     'https://www.nationaltrust.org.uk/visit/wales/porthdinllaen',
-    'Web', 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80'
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/porthdinllaen.jpg'
   ),
   (
     'Ynys Llanddwyn',
@@ -294,7 +292,7 @@ Technically a tidal island, Llanddwyn sits at the end of a beautiful stretch of 
 
 You've got dunes, huge views back towards the mountains of Eryri, lighthouse scenery and miles of coast around it. Visit Wales specifically highlights Llanddwyn as one of North Wales' standout coastal landscapes.
 
-Good for: walks · beaches · photography · romantic weekend board
+Good for: walks · beaches · photography · romantic weekends
 $d6$,
     'Coast', 5, 53.138::float8, -4.412::float8,
     'Anglesey', 'United Kingdom',
@@ -318,16 +316,14 @@ $d7$,
   (
     'Llyn Geirionydd',
     $d8$
-And this is a lovely last one because it combines several things.
+Llyn Geirionydd sits among the hills and woodland of Gwydir Forest, with walking routes connecting the lake with nearby Llyn Crafnant. It is also a spot for non-motorised watersports, and the north bank has a monument to Welsh poet Taliesin.
 
-Llyn Geirionydd is hidden amongst the hills and woodland of Gwydir Forest, with walking routes connecting the lake with nearby Llyn Crafnant. It's also a spot for non-motorised watersports, and the north bank has a monument to Welsh poet Taliesin.
-
-You could very easily combine Geirionydd + Crafnant + Betws-y-Coed into one day.
+You could combine Geirionydd, Crafnant and Betws-y-Coed into one day.
 $d8$,
     'Lakes & viewpoints', 7, 53.142::float8, -3.848::float8,
     'Gwydir Forest · near Trefriw', 'United Kingdom',
     'https://naturalresourceswales.gov.uk/days-out/places-to-visit/north-west-wales/gwydir-llyn-geirionydd/?lang=en',
-    'Web', 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=800&q=80'
+    'Web', 'https://yjvztlidisxkxkarjfce.supabase.co/storage/v1/object/public/screenshots/guides/llyn-geirionydd.jpg'
   )
 ) AS v(name, description, section, display_order, latitude, longitude, location_city, location_country, source_url, source_platform, image_url)
 WHERE g.slug = 'north-wales-hidden-gems';

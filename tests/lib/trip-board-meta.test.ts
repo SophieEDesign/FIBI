@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTripDates, hasInvertedDates, planTypeLabel, tripCoverUrl } from '@/lib/trip-board-meta'
+import { formatPlaceWhen, formatTripDates, hasInvertedDates, planTypeLabel, tripCoverUrl, tripLocationHint } from '@/lib/trip-board-meta'
 
 describe('formatTripDates', () => {
   it('returns null without dates', () => {
@@ -49,5 +49,39 @@ describe('plan covers and types', () => {
       tripCoverUrl({ cover_image_url: 'https://img.test/cover.jpg' }, places, new Set(['https://img.test/cover.jpg']))
     ).toBe('https://img.test/first.jpg')
     expect(tripCoverUrl({ cover_image_url: '/hero-image.png' }, [place({})])).toBeNull()
+  })
+})
+
+describe('plan location and festival notes', () => {
+  const place = (o: Record<string, unknown>) => o as never
+
+  it('does not join a city from one stop with a country from another', () => {
+    expect(
+      tripLocationHint([
+        place({ location_city: 'Amsterdam', location_country: null }),
+        place({ location_city: 'Marne-la-Vallée', location_country: 'France' }),
+      ])
+    ).toBeNull()
+  })
+
+  it('uses the board region for a multi-city plan', () => {
+    expect(
+      tripLocationHint(
+        [
+          place({ location_city: 'Amsterdam' }),
+          place({ location_city: 'Paris', location_country: 'France' }),
+        ],
+        'Europe'
+      )
+    ).toBe('Europe')
+  })
+
+  it('shows a usually-held note when dates are missing', () => {
+    expect(formatPlaceWhen(null, null, 'Usually held from late November to December')).toBe(
+      'Usually held from late November to December'
+    )
+    expect(formatPlaceWhen('2027-08-04', '2027-08-08', 'Usually held in August')).toBe('4 Aug – 8 Aug 2027')
+    expect(formatPlaceWhen(null, null, 'check dates')).toBeNull()
+    expect(formatPlaceWhen(null, null, 'Not date-specific; check hours')).toBeNull()
   })
 })

@@ -150,7 +150,7 @@ export function parseGuidePlaceDescription(raw: string | null | undefined): {
       ?.split(/[·|,]/)
       .map((t) => t.trim())
       .filter(Boolean) || []
-  const tipMatch = text.match(/FIBI (tip|save):[ \t]*(.+)$/im)
+  const tipMatch = text.match(/^FIBI (tip|save):[ \t]*(.+)$/im)
   const tip = tipMatch
     ? { label: `FIBI ${tipMatch[1].toLowerCase()}`, text: tipMatch[2].trim() }
     : null

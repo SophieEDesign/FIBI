@@ -9,20 +9,49 @@ export function tripPlaces(itineraryId: string, items: SavedItem[]): SavedItem[]
   return items.filter((i) => i.itinerary_id === itineraryId)
 }
 
-/** Most common city/country from places on the board. */
-export function tripLocationHint(places: SavedItem[]): string | null {
-  const cityCounts = new Map<string, number>()
-  const countryCounts = new Map<string, number>()
-  for (const p of places) {
-    const city = p.location_city?.trim()
-    const country = p.location_country?.trim()
-    if (city) cityCounts.set(city, (cityCounts.get(city) || 0) + 1)
-    if (country) countryCounts.set(country, (countryCounts.get(country) || 0) + 1)
+/**
+ * A short place label for a plan card.
+ * City and country are only joined when they belong to the same stop.
+ * Boards that span several cities use the given region, such as "Europe".
+ */
+export function tripLocationHint(places: SavedItem[], region?: string | null): string | null {
+  const regionLabel = region?.trim()
+  if (regionLabel) return regionLabel
+
+  const cities = new Set<string>()
+  const countries = new Set<string>()
+  const pairs = new Map<string, number>()
+
+  for (const place of places) {
+    const city = place.location_city?.trim()
+    const country = place.location_country?.trim()
+    if (city) cities.add(city)
+    if (country) countries.add(country)
+    if (city && country) {
+      const pair = `${city}, ${country}`
+      pairs.set(pair, (pairs.get(pair) || 0) + 1)
+    }
   }
-  const topCity = [...cityCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-  const topCountry = [...countryCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-  if (topCity && topCountry) return `${topCity}, ${topCountry}`
-  return topCity || topCountry || null
+
+  if (cities.size > 1) return null
+
+  const topPair = [...pairs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  if (topPair) return topPair
+  return [...cities][0] || (countries.size === 1 ? [...countries][0] : null)
+}
+
+/** Event dates when known, otherwise a "usually held" note. */
+export function formatPlaceWhen(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  recurrenceNote?: string | null
+): string | null {
+  const dated = formatTripDates(start, end)
+  if (dated) return dated
+  const note = recurrenceNote?.trim()
+  if (!note || /^check dates$/i.test(note)) return null
+  if (!/usually/i.test(note)) return null
+  return note
 }
 
 export const TRIP_COVER_GRADIENT =
