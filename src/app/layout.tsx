@@ -5,6 +5,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import "./dark.css";
+import { Analytics } from '@vercel/analytics/next';
 import CookieConsentBar from '@/components/CookieConsentBar';
 import GoogleAnalytics from '@/components/GoogleAnalytics';
 import UtmAttributionCapture from '@/components/UtmAttributionCapture';
@@ -155,6 +156,7 @@ export default function RootLayout({
         {children}
         <CookieConsentBar />
         <GoogleAnalytics />
+        <Analytics />
         <Suspense fallback={null}>
           <UtmAttributionCapture />
         </Suspense>

@@ -4,7 +4,7 @@ import LegalPageLayout from '@/components/LegalPageLayout'
 
 export const dynamic = 'force-dynamic'
 
-const LAST_UPDATED = '28 December 2026'
+const LAST_UPDATED = '2 January 2027'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy - FIBI',
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="text-lg font-semibold text-[color:var(--text-primary)] mt-4 mb-2">How we use your data</h2>
         <p>
-          We use your data to provide the FIBI service (finding and saving places, planning and sharing trips, maps, and cost estimates), to review suggestions and board claims, to send you account-related emails (e.g. password reset, email confirmation) and, if you have opted in, product updates and tips by email or push notification (you can withdraw this at any time). We use email activity to check that our emails arrive, to stop sending product updates after an email bounces or is marked as spam, and to understand which of our emails are useful. We also use data to maintain security and prevent abuse, and, if you accept analytics, to understand how FIBI is used and how people find it.
+          We use your data to provide the FIBI service (finding and saving places, planning and sharing trips, maps, and cost estimates), to review suggestions and board claims, to send you account-related emails (e.g. password reset, email confirmation) and, if you have opted in, product updates and tips by email or push notification (you can withdraw this at any time). We use email activity to check that our emails arrive, to stop sending product updates after an email bounces or is marked as spam, and to understand which of our emails are useful. We also use data to maintain security and prevent abuse, to count visits with Vercel Web Analytics, and, if you accept analytics, to understand how FIBI is used and how people find it.
         </p>
       </section>
 
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         <p className="mb-2">We process your personal data only where we have a lawful basis:</p>
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Contract (Art. 6(1)(b)):</strong> account creation, providing the service, account-related emails (e.g. confirmation, password reset).</li>
-          <li><strong>Legitimate interests (Art. 6(1)(f)):</strong> security, preventing abuse, keeping email delivery working and stopping product emails after a bounce or spam complaint, improving the service, necessary technical processing (e.g. cookies for login).</li>
+          <li><strong>Legitimate interests (Art. 6(1)(f)):</strong> security, preventing abuse, keeping email delivery working and stopping product emails after a bounce or spam complaint, improving the service, counting visits with Vercel Web Analytics, necessary technical processing (e.g. cookies for login).</li>
           <li><strong>Consent (Art. 6(1)(a)):</strong> marketing and product-update emails. You give consent when you tick the optional box at signup, or when you join the updates mailing list with your email; you can withdraw it anytime (e.g. via unsubscribe or by contacting us). Consent also covers Google Analytics, campaign-source and guide cookies, which you can change with Cookie settings, and push notifications, which you can turn off in your settings or browser.</li>
         </ul>
         <p className="mt-3">
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
         <p className="mb-2">We use these service providers to run FIBI:</p>
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Supabase:</strong> database, file storage and sign-in.</li>
-          <li><strong>Vercel:</strong> website hosting.</li>
+          <li><strong>Vercel:</strong> website hosting and visit counts through Vercel Web Analytics.</li>
           <li><strong>Resend:</strong> sending emails and recording whether they were delivered, opened or clicked.</li>
           <li><strong>Google Analytics:</strong> website usage statistics, only if you accept analytics.</li>
           <li><strong>Google Maps and Google Places:</strong> showing maps and looking up places.</li>
@@ -103,6 +103,7 @@ export default function PrivacyPage() {
         <h2 className="text-lg font-semibold text-[color:var(--text-primary)] mt-4 mb-2">Cookies and local storage</h2>
         <ul className="list-disc pl-5 space-y-2">
           <li><strong>Essential cookies:</strong> these keep you signed in and return you to the right page after signing in. FIBI needs them to work.</li>
+          <li><strong>Vercel Web Analytics:</strong> counts visits, pages and campaign links. It does not set cookies.</li>
           <li><strong>Google Analytics cookies</strong> (_ga and _ga_*): set only after you accept analytics. They help us understand how FIBI is used.</li>
           <li><strong>Campaign-source cookie</strong> (fibi_utm_attr): set only after you accept analytics. It remembers the campaign details in the link that first brought you to FIBI for up to 30 days. If you then sign up, we save those details with your account.</li>
           <li><strong>Guide cookie</strong> (fibi_guide_attr): set only after you accept analytics, when you open a travel guide, and kept for up to 30 days. If you then sign up, we record which guide led to your sign-up.</li>
