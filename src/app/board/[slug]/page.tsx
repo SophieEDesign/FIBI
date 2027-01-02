@@ -1,5 +1,6 @@
 import { BoardOpenBeacon } from '@/components/AnalyticsBeacon'
 import TripBoardView from '@/components/TripBoardView'
+import { boardCover } from '@/lib/board-cover'
 import { boardCreditLine } from '@/lib/board-credit'
 import { mergeExperienceCoords } from '@/lib/board-place-coords'
 import { createClient } from '@/lib/supabase/server'
@@ -92,8 +93,14 @@ export async function generateMetadata({
       : `${count} place${count === 1 ? '' : 's'}`
 
   const description = `${placeHint}, saved on FIBI. ${boardCreditLine(board)}.`
+  const cover = boardCover(
+    board,
+    items
+      .filter((i: { screenshot_url?: string | null }) => !i.screenshot_url)
+      .map((i: { thumbnail_url?: string | null }) => i.thumbnail_url)
+  )
   const image =
-    board.cover_image_url ||
+    (cover?.startsWith('/') ? `${siteUrl}${cover}` : cover) ||
     items.find((i: { screenshot_url?: string | null; thumbnail_url?: string | null }) =>
       i.screenshot_url || i.thumbnail_url
     )?.screenshot_url ||

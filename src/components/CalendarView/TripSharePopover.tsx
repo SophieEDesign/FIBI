@@ -190,7 +190,7 @@ export function TripSharePopover({
                 <>
                   <a href={shareUrl} target="_blank" rel="noopener noreferrer" className={linkRow} onClick={close}>
                     <PlansIcon name="external" />
-                    View shared trip
+                    View shared plan
                   </a>
                   <button
                     type="button"
@@ -287,13 +287,13 @@ export function TripMoreMenu({
     <TripPopover
       open={open}
       onOpenChange={onOpenChange}
-      label="More trip options"
+      label="More plan options"
       panelClassName="md:w-60"
       renderTrigger={(props) => (
         <button
           {...props}
           type="button"
-          aria-label="More trip options"
+          aria-label="More plan options"
           className={`${iconButton} border border-[color:var(--border-default)] bg-[color:var(--surface-card)] text-[color:var(--text-primary)] hover:bg-[color:var(--surface-card-hover)]`}
         >
           <PlansIcon name="ellipsis" className={`h-5 w-5 ${uploadingCover ? 'animate-pulse' : ''}`} />
@@ -323,7 +323,7 @@ export function TripMoreMenu({
             }}
           >
             <PlansIcon name="trash" />
-            Delete trip
+            Remove plan
           </button>
         </>
       )}

@@ -3,18 +3,9 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatGbpWhole } from '@/lib/costing/currency'
-import { coverForExperience } from '@/lib/discover/editorial-images'
+import { coverForExperience, HERO_IDS } from '@/lib/discover/editorial-images'
 import { getCatalogueItem } from '@/lib/discover/catalogue'
 import { CATEGORY_LABELS } from '@/lib/discover/types'
-
-const HERO_IDS = [
-  'durdle-door',
-  'bath-weekend',
-  'newquay-surf-lesson',
-  'borough-market',
-  'lake-district-weekend',
-  'longleat',
-] as const
 
 const SAVE_BADGES = [
   'Saved from Instagram',
@@ -28,7 +19,7 @@ const SAVE_BADGES = [
 function priceLine(where: string, adultTicketPence: number | null): string {
   if (adultTicketPence === 0) return `${where} · Free to enter`
   if (adultTicketPence != null && adultTicketPence > 0) {
-    return `${where} · From ${formatGbpWhole(adultTicketPence)}`
+    return `${where} · From ${formatGbpWhole(adultTicketPence)} per adult`
   }
   return where
 }

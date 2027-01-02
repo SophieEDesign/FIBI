@@ -1,5 +1,6 @@
 'use client'
 
+import { displayExperienceTitle } from '@/lib/utils'
 import { useEffect, useRef, useState, useMemo } from 'react'
 import type { SavedItem } from '@/types/database'
 import Link from 'next/link'
@@ -100,7 +101,7 @@ export default function LibraryMapPreview({ items }: LibraryMapPreviewProps) {
       const marker = new g.Marker({
         position: pos,
         map: mapInstanceRef.current,
-        title: item.title || item.place_name || undefined,
+        title: displayExperienceTitle(item),
       })
       markersRef.current.push(marker)
       bounds.extend(pos)

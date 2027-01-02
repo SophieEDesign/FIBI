@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGoogleMapsRouteUrl } from '@/lib/google-maps-route'
+import { buildGoogleMapsRouteUrl, GOOGLE_MAPS_STOP_LIMIT_NOTE, isGoogleMapsRouteCapped } from '@/lib/google-maps-route'
 
 function place(latitude: number | null, longitude: number | null) {
   return { latitude, longitude }
@@ -83,5 +83,12 @@ describe('buildGoogleMapsRouteUrl', () => {
       totalMapped: 2,
       includedCount: 2,
     })
+  })
+
+  it('knows when the link is capped at ten stops', () => {
+    const stops = (n: number) => Array.from({ length: n }, (_, i) => ({ latitude: 50 + i / 10, longitude: -2 }))
+    expect(isGoogleMapsRouteCapped(buildGoogleMapsRouteUrl(stops(10))!)).toBe(false)
+    expect(isGoogleMapsRouteCapped(buildGoogleMapsRouteUrl(stops(11))!)).toBe(true)
+    expect(GOOGLE_MAPS_STOP_LIMIT_NOTE).toBe('Opens the first 10 stops')
   })
 })

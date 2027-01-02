@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SavedItem } from '@/types/database'
-import { getHostname, isMobileDevice } from '@/lib/utils'
+import { isMobileDevice, displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
 import CalculateTripForMe from '@/components/CalculateTripForMe'
@@ -10,6 +10,8 @@ import MadeWithFibi from '@/components/MadeWithFibi'
 import LinkPreview from '@/components/LinkPreview'
 import PlaceDetailDrawer from '@/components/PlaceDetailDrawer'
 import { createClient } from '@/lib/supabase/client'
+import { formatTripDates, hasInvertedDates, tripCoverUrl } from '@/lib/trip-board-meta'
+import { useBrandTripCovers } from '@/lib/use-brand-trip-covers'
 
 interface SharedItineraryViewProps {
   shareToken: string
@@ -69,6 +71,7 @@ function dayLabel(key: string): string {
 
 function formatRange(start?: string | null, end?: string | null): string | null {
   if (!start && !end) return null
+  if (hasInvertedDates(start, end)) return formatTripDates(start, end)
   const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
   const s = start ? new Date(start).toLocaleDateString('en-GB', opts) : null
   const e = end ? new Date(end).toLocaleDateString('en-GB', { ...opts, year: 'numeric' }) : null
@@ -112,6 +115,7 @@ export function useGoogleMaps(): boolean {
 
 export default function SharedItineraryView({ shareToken }: SharedItineraryViewProps) {
   const [data, setData] = useState<SharedItineraryData | null>(null)
+  const { brandCovers } = useBrandTripCovers(data ? [data.itinerary] : [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedItem, setSelectedItem] = useState<SavedItem | null>(null)
@@ -351,7 +355,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
       const marker = new window.google.maps.Marker({
         position: pos,
         map,
-        title: item.title || item.place_name || 'Saved place',
+        title: displayExperienceTitle(item),
         label: { text: String(numberById.get(item.id)), color: '#FFFFFF', fontSize: '12px', fontWeight: '600' },
         icon: {
           path: window.google.maps.SymbolPath?.CIRCLE ?? 0,
@@ -411,7 +415,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
           <h1 className="text-xl font-semibold text-gray-900 mb-2">Couldn&apos;t open this trip</h1>
           <p className="text-sm text-gray-600 mb-6">{error}</p>
           <Link href="/" className="inline-flex items-center h-10 px-5 rounded-full bg-sky-500 text-white text-sm font-medium hover:bg-sky-600 transition-colors">
-            Go to Fibi
+            Go to FIBI
           </Link>
         </div>
       </div>
@@ -420,7 +424,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
 
   const { itinerary } = data
   const dateRange = formatRange(itinerary.start_date, itinerary.end_date)
-  const coverUrl = itinerary.cover_image_url || orderedItems[0]?.screenshot_url || orderedItems[0]?.thumbnail_url
+  const coverUrl = tripCoverUrl({ cover_image_url: itinerary.cover_image_url ?? null }, orderedItems, brandCovers)
   const placeCount = `${orderedItems.length} ${orderedItems.length === 1 ? 'place' : 'places'}`
 
   const primaryBtn = 'inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-full text-sm font-medium bg-sky-500 text-white hover:bg-sky-600 active:scale-[0.985] transition disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap'
@@ -435,7 +439,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
     if (addToAccountSuccess) {
       return (
         <Link href={`/app/calendar?itinerary_id=${encodeURIComponent(addToAccountSuccess.itinerary_id)}`} className={primaryBtn}>
-          Open in Fibi
+          Open in FIBI
         </Link>
       )
     }
@@ -476,7 +480,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
         <div className="absolute top-4 left-4 right-4 flex items-center justify-between pt-[env(safe-area-inset-top)]">
           <Link href="/" className="inline-flex items-center gap-2 h-9 pl-2 pr-3.5 rounded-full bg-white/80 backdrop-blur-xl backdrop-saturate-150 shadow-soft text-sm font-medium text-gray-900">
             <img src="/fibi-mark.png" alt="" className="h-[22px] w-auto" />
-            Fibi
+            FIBI
           </Link>
           <button
             type="button"
@@ -507,7 +511,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
 
         {!user && !addToAccountSuccess && (
           <p className="mt-3 text-sm text-gray-600">
-            {isCollaborateShare ? 'Join to add and plan places together.' : 'Save a copy to your own Fibi.'}{' '}
+            {isCollaborateShare ? 'Join to add and plan places together.' : 'Save a copy to your own FIBI.'}{' '}
             Already have an account?{' '}
             <Link href={loginHref} className="font-medium text-sky-600 hover:text-sky-700">Sign in</Link>
           </p>
@@ -586,7 +590,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
         ) : (
           <ol className="mt-4 grid gap-2.5">
             {visibleItems.map((item) => {
-              const title = item.title || item.place_name || getHostname(item.url)
+              const title = displayExperienceTitle(item)
               const place = item.place_name && item.place_name !== title ? item.place_name : item.formatted_address
               const image = item.screenshot_url || item.thumbnail_url
               const isActive = highlightId === item.id
@@ -611,7 +615,7 @@ export default function SharedItineraryView({ shareToken }: SharedItineraryViewP
                         <img src={getProxiedImageUrl(image) || image} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                       ) : (
                         <span className="absolute inset-0">
-                          <LinkPreview url={item.url} ogImage={item.thumbnail_url} screenshotUrl={item.screenshot_url} description={item.description} platform={item.platform} hideLabel />
+                          <LinkPreview url={item.url} ogImage={item.thumbnail_url} screenshotUrl={item.screenshot_url} description={item.description} platform={item.platform} placeName={item.place_name} hideLabel />
                         </span>
                       )}
                     </span>

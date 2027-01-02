@@ -3,6 +3,7 @@
  */
 
 import { containsWords, experiencePlaces, normaliseText, placeSlug } from '@/lib/discover/places'
+import { parseSeason, SEASON_LABELS } from '@/lib/discover/seasons'
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -11,7 +12,7 @@ import {
   type ExperienceCategory,
 } from '@/lib/discover/types'
 
-export const QUICK_FILTER_PARAMS = ['free', 'family', 'adults_only', 'place'] as const
+export const QUICK_FILTER_PARAMS = ['free', 'family', 'adults_only', 'place', 'season'] as const
 
 /** Every Discover param carried between the list and detail pages. */
 export const DISCOVER_PARAMS = [
@@ -173,6 +174,8 @@ export function activeFilters(sp: DiscoverParams, places: PlaceOption[] = []): A
     const labels = v('category').split(',').filter(isExperienceCategory).map((c) => CATEGORY_LABELS[c])
     if (labels.length) add('category', labels.join(', '))
   }
+  const season = parseSeason(v('season'))
+  if (season) add('season', SEASON_LABELS[season])
   if (v('place')) {
     const slug = placeSlug(v('place'))
     add('place', places.find((p) => p.slug === slug)?.label ?? v('place'))

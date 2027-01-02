@@ -3,6 +3,8 @@ import { requireUser } from '@/lib/auth'
 import { sendInviteEmail } from '@/lib/email-templates'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 import { ensureShareLink } from '@/lib/itinerary-share-link'
+import { isValidEmail, normaliseEmail } from '@/lib/email-validation'
+import { ALREADY_INVITED, inviteCollaborator } from '@/lib/collaborator-invite'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     const itinerary_id = body?.itinerary_id
-    const recipientEmailRaw = typeof body?.recipientEmail === 'string' ? body.recipientEmail.trim() : ''
+    const recipientEmailRaw = typeof body?.recipientEmail === 'string' ? normaliseEmail(body.recipientEmail) : ''
     const recipientEmail = recipientEmailRaw || undefined
     const recipientName = body?.recipientName
     const itineraryName = body?.itineraryName
@@ -47,9 +49,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Basic email validation (Resend requires email@example.com or "Name <email@example.com>")
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(recipientEmail)) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 })
+    if (!isValidEmail(recipientEmail)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
 
     // Verify the itinerary exists and belongs to the user
@@ -72,13 +73,13 @@ export async function POST(request: NextRequest) {
 
     // For collaborate, add recipient as invited collaborator
     if (share_type === 'collaborate') {
-      const { error: collabError } = await supabase.from('itinerary_collaborators').insert({
-        itinerary_id,
-        invited_email: recipientEmail.toLowerCase(),
-        invited_by: user.id,
+      const result = await inviteCollaborator(supabase, {
+        itineraryId: itinerary_id,
+        email: recipientEmail,
+        owner: { id: user.id, email: user.email },
       })
-      if (collabError && collabError.code !== '23505') {
-        console.error('Error creating collaborator invite:', collabError)
+      if (result === 'already_invited') {
+        return NextResponse.json({ error: ALREADY_INVITED, code: 'already_invited' }, { status: 409 })
       }
     }
 
@@ -125,6 +126,15 @@ export async function POST(request: NextRequest) {
       })
     } catch (emailError: any) {
       console.error('Error sending invite email:', emailError)
+      if (share_type === 'collaborate') {
+        // Let the owner try again once the invite email failed to send.
+        await supabase
+          .from('itinerary_collaborators')
+          .delete()
+          .eq('itinerary_id', itinerary_id)
+          .eq('invited_email', recipientEmail)
+          .is('user_id', null)
+      }
       const message = emailError?.message || ''
       // Don't expose env var names to the client; show a friendly message when email isn't configured
       if (message.includes('RESEND_API_KEY') || message.includes('not set')) {

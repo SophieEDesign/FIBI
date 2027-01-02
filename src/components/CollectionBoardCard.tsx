@@ -1,44 +1,10 @@
 import Link from 'next/link'
+import { coverForBoard } from '@/lib/board-cover'
 import { REGION_BY_SLUG } from '@/lib/discover/board-regions'
 import type { ApprovedDirectoryBoard } from '@/types/database'
 
 const FALLBACK_DESCRIPTION =
   'A ready-made board of places worth keeping. Open it, then add it to your own plans.'
-
-const COVER_BY_SLUG: Record<string, string> = {
-  'hampshire-adventures': '/editorial/forest.jpg',
-  'discover-the-dorset-coast': '/editorial/places/durdle-door.jpg',
-  'cornwall-escapes': '/editorial/places/cornwall-coast.jpg',
-  'rainy-day-adventures': '/editorial/places/bath.jpg',
-  'your-2027-festival-bucket-list': '/editorial/festival.jpg',
-  'europe-beyond-the-obvious': '/editorial/village.jpg',
-  'a-little-time-for-yourself': '/editorial/weekend.jpg',
-  'somewhere-completely-different': '/editorial/adventure.jpg',
-  'north-wales-escapes': '/editorial/adventure.jpg',
-  'scotland-escapes': '/editorial/lakes.jpg',
-  'uk-gardens-and-slow-weekends': '/editorial/places/cotswolds-bibury.jpg',
-}
-
-const COVER_FALLBACKS = [
-  '/editorial/coast.jpg',
-  '/editorial/forest.jpg',
-  '/editorial/adventure.jpg',
-  '/editorial/places/cotswolds-bibury.jpg',
-  '/editorial/places/cornwall-coast.jpg',
-  '/editorial/weekend.jpg',
-  '/editorial/festival.jpg',
-  '/editorial/relax.jpg',
-]
-
-export function coverForBoard(board: ApprovedDirectoryBoard): string {
-  if (board.cover_image_url) return board.cover_image_url
-  if (COVER_BY_SLUG[board.public_slug]) return COVER_BY_SLUG[board.public_slug]
-  let hash = 0
-  for (let i = 0; i < board.public_slug.length; i++) {
-    hash = (hash + board.public_slug.charCodeAt(i) * (i + 1)) % COVER_FALLBACKS.length
-  }
-  return COVER_FALLBACKS[hash] || COVER_FALLBACKS[0]
-}
 
 function regionLabel(board: ApprovedDirectoryBoard): string | null {
   return REGION_BY_SLUG[board.public_slug] || null
@@ -47,8 +13,10 @@ function regionLabel(board: ApprovedDirectoryBoard): string | null {
 export default function CollectionBoardCard({
   board,
   reason,
+  featured = false,
 }: {
   board: ApprovedDirectoryBoard
+  featured?: boolean
   /** Why this board was picked for the person looking. */
   reason?: string | null
 }) {
@@ -81,7 +49,7 @@ export default function CollectionBoardCard({
       <div className="p-5 flex-1 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-faint">
           <span className="font-medium text-sky-300">Ready-made board</span>
-          {board.directory_featured ? (
+          {featured ? (
             <>
               <span aria-hidden>·</span>
               <span className="text-sky-300 font-medium">Featured</span>

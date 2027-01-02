@@ -16,7 +16,7 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/core'
-import { cleanDisplayText, displayExperienceTitle, getHostname, isMobileDevice, uploadScreenshot } from '@/lib/utils'
+import { displayCaption, displayExperienceTitle, isMobileDevice, uploadScreenshot } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
@@ -32,7 +32,11 @@ import ShareeAvatars, { type ShareePerson } from '@/components/ShareeAvatars'
 import { useCostData } from '@/lib/costing/use-cost-data'
 import { totalForTrip } from '@/lib/costing/trip-places'
 import { tripTotalLabel } from '@/lib/costing/trip-total'
-import { matchesTripFilter, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { matchesTripFilter, tripCoverUrl, tripLocationHint, type TripBoardFilter } from '@/lib/trip-board-meta'
+import { isBrandAssetBytes, isBrandAssetUrl } from '@/lib/brand-assets'
+import { useBrandTripCovers } from '@/lib/use-brand-trip-covers'
+import { isValidEmail, normaliseEmail } from '@/lib/email-validation'
+import { formatCategoryLabel } from '@/lib/category-labels'
 import { validateTripDates } from '@/lib/trip-days'
 import { persistTripPositions, removePlaceFromTrip } from '@/lib/trip-place-writes'
 import { eventStartDay, plannedDateWhenAddedToTrip, suggestedPlanDates } from '@/lib/trip-event-dates'
@@ -53,6 +57,7 @@ interface CalendarViewProps {
   user: User
   initialItineraries?: Itinerary[]
   initialItems?: SavedItem[]
+  initialBrandCovers?: string[]
 }
 
 interface CalendarDay {
@@ -66,9 +71,11 @@ export default function CalendarView({
   user,
   initialItineraries,
   initialItems,
+  initialBrandCovers,
 }: CalendarViewProps) {
   const [items, setItems] = useState<SavedItem[]>(initialItems ?? [])
   const [itineraries, setItineraries] = useState<Itinerary[]>(initialItineraries ?? [])
+  const { brandCovers, forgetBrandCover } = useBrandTripCovers(itineraries, initialBrandCovers)
   const [loading, setLoading] = useState(!(initialItems && initialItineraries))
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -797,6 +804,10 @@ export default function CalendarView({
     if (!file || !user || !selectedItineraryId) return
     setUploadingCover(true)
     try {
+      if (isBrandAssetUrl(`/${encodeURIComponent(file.name)}`) || (await isBrandAssetBytes(await file.arrayBuffer()))) {
+        alert('Choose a photo from your own travels for this cover.')
+        return
+      }
       const ext = file.name.split('.').pop() || 'jpg'
       const path = `${user.id}/trip-covers/${selectedItineraryId}.${ext}`
       const { data: uploadData, error: uploadError } = await supabase.storage
@@ -805,6 +816,7 @@ export default function CalendarView({
       if (uploadError) throw uploadError
       const { data: urlData } = supabase.storage.from('screenshots').getPublicUrl(uploadData.path)
       const coverUrl = urlData.publicUrl
+      forgetBrandCover(coverUrl)
       const { error: updateError } = await supabase
         .from('itineraries')
         .update({ cover_image_url: coverUrl })
@@ -842,7 +854,7 @@ export default function CalendarView({
       await loadItems()
     } catch (error) {
       console.error('Error removing itinerary:', error)
-      alert('Failed to remove trip. Please try again.')
+      alert("That didn't work. Try again.")
     } finally {
       setRemovingItinerary(false)
     }
@@ -971,6 +983,7 @@ export default function CalendarView({
     setPlanTogetherTripId(selectedItineraryId)
   }, [selectedItineraryId, planTogetherEligible])
 
+  const pendingDateCheck = useRef<string | null>(searchParams.get('dates') === 'check' ? urlItineraryId : null)
   useEffect(() => {
     setShowAddFromSaved(false)
     setShowCollectionSettings(false)
@@ -978,26 +991,32 @@ export default function CalendarView({
     setTripDateError(null)
   }, [selectedItineraryId])
 
+  useEffect(() => {
+    if (!selectedItinerary || pendingDateCheck.current !== selectedItinerary.id) return
+    pendingDateCheck.current = null
+    if (searchParams.get('dates')) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('dates')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search)
+    }
+    if (selectedItinerary.user_id !== user?.id) return
+    setEditTripStart(selectedItinerary.start_date || '')
+    setEditTripEnd(selectedItinerary.end_date || '')
+    setTripDateError(validateTripDates(selectedItinerary.start_date, selectedItinerary.end_date))
+    setEditingTripDates(true)
+  }, [selectedItinerary, user?.id, searchParams])
+
   // Board display: sorted flat list or grouped by category/location (for Board tab only)
   const boardDisplay = useMemo((): BoardDisplay => {
     if (!selectedItineraryId || tripPlacesOrdered.length === 0) return { flat: [] }
-    const getCategoryLabel = (item: SavedItem): string => {
-      if (!item.category) return 'Other'
-      try {
-        const parsed = JSON.parse(item.category)
-        const arr = Array.isArray(parsed) ? parsed : [parsed]
-        return (arr[0] && String(arr[0]).trim()) || 'Other'
-      } catch {
-        return (item.category && String(item.category).trim()) || 'Other'
-      }
-    }
+    const getCategoryLabel = (item: SavedItem): string => formatCategoryLabel(item.category) || 'Other'
     const getLocationLabel = (item: SavedItem): string =>
       (item.location_city && item.location_city.trim()) || (item.location_country && item.location_country.trim()) || 'No location'
     const sortItems = (list: SavedItem[]) => {
       const copy = [...list]
       if (boardSort === 'position') return copy
       if (boardSort === 'title') {
-        const title = (i: SavedItem) => (i.title || i.place_name || getHostname(i.url) || '').toLowerCase()
+        const title = (i: SavedItem) => displayExperienceTitle(i).toLowerCase()
         return copy.sort((a, b) => title(a).localeCompare(title(b)))
       }
       if (boardSort === 'date-added') {
@@ -1514,17 +1533,17 @@ export default function CalendarView({
         {hasPlacesNoTrips && (
           <div className="max-w-xl mx-auto text-center py-14 md:py-20">
             <h2 className="text-2xl md:text-3xl font-medium text-charcoal mb-3 leading-tight tracking-[-0.02em]">
-              Start shaping your next trip.
+              Start shaping your next plan.
             </h2>
             <p className="text-base text-secondary mb-8 leading-relaxed">
-              Group your saved places into a trip. You can add dates later.
+              Group your saved places into a plan. You can add dates later.
             </p>
             <button
               type="button"
               onClick={() => setShowCreateItineraryModal(true)}
               className="inline-block bg-accent text-white px-8 py-3 rounded-full font-medium hover:bg-accent-hover shadow-soft transition-colors duration-fast"
             >
-              Create your first trip
+              Start your first plan
             </button>
             <div className="mt-4">
               <Link href="/collections" className="text-sm font-medium text-accent hover:underline">
@@ -1541,7 +1560,7 @@ export default function CalendarView({
               Start with somewhere you love.
             </h2>
             <p className="text-base text-secondary mb-8 leading-relaxed">
-              Save a place first. Then gather your favourites into a trip.
+              Save a place first. Then gather your favourites into a plan.
             </p>
             <Link
               href="/add"
@@ -1563,7 +1582,7 @@ export default function CalendarView({
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="min-w-0">
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-charcoal">
-                  Trips & boards
+                  Plans
                 </h1>
                 <p className="mt-1.5 text-sm sm:text-base text-secondary max-w-md leading-relaxed">
                   Organise places into boards for trips, weekends away and someday ideas.
@@ -1625,7 +1644,7 @@ export default function CalendarView({
                 <div className="rounded-[22px] border border-[color:var(--border-subtle)] bg-white px-6 py-12 text-center shadow-soft">
                   <p className="text-secondary">
                     {tripBoardFilter === 'all'
-                      ? 'No trips yet. Create one to get started.'
+                      ? "No plans yet. Start one whenever you're ready."
                       : 'Nothing in this filter yet.'}
                   </p>
                   {tripBoardFilter !== 'all' && (
@@ -1649,6 +1668,15 @@ export default function CalendarView({
                         costLabel={tripCostLabels[itinerary.id]}
                         sharees={collaboratorsByItinerary[itinerary.id] ?? []}
                         onOpen={() => setSelectedItineraryId(itinerary.id)}
+                        unusableCovers={brandCovers}
+                        onCheckDates={
+                          itinerary.user_id === user?.id
+                            ? () => {
+                                pendingDateCheck.current = itinerary.id
+                                setSelectedItineraryId(itinerary.id)
+                              }
+                            : undefined
+                        }
                       />
                     ))}
                   </div>
@@ -1703,12 +1731,8 @@ export default function CalendarView({
                   key={selectedItinerary.id}
                   trip={selectedItinerary}
                   isOwner={isTripOwner}
-                  coverUrl={
-                    selectedItinerary.cover_image_url ||
-                    tripPlacesOrdered[0]?.screenshot_url ||
-                    tripPlacesOrdered[0]?.thumbnail_url ||
-                    null
-                  }
+                  coverUrl={tripCoverUrl(selectedItinerary, tripPlacesOrdered, brandCovers)}
+                  locationHint={tripLocationHint(tripPlacesOrdered)}
                   placeCount={tripPlacesOrdered.length}
                   collaborators={collaboratorsByItinerary[selectedItinerary.id] ?? []}
                   shareUrl={isTripOwner ? shareUrl : null}
@@ -1717,9 +1741,11 @@ export default function CalendarView({
                   showInviteHint={planTogetherEligible && planTogetherTripId === selectedItineraryId}
                   onEditDates={() => {
                     const suggested = suggestedPlanDates(selectedItinerary, tripPlacesOrdered)
-                    setEditTripStart(selectedItinerary.start_date || suggested?.start || '')
-                    setEditTripEnd(selectedItinerary.end_date || suggested?.end || '')
-                    setTripDateError(null)
+                    const start = selectedItinerary.start_date || suggested?.start || ''
+                    const end = selectedItinerary.end_date || suggested?.end || ''
+                    setEditTripStart(start)
+                    setEditTripEnd(end)
+                    setTripDateError(validateTripDates(start || null, end || null))
                     setEditingTripDates(true)
                   }}
                   onInvite={() => {
@@ -1754,6 +1780,8 @@ export default function CalendarView({
                     <input
                       type="date"
                       aria-label="End date"
+                      aria-invalid={tripDateError ? true : undefined}
+                      aria-describedby={tripDateError ? 'trip-date-error' : undefined}
                       value={editTripEnd}
                       onChange={(e) => {
                         setEditTripEnd(e.target.value)
@@ -1778,7 +1806,7 @@ export default function CalendarView({
                     </button>
                   </div>
                   {tripDateError && (
-                    <p role="alert" className="mt-2 text-sm text-[color:var(--status-danger-fg)]">{tripDateError}</p>
+                    <p id="trip-date-error" role="alert" className="mt-2 text-sm text-[color:var(--status-danger-fg)]">{tripDateError}</p>
                   )}
                 </div>
               )}
@@ -1897,10 +1925,10 @@ export default function CalendarView({
               ) : tripPlacesOrdered.length === 0 ? (
                     <div className="max-w-xl mx-auto text-center py-14 md:py-20">
                       <h2 className="text-2xl md:text-3xl font-medium text-[#1f2937] mb-3 leading-tight">
-                        Start shaping this trip.
+                        Start shaping this plan.
                       </h2>
                       <p className="text-base text-[#6b7280] mb-8 leading-relaxed">
-                        Add places to build your board.
+                        Add places to fill it out.
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-3">
                         <Link
@@ -2477,7 +2505,7 @@ export default function CalendarView({
           >
             <div className="bg-white rounded-2xl max-w-md w-full max-h-[min(90dvh,100%)] overflow-y-auto overscroll-contain px-5 pb-6 sm:px-6 shadow-xl">
               <div className="sticky top-0 z-10 -mx-5 mb-2 flex items-center justify-between bg-white px-5 pb-3 pt-5 sm:-mx-6 sm:px-6">
-                <h2 id="share-trip-title" className="text-xl font-semibold text-gray-900">Share trip</h2>
+                <h2 id="share-trip-title" className="text-xl font-semibold text-gray-900">Share plan</h2>
                 <button
                   onClick={() => {
                     setShowShareModal(false)
@@ -2521,7 +2549,7 @@ export default function CalendarView({
                         />
                         <div>
                           <span className="font-medium text-gray-900">Collaborate</span>
-                          <p className="text-xs text-gray-600 mt-0.5">Work on the same trip together. They&apos;ll see it in their Trips and you&apos;ll see who it&apos;s shared with.</p>
+                          <p className="text-xs text-gray-600 mt-0.5">Work on the same plan together. They&apos;ll see it in their Plans and you&apos;ll see who it&apos;s shared with.</p>
                         </div>
                       </label>
                       <label className="flex items-start gap-3 p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 has-[:checked]:border-gray-900 has-[:checked]:bg-gray-50">
@@ -2664,8 +2692,8 @@ export default function CalendarView({
                   </div>
                   <p className="text-xs text-gray-600 mt-2">
                     {shareType === 'collaborate'
-                      ? 'Share this link so others can join as collaborators. They\'ll see the trip in their Trips and can edit it.'
-                      : 'Anyone with this link can view your trip. They can add a copy to their account.'}
+                      ? 'Share this link so others can join as collaborators. They\'ll see the plan in their Plans and can edit it.'
+                      : 'Anyone with this link can view your plan. They can add a copy to their account.'}
                   </p>
                   {shareType === 'collaborate' && shareCollaborators.length > 0 && (
                     <div className="mt-3 flex items-center gap-2">
@@ -2761,9 +2789,13 @@ export default function CalendarView({
                       onClick={async () => {
                         if (!inviteEmail.trim() || !selectedItineraryId || !shareUrl) return
 
-                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-                        if (!emailRegex.test(inviteEmail.trim())) {
-                          setInviteError('Please enter a valid email address')
+                        const recipientEmail = normaliseEmail(inviteEmail)
+                        if (!isValidEmail(recipientEmail)) {
+                          setInviteError('Please enter a valid email address.')
+                          return
+                        }
+                        if (shareType === 'collaborate' && user?.email && normaliseEmail(user.email) === recipientEmail) {
+                          setInviteError('Already invited')
                           return
                         }
 
@@ -2784,7 +2816,7 @@ export default function CalendarView({
                             headers,
                             body: JSON.stringify({
                               itinerary_id: selectedItineraryId,
-                              recipientEmail: inviteEmail.trim(),
+                              recipientEmail,
                               recipientName: inviteName.trim() || undefined,
                               itineraryName: selectedItinerary?.name,
                               share_type: shareType,
@@ -2793,6 +2825,11 @@ export default function CalendarView({
                           })
 
                           const data = await response.json()
+
+                          if (data.code === 'already_invited') {
+                            setInviteError('Already invited')
+                            return
+                          }
 
                           if (!response.ok) {
                             throw new Error(data.error || 'Failed to send invite')
@@ -2847,7 +2884,7 @@ export default function CalendarView({
                       <p className="text-xs text-red-600 mt-1">{inviteError}</p>
                     )}
                     {inviteSent && (
-                      <p className="text-xs text-green-600 mt-1">Invite email sent successfully! 🎉</p>
+                      <p className="text-xs text-green-600 mt-1">Invite sent.</p>
                     )}
                   </div>
                 </div>
@@ -2858,8 +2895,8 @@ export default function CalendarView({
                     onClick={async () => {
                       try {
                         await navigator.share({
-title: 'Shared trip',
-          text: 'Check out this trip',
+title: 'Shared plan',
+          text: 'Take a look at this plan',
                           url: shareUrl,
                         })
                       } catch (error: any) {
@@ -2911,9 +2948,9 @@ title: 'Shared trip',
         {showRemoveItineraryModal && selectedItineraryId && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className="bg-white rounded-xl shadow-xl max-w-sm w-full p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Remove trip?</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Remove plan?</h3>
               <p className="text-sm text-gray-600 mb-6">
-                Remove &quot;{itineraries.find((i) => i.id === selectedItineraryId)?.name ?? 'this trip'}&quot;? Places in it will be removed from this trip.
+                Remove &quot;{itineraries.find((i) => i.id === selectedItineraryId)?.name ?? 'this plan'}&quot;? Your places will stay in Saved.
               </p>
               <div className="flex gap-3">
                 <button
@@ -3006,7 +3043,7 @@ function PlaceCard({ item, isDragging, compact = false, overlay = false, onSelec
       }
     : undefined
 
-  const displayTitle = item.title || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
   const imageUrl = item.screenshot_url || item.thumbnail_url
 
   // Handle click/tap
@@ -3149,7 +3186,7 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
       }
     : undefined
 
-  const displayTitle = item.title || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
   const imageUrl = item.screenshot_url || item.thumbnail_url
 
   // Parse categories and statuses
@@ -3231,9 +3268,9 @@ function PlaceListItem({ item, isDragging, onSelect, onAssignDate, isMobile = fa
             {displayTitle}
           </h4>
           
-          {cleanDisplayText(item.description) && (
+          {displayCaption(item.description) && (
             <p className="text-xs md:text-sm text-gray-600 mb-2 line-clamp-2">
-              {cleanDisplayText(item.description)}
+              {displayCaption(item.description)}
             </p>
           )}
 

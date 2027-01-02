@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import InstallOnPhone from '@/components/InstallOnPhone'
 import TravelProfileForm from '@/components/TravelProfileForm'
 import ThemeToggle from '@/components/ThemeToggle'
+import AccountDataSection from '@/components/AccountDataSection'
 
 interface UserStats {
   totalPlaces: number
@@ -192,8 +193,14 @@ export default function ProfilePage() {
       <div className="max-w-2xl mx-auto px-4 py-4 md:py-6">
         {/* Header */}
         <header className="mb-6">
-          <h1 className="text-xl md:text-2xl font-bold text-gray-900">Profile</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl md:text-2xl font-bold text-gray-900">Profile</h1>
+            <span className="inline-flex items-center rounded-full bg-[color:var(--status-info-bg)] px-2.5 py-0.5 text-xs font-medium text-[color:var(--status-info-fg)]">
+              Early Access — Free
+            </span>
+          </div>
           <p className="text-xs md:text-sm text-gray-500 mt-0.5">Your home base for the things you want to do</p>
+          <p className="text-xs text-gray-500 mt-1">FIBI is free while we&apos;re in Early Access.</p>
         </header>
 
         {/* Error Message */}
@@ -383,6 +390,7 @@ export default function ProfilePage() {
                 <div className="font-medium text-gray-900">Admin</div>
               </Link>
             )}
+            <AccountDataSection email={user.email} />
             <a
               href="/api/auth/signout"
               className="block w-full text-left px-4 py-3 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { SavedItem } from '@/types/database'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
@@ -35,7 +35,7 @@ export default function PlaceDetailDrawer({
   const visitedRef = useRef(visited)
   visitedRef.current = visited
   const supabase = createClient()
-  const displayTitle = item.title || item.place_name || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
   const locationStr =
     item.place_name ||
     item.formatted_address ||
@@ -208,6 +208,7 @@ export default function PlaceDetailDrawer({
                   screenshotUrl={item.screenshot_url}
                   description={item.description}
                   platform={item.platform}
+                  placeName={item.place_name}
                   hideLabel
                 />
               </div>

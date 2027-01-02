@@ -4,8 +4,9 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { SavedItem, CATEGORIES, Itinerary } from '@/types/database'
 import { useRouter } from 'next/navigation'
+import { formatCategoryLabel, withUsedCategories } from '@/lib/category-labels'
 import Link from 'next/link'
-import { getHostname, uploadScreenshot, cleanOGTitle, generateHostnameTitle, isGenericOgTitle } from '@/lib/utils'
+import { displayCaption, uploadScreenshot, cleanOGTitle, generateHostnameTitle, isGenericOgTitle, displayExperienceTitle } from '@/lib/utils'
 import { deriveLocationStatus } from '@/lib/location-status'
 import {
   isHostedThumbnailUrl,
@@ -14,6 +15,7 @@ import {
 import { isTikTokUrl } from '@/lib/tiktok-url'
 import GooglePlacesInput from '@/components/GooglePlacesInput'
 import EmbedPreview from '@/components/EmbedPreview'
+import PreviewFallback from '@/components/PreviewFallback'
 import SavedItemCostPanel from '@/components/SavedItemCostPanel'
 import ExperienceKindField from '@/components/ExperienceKindField'
 import SavedItemDirectoryLinkCard from '@/components/SavedItemDirectoryLinkCard'
@@ -53,6 +55,9 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
   
   // Location fields (edit mode only)
   const [description, setDescription] = useState('')
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [editingCaption, setEditingCaption] = useState(false)
+  const [failedScreenshot, setFailedScreenshot] = useState<string | null>(null)
   const [selectedPlace, setSelectedPlace] = useState<{
     place_name: string
     place_id: string
@@ -545,7 +550,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
       }
     } catch (err) {
       console.error('Error creating trip:', err)
-      alert('Failed to create trip. Please try again.')
+      alert("That plan couldn't be started. Try again.")
     } finally {
       setCreatingItinerary(false)
     }
@@ -935,6 +940,8 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
 
   // Primary actions: back to the post you saved, and directions to the place
   const hasPlatformName = item.platform && item.platform !== 'Other'
+  const shownTitle = displayExperienceTitle({ ...item, title, description })
+  const shownCaption = displayCaption(description)
   const directionsUrl =
     item.latitude != null && item.longitude != null
       ? `https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}${item.place_id ? `&destination_place_id=${encodeURIComponent(item.place_id)}` : ''}`
@@ -966,67 +973,47 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
           {/* Preview area */}
           <div className="aspect-video bg-gray-100 relative overflow-hidden">
             {/* Preview priority: screenshot_url > embed preview (oEmbed/OG thumbnail) > placeholder */}
-            {item.screenshot_url ? (
+            {item.screenshot_url && failedScreenshot !== item.screenshot_url ? (
               // Show screenshot if uploaded
               <>
                 <img
                   src={item.screenshot_url}
-                  alt={title || item.title || getHostname(item.url)}
+                  alt={shownTitle}
                   className="w-full h-full object-cover"
                   loading="lazy"
+                  onError={() => setFailedScreenshot(item.screenshot_url)}
                 />
                 <div className="absolute top-4 left-4 px-2 py-1 bg-black/70 text-white text-xs rounded">
                   Your screenshot
                 </div>
-                <div className="hidden w-full h-full items-center justify-center bg-gray-50">
-                  <div className="text-center">
-                    <div className="text-gray-400 text-5xl mb-3">
-                      {item.platform === 'TikTok' ? '🎵' : item.platform === 'Instagram' ? '📷' : item.platform === 'YouTube' ? '▶️' : '🔗'}
-                    </div>
-                    <p className="text-sm text-gray-500 px-4">Preview unavailable</p>
-                  </div>
-                </div>
               </>
-            ) : item.thumbnail_url ? (
-              // Show embed preview (oEmbed thumbnail or OG thumbnail) if no screenshot but has thumbnail
-              <>
+            ) : (
+              <div className="relative w-full h-full">
                 <EmbedPreview
                   url={item.url}
                   thumbnailUrl={item.thumbnail_url}
                   platform={item.platform}
-                  displayTitle={title || item.title || getHostname(item.url)}
+                  displayTitle={shownTitle}
+                  placeholder={
+                    <>
+                      <PreviewFallback
+                        url={item.url}
+                        label={item.place_name}
+                        category={item.category || item.experience_kind}
+                        className="pb-12"
+                      />
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/85 px-3 py-1.5 text-xs font-medium text-gray-900 shadow-soft hover:bg-white"
+                      >
+                        View original
+                      </a>
+                    </>
+                  }
                 />
-                <div className="hidden w-full h-full items-center justify-center bg-gray-50">
-                  <div className="text-center">
-                    <div className="text-gray-400 text-5xl mb-3">
-                      {item.platform === 'TikTok' ? '🎵' : item.platform === 'Instagram' ? '📷' : item.platform === 'YouTube' ? '▶️' : '🔗'}
-                    </div>
-                    <p className="text-sm text-gray-500 px-4">Preview unavailable</p>
-                  </div>
-                </div>
-              </>
-            ) : (
-              // Show placeholder if no screenshot and no thumbnail (oEmbed will try to fetch)
-              <>
-                {/* Placeholder - positioned absolutely so image can overlay it */}
-                <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-gray-50">
-                  <div className="text-center">
-                    <div className="text-gray-400 text-5xl mb-3">
-                      {item.platform === 'TikTok' ? '🎵' : item.platform === 'Instagram' ? '📷' : item.platform === 'YouTube' ? '▶️' : '🔗'}
-                    </div>
-                    <p className="text-sm text-gray-500 px-4">Preview unavailable</p>
-                  </div>
-                </div>
-                {/* EmbedPreview - will overlay placeholder if image loads */}
-                <div className="relative w-full h-full">
-                  <EmbedPreview
-                    url={item.url}
-                    thumbnailUrl={null}
-                    platform={item.platform}
-                    displayTitle={title || item.title || getHostname(item.url)}
-                  />
-                </div>
-              </>
+              </div>
             )}
             
             {/* Platform badge - top right */}
@@ -1137,12 +1124,17 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
 
             <div className="mb-6">
               <div className="mb-4">
-                <label className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Title</label>
+                <label htmlFor="item-title" className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Title</label>
                 <input
+                  id="item-title"
                   type="text"
-                  value={title}
+                  value={editingTitle || !title.trim() ? title : shownTitle}
                   onChange={(e) => setTitle(e.target.value)}
-                  onBlur={handleTitleBlur}
+                  onFocus={() => setEditingTitle(true)}
+                  onBlur={() => {
+                    setEditingTitle(false)
+                    void handleTitleBlur()
+                  }}
                   className="w-full text-2xl font-bold text-[color:var(--text-primary)] px-0 py-2 border-0 border-b-2 border-transparent focus:border-[color:var(--border-default)] focus:outline-none transition-colors bg-transparent"
                   placeholder="Add a title..."
                   required
@@ -1150,16 +1142,20 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               </div>
 
               <div className="mb-4">
-                <label className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Caption</label>
+                <label htmlFor="item-caption" className="block text-xs font-medium text-[color:var(--text-tertiary)] mb-1">Caption</label>
                 <textarea
-                  value={description}
+                  id="item-caption"
+                  value={editingCaption ? description : shownCaption}
                   onChange={(e) => setDescription(e.target.value)}
+                  onFocus={() => setEditingCaption(true)}
                   onBlur={() => {
-                    void saveField('description', description.trim() || null)
+                    setEditingCaption(false)
+                    const next = description.trim() || null
+                    if (next !== (item.description?.trim() || null)) void saveField('description', next)
                   }}
                   rows={3}
                   className="w-full text-sm text-[color:var(--text-secondary)] px-0 py-2 border-0 border-b border-transparent focus:border-[color:var(--border-default)] focus:outline-none transition-colors resize-y min-h-[4.5rem] bg-transparent"
-                  placeholder="Post caption pulls through from TikTok and Instagram when available"
+                  placeholder={description.trim() ? 'Edit to see the full caption' : 'Post caption pulls through from TikTok and Instagram when available'}
                 />
               </div>
 
@@ -1254,13 +1250,13 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
               <div className="space-y-4">
                 {/* Trip selector */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Trip</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Plan</label>
                   <select
                     value={selectedItineraryId || ''}
                     onChange={(e) => handleItineraryChange(e.target.value || null)}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sky-400 focus:border-transparent bg-white"
                   >
-                    <option value="">No trip</option>
+                    <option value="">No plan</option>
                     {itineraries.map((itinerary) => (
                       <option key={itinerary.id} value={itinerary.id}>
                         {itinerary.name}
@@ -1273,7 +1269,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                       onClick={() => setShowCreateItinerary(true)}
                       className="mt-2 w-full px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
                     >
-                      + Start a new trip
+                      + Start a new plan
                     </button>
                   ) : (
                     <div className="mt-2 space-y-2">
@@ -1282,7 +1278,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                         value={newItineraryName}
                         onChange={(e) => setNewItineraryName(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && newItineraryName.trim() && handleCreateItinerary()}
-                        placeholder="Trip name"
+                        placeholder="Plan name"
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-sky-400 focus:border-transparent"
                         autoFocus
                       />
@@ -1293,7 +1289,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                           disabled={!newItineraryName.trim() || creatingItinerary}
                           className="flex-1 px-4 py-2 text-sm font-medium bg-accent text-white rounded-full hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          {creatingItinerary ? 'Creating…' : 'Start trip'}
+                          {creatingItinerary ? 'Creating…' : 'Start plan'}
                         </button>
                         <button
                           type="button"
@@ -1317,7 +1313,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                     <span className="min-w-0 truncate text-left">
                       Categories
                       <span className="ml-2 font-normal text-[color:var(--text-tertiary)]">
-                        {categories.length > 0 ? categories.join(', ') : 'None yet'}
+                        {categories.length > 0 ? categories.map(formatCategoryLabel).join(', ') : 'None yet'}
                       </span>
                     </span>
                     <svg className={`w-4 h-4 shrink-0 text-[color:var(--text-tertiary)] transition-transform ${organiseOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
@@ -1339,7 +1335,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                     >
                       <span className="truncate">
                         {categories.length > 0
-                          ? categories.join(', ')
+                          ? categories.map(formatCategoryLabel).join(', ')
                           : 'Select category'}
                       </span>
                       <svg 
@@ -1368,9 +1364,9 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                           </p>
                         </div>
                         <div className="p-2">
-                          {[...CATEGORIES, ...userCustomCategories]
-                            .filter((cat) => 
-                              cat.toLowerCase().includes(categorySearch.toLowerCase())
+                          {withUsedCategories([...CATEGORIES, ...userCustomCategories], categories)
+                            .filter((cat) =>
+                              formatCategoryLabel(cat).toLowerCase().includes(categorySearch.toLowerCase())
                             )
                             .map((cat) => {
                               const isSelected = categories.includes(cat)
@@ -1402,7 +1398,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                                       d="M5 13l4 4L19 7"
                                     />
                                   </svg>
-                                  {cat}
+                                  {formatCategoryLabel(cat)}
                                 </button>
                               )
                             })}
@@ -1444,11 +1440,11 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                               : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
                           }`}
                         >
-                          {cat}
+                          {formatCategoryLabel(cat)}
                         </button>
                       )
                     })}
-                    {userCustomCategories.map((cat) => {
+                    {withUsedCategories(userCustomCategories, categories, CATEGORIES).map((cat) => {
                       const isSelected = categories.includes(cat)
                       return (
                         <button
@@ -1465,7 +1461,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
                               : 'bg-gray-100 text-gray-700 border border-gray-300 hover:bg-gray-200'
                           }`}
                         >
-                          {cat}
+                          {formatCategoryLabel(cat)}
                         </button>
                       )
                     })}
@@ -1535,7 +1531,7 @@ export default function ItemDetail({ itemId }: ItemDetailProps) {
             />
             <SavedItemCostPanel
               itemId={itemId}
-              title={item.place_name || item.title || 'this experience'}
+              title={displayExperienceTitle({ ...item, title: item.place_name || item.title })}
               source={{
                 latitude: item.latitude,
                 longitude: item.longitude,

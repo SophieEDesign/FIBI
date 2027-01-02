@@ -38,7 +38,7 @@ function AppHomeContent() {
       <HomeGrid user={user} confirmed={confirmed} />
       <ServiceWorkerRegistration />
       <PushPermissionPrompt />
-      <SharingTutorial />
+      <SharingTutorial userId={user.id} />
     </>
   )
 }

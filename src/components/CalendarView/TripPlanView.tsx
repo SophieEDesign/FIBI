@@ -159,7 +159,7 @@ export default function TripPlanView({
       const marker = new window.google.maps.Marker({
         position: pos,
         map,
-        title: item.title || item.place_name || 'Saved place',
+        title: displayExperienceTitle(item),
         label: {
           text: String(numberById.get(item.id) ?? ''),
           color: '#FFFFFF',
@@ -387,7 +387,7 @@ export default function TripPlanView({
 
       {places.length === 0 && (
         <div className="text-center py-12">
-          <p className="text-base text-charcoal mb-2">No places on this trip yet.</p>
+          <p className="text-base text-charcoal mb-2">No places on this plan yet.</p>
           <p className="text-sm text-secondary mb-6">Add a place to start planning.</p>
           <Link
             href={`/app/add?itinerary_id=${trip.id}`}
@@ -447,7 +447,7 @@ function DayDropSection({
       {items.length === 0 ? (
         <p className="text-sm text-secondary py-6 text-center">
           {dayKey === UNPLANNED_DAY
-            ? 'Everything on this trip has a day.'
+            ? 'Everything on this plan has a day.'
             : canEdit
               ? hideHeading
                 ? 'No places on this day yet. Open All, then tap Add day on a place.'

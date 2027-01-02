@@ -2,6 +2,7 @@ import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isUrlSafeForFetch, safeFetchWithRedirects } from '@/lib/ssrf'
 import { isHostedThumbnailUrl } from '@/lib/persist-thumbnail-client'
+import { isBrandAssetBytes, isBrandAssetUrl } from '@/lib/brand-assets'
 
 export { isHostedThumbnailUrl }
 
@@ -129,12 +130,13 @@ export async function persistRemoteThumbnail(
 ): Promise<PersistThumbnailResult> {
   const { userId, itemId, imageUrl } = opts
   if (!userId || !itemId || !imageUrl) return null
+  if (isBrandAssetUrl(imageUrl)) return null
   if (isHostedThumbnailUrl(imageUrl)) {
     return { publicUrl: imageUrl, path: '' }
   }
 
   const fetched = await fetchRemoteImageBytes(imageUrl)
-  if (!fetched) return null
+  if (!fetched || (await isBrandAssetBytes(fetched.bytes))) return null
 
   const ext = extFromContentType(fetched.contentType)
   const filePath = `${userId}/thumbs/${itemId}.${ext}`

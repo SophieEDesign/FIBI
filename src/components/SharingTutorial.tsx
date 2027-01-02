@@ -6,47 +6,74 @@ import HowToShareGuide from '@/components/HowToShareGuide'
 import { usePWAInstall } from '@/hooks/usePWAInstall'
 import { FIBI_WELCOME_DISMISSED_EVENT } from '@/components/InstallNudge'
 import { useIsIos } from '@/lib/useIsIos'
+import { createClient } from '@/lib/supabase/client'
+import { rememberWelcomeDismissed, shouldAutoOpenWelcome } from '@/lib/welcome-howto'
 
 const WELCOME_KEY = 'fibi-welcome-howto-shown'
 /** Legacy key from the old post-install-only tutorial */
 const LEGACY_KEY = 'fibi-sharing-tutorial-shown'
 
+function markShown() {
+  try {
+    localStorage.setItem(WELCOME_KEY, 'true')
+    localStorage.setItem(LEGACY_KEY, 'true')
+    window.dispatchEvent(new Event(FIBI_WELCOME_DISMISSED_EVENT))
+  } catch {
+    // ignore
+  }
+}
+
 /**
  * First-visit how-to — shown once.
  * Includes “add to home screen” only when the app is not already installed.
  */
-export default function SharingTutorial() {
-  const [showTutorial, setShowTutorial] = useState(false)
+export default function SharingTutorial({
+  userId,
+  onClose,
+}: {
+  userId?: string
+  /** When set, the modal is opened on request and this is called when it closes. */
+  onClose?: () => void
+}) {
+  const manual = Boolean(onClose)
+  const [showTutorial, setShowTutorial] = useState(manual)
   const [showInstallHelp, setShowInstallHelp] = useState(false)
   const { ready, isInstalled, isInstallable, promptInstall } = usePWAInstall()
   const isIos = useIsIos()
 
   useEffect(() => {
-    if (!ready || typeof window === 'undefined') return
+    if (manual || !ready || !userId || typeof window === 'undefined') return
 
-    const alreadyShown =
-      localStorage.getItem(WELCOME_KEY) === 'true' ||
-      localStorage.getItem(LEGACY_KEY) === 'true'
-
-    if (alreadyShown) return
-
-    const timer = setTimeout(() => setShowTutorial(true), 600)
-    return () => clearTimeout(timer)
-  }, [ready])
-
-  const markShown = () => {
     try {
-      localStorage.setItem(WELCOME_KEY, 'true')
-      localStorage.setItem(LEGACY_KEY, 'true')
-      window.dispatchEvent(new Event(FIBI_WELCOME_DISMISSED_EVENT))
+      if (localStorage.getItem(WELCOME_KEY) === 'true' || localStorage.getItem(LEGACY_KEY) === 'true') return
     } catch {
-      // ignore
+      // Storage unavailable: fall back to the account check.
     }
-  }
+
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    void shouldAutoOpenWelcome(createClient(), userId).then((open) => {
+      if (cancelled) return
+      if (!open) {
+        markShown()
+        return
+      }
+      timer = setTimeout(() => setShowTutorial(true), 600)
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [ready, userId, manual])
 
   const handleDismiss = () => {
     setShowTutorial(false)
+    if (onClose) {
+      onClose()
+      return
+    }
     markShown()
+    if (userId) void rememberWelcomeDismissed(createClient(), userId)
   }
 
   const handleInstall = async () => {
@@ -69,10 +96,10 @@ export default function SharingTutorial() {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-howto-title">
       <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between mb-4">
-          <h2 className="text-2xl font-medium text-charcoal">How Fibi works</h2>
+          <h2 id="welcome-howto-title" className="text-2xl font-medium text-charcoal">How FIBI works</h2>
           <button
             onClick={handleDismiss}
             className="text-secondary hover:text-charcoal transition-colors"
@@ -86,7 +113,7 @@ export default function SharingTutorial() {
 
         <div className="space-y-6">
           <p className="text-secondary">
-            Save places from TikTok or Instagram, then organise them into trips when you&apos;re ready.
+            Save places from TikTok or Instagram, then organise them into plans when you&apos;re ready.
           </p>
 
           <HowToShareGuide variant="gif" />
@@ -114,8 +141,8 @@ export default function SharingTutorial() {
                     {isIos
                       ? 'Use Share, then Copy link'
                       : isInstalled
-                        ? 'Use the share icon, then choose Fibi'
-                        : 'Use the share icon — or copy the link and paste it in Fibi'}
+                        ? 'Use the share icon, then choose FIBI'
+                        : 'Use the share icon — or copy the link and paste it in FIBI'}
                   </p>
                 </div>
               </div>
@@ -126,7 +153,7 @@ export default function SharingTutorial() {
                 </div>
                 <div>
                   <p className="text-charcoal font-medium">
-                    {isIos || !isInstalled ? 'Open Fibi and paste' : 'Select Fibi'}
+                    {isIos || !isInstalled ? 'Open FIBI and paste' : 'Select FIBI'}
                   </p>
                   <p className="text-sm text-secondary">
                     {isIos || !isInstalled
@@ -141,7 +168,7 @@ export default function SharingTutorial() {
           {!isInstalled && (
             <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4 space-y-3">
               <div>
-                <p className="text-sm font-medium text-charcoal">Keep Fibi on your phone</p>
+                <p className="text-sm font-medium text-charcoal">Keep FIBI on your phone</p>
                 <p className="mt-0.5 text-sm text-secondary">
                   Add it to your home screen so it opens like an app.
                 </p>
@@ -163,13 +190,15 @@ export default function SharingTutorial() {
             >
               Got it
             </button>
-            <Link
-              href="/app/how-to"
-              onClick={handleDismiss}
-              className="text-center text-sm font-medium text-sky-700 underline underline-offset-2 py-1"
-            >
-              More detail
-            </Link>
+            {!manual && (
+              <Link
+                href="/app/how-to"
+                onClick={handleDismiss}
+                className="text-center text-sm font-medium text-sky-700 underline underline-offset-2 py-1"
+              >
+                More detail
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -177,7 +206,7 @@ export default function SharingTutorial() {
       {showInstallHelp && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full">
-            <h3 className="text-lg font-medium text-charcoal mb-2">Add Fibi to your home screen</h3>
+            <h3 className="text-lg font-medium text-charcoal mb-2">Add FIBI to your home screen</h3>
             <div className="text-sm text-charcoal space-y-3 mb-5">
               {isIos ? (
                 <ol className="list-decimal list-inside space-y-1 text-secondary">

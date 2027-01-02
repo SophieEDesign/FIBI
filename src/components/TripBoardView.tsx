@@ -17,12 +17,14 @@ import { detailCard, focusRing, primaryButton, secondaryButton } from '@/compone
 import { formatTripDates } from '@/lib/trip-board-meta'
 import { boardCategoryLabel, boardPlaceTitle, isBoardEventCategory } from '@/lib/board-place-labels'
 import { boardPlaceImageSrc, boardPlaceMapThumb } from '@/lib/board-place-image'
+import { boardCover } from '@/lib/board-cover'
 import { boardCreditLine } from '@/lib/board-credit'
 import { hasFiniteCoords } from '@/lib/board-place-coords'
 import { planBoardRoute } from '@/lib/board-route'
-import { buildGoogleMapsRouteUrl } from '@/lib/google-maps-route'
+import MapSkeleton from '@/components/MapSkeleton'
+import { buildGoogleMapsRouteUrl, GOOGLE_MAPS_STOP_LIMIT_NOTE, isGoogleMapsRouteCapped } from '@/lib/google-maps-route'
 import { AnalyticsEvents, trackEvent } from '@/lib/analytics'
-import { getHostname } from '@/lib/utils'
+import { displayCaption, getHostname } from '@/lib/utils'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
 type BoardItem = SavedItem & { experience_slug?: string | null }
@@ -121,6 +123,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
   const routeLineRef = useRef<any>(null)
   const directionsRendererRef = useRef<any>(null)
   const [isGoogleLoaded, setIsGoogleLoaded] = useState(false)
+  const [mapReady, setMapReady] = useState(false)
   const [mapFailed, setMapFailed] = useState(
     () => !process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
   )
@@ -148,7 +151,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
     return numbers
   }, [mapped, isRoute])
 
-  const route = useMemo(() => (isRoute ? buildGoogleMapsRouteUrl(mapped) : null), [mapped, isRoute])
+  const route = useMemo(() => buildGoogleMapsRouteUrl(mapped), [mapped])
 
   const cityHint = useMemo(() => {
     const cities = [
@@ -159,7 +162,10 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
   }, [items])
 
   const coverUrl =
-    board.cover_image_url?.trim() ||
+    boardCover(
+      board,
+      items.filter((item) => !item.screenshot_url).map((item) => item.thumbnail_url)
+    ) ||
     items.map((item) => item.screenshot_url || item.thumbnail_url).find(Boolean) ||
     ''
   const showCover = Boolean(coverUrl) && !coverFailed
@@ -191,12 +197,20 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
           setIsGoogleLoaded(true)
         }
       }, 50)
-      return () => clearInterval(id)
+      const giveUp = window.setTimeout(() => {
+        clearInterval(id)
+        if (!ready()) setMapFailed(true)
+      }, 10000)
+      return () => {
+        clearInterval(id)
+        window.clearTimeout(giveUp)
+      }
     }
     const script = document.createElement('script')
     script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`
     script.async = true
     script.onload = () => setIsGoogleLoaded(true)
+    script.onerror = () => setMapFailed(true)
     document.head.appendChild(script)
   }, [mapped.length, mapFailed])
 
@@ -233,6 +247,13 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
           { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
         ],
       })
+      const reveal = () => {
+        loaded?.remove?.()
+        idle?.remove?.()
+        setMapReady(true)
+      }
+      const loaded = mapInstanceRef.current.addListener('tilesloaded', reveal)
+      const idle = mapInstanceRef.current.addListener('idle', reveal)
     }
 
     if (!infoWindowRef.current) {
@@ -530,7 +551,10 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                 {mapFailed ? (
                   <BoardOsmRouteMap stops={mapped} focusStopId={focusStopId} isRoute={isRoute} />
                 ) : (
-                  <div ref={mapRef} className="h-64 w-full bg-[color:var(--bg-inset)] sm:h-80 lg:h-72" />
+                  <div className="relative">
+                    <div ref={mapRef} className="h-64 w-full bg-[color:var(--bg-inset)] sm:h-80 lg:h-72" />
+                    {mapReady ? null : <MapSkeleton />}
+                  </div>
                 )}
                 <div className="space-y-1 px-5 py-4">
                   <div className="flex items-baseline justify-between gap-3">
@@ -541,11 +565,13 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                   </div>
                   {route ? (
                     <>
-                      <p className="text-sm text-secondary">
-                        {dated
-                          ? 'Stops follow the order of this board.'
-                          : 'A suggested order, with nearby places together.'}
-                      </p>
+                      {isRoute ? (
+                        <p className="text-sm text-secondary">
+                          {dated
+                            ? 'Stops follow the order of this board.'
+                            : 'A suggested order, with nearby places together.'}
+                        </p>
+                      ) : null}
                       <a
                         href={route.url}
                         target="_blank"
@@ -558,8 +584,11 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                         }
                         className={`inline-flex min-h-9 items-center rounded-lg text-sm font-medium text-[color:var(--text-link)] hover:text-[color:var(--text-link-hover)] ${focusRing}`}
                       >
-                        Open route in Google Maps
+                        {isRoute ? 'Open route in Google Maps' : 'Open in Google Maps'}
                       </a>
+                      {isGoogleMapsRouteCapped(route) ? (
+                        <p className="text-xs text-secondary">{GOOGLE_MAPS_STOP_LIMIT_NOTE}</p>
+                      ) : null}
                     </>
                   ) : null}
                 </div>
@@ -602,7 +631,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                             title={placeTitle(item)}
                             location={placeLocationLine(item)}
                             dates={placeDates(item)}
-                            blurb={item.description?.trim() || undefined}
+                            blurb={displayCaption(item.description) || undefined}
                             category={categoryLabel(item.category)}
                             imageSrc={boardPlaceImageSrc(item)}
                             mapThumb={mapThumbs.get(item.id)}
@@ -627,7 +656,7 @@ export default function TripBoardView({ slug, board, items }: TripBoardViewProps
                     title={placeTitle(item)}
                     location={placeLocationLine(item)}
                     dates={placeDates(item)}
-                    blurb={item.description?.trim() || undefined}
+                    blurb={displayCaption(item.description) || undefined}
                     category={categoryLabel(item.category)}
                     imageSrc={boardPlaceImageSrc(item)}
                     mapThumb={mapThumbs.get(item.id)}

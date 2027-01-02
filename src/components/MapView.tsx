@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import LinkPreview from '@/components/LinkPreview'
 import EmbedPreview from '@/components/EmbedPreview'
-import { getHostname } from '@/lib/utils'
+import { displayExperienceTitle } from '@/lib/utils'
 import { plannedDateWhenAddedToTrip } from '@/lib/trip-event-dates'
 import { syncPlanDatesFromEvents } from '@/lib/sync-plan-event-dates'
 
@@ -694,7 +694,7 @@ export default function MapView() {
         position,
         map,
         icon: pinIcon,
-        title: isCluster ? `${count} places here` : item.title || 'Saved place',
+        title: isCluster ? `${count} places here` : displayExperienceTitle(item),
         label: isCluster
           ? { text: String(count), color: '#FFFFFF', fontSize: '11px', fontWeight: '600' }
           : undefined,
@@ -858,7 +858,7 @@ export default function MapView() {
           >
             {mappableItems.map((item) => {
               const active = selectedItem?.id === item.id
-              const title = item.title || getHostname(item.url)
+              const title = displayExperienceTitle(item)
               const where = [item.location_city, item.location_country].filter(Boolean).join(', ')
               return (
                 <div
@@ -873,7 +873,7 @@ export default function MapView() {
                       {item.screenshot_url ? (
                         <img src={item.screenshot_url} alt={title} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                       ) : (
-                        <EmbedPreview url={item.url} thumbnailUrl={item.thumbnail_url} platform={item.platform} displayTitle={title} />
+                        <EmbedPreview url={item.url} thumbnailUrl={item.thumbnail_url} platform={item.platform} displayTitle={title} placeName={item.place_name} compact />
                       )}
                     </div>
                     <div className="flex-1 min-w-0 p-3">
@@ -893,7 +893,7 @@ export default function MapView() {
                       setShowCalendarModal(true)
                     }}
                     className="self-start m-2 p-2 rounded-xl text-secondary hover:text-charcoal hover:bg-gray-50 transition-colors"
-                    aria-label="Add to trip"
+                    aria-label="Add to plan"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -948,11 +948,11 @@ export default function MapView() {
           }}
         >
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
-            <h2 className="text-xl font-semibold text-gray-900 mb-4">Start a new trip</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Start a new plan</h2>
             <div className="space-y-4">
               <div>
                 <label htmlFor="trip-name" className="block text-sm font-medium text-gray-700 mb-2">
-                  Trip name
+                  Plan name
                 </label>
                 <input
                   id="trip-name"
@@ -975,7 +975,7 @@ export default function MapView() {
                   disabled={!newItineraryName.trim() || creatingItinerary}
                   className="flex-1 bg-accent text-white py-2 px-4 rounded-full font-medium hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {creatingItinerary ? 'Creating…' : 'Start trip'}
+                  {creatingItinerary ? 'Creating…' : 'Start plan'}
                 </button>
                 <button
                   onClick={() => {
@@ -1033,8 +1033,8 @@ function MapAddToTripModal({
 }: MapAddToTripModalProps) {
   const alreadyOnTrip = Boolean(item.itinerary_id)
   const removingFromTrip = alreadyOnTrip && !selectedItineraryId
-  const modalTitle = alreadyOnTrip ? 'Change trip' : 'Add to trip'
-  const saveLabel = removingFromTrip ? 'Remove from trip' : 'Save'
+  const modalTitle = alreadyOnTrip ? 'Change plan' : 'Add to plan'
+  const saveLabel = removingFromTrip ? 'Remove from plan' : 'Save'
   const [showCreateItinerary, setShowCreateItinerary] = useState(false)
   const [newItineraryName, setNewItineraryName] = useState('')
   const [creatingItinerary, setCreatingItinerary] = useState(false)
@@ -1079,13 +1079,13 @@ function MapAddToTripModal({
       }
     } catch (error) {
       console.error('Error creating itinerary:', error)
-      alert('Failed to create trip. Please try again.')
+      alert("That plan couldn't be started. Try again.")
     } finally {
       setCreatingItinerary(false)
     }
   }
 
-  const displayTitle = item.title || getHostname(item.url)
+  const displayTitle = displayExperienceTitle(item)
 
   return (
     <div
@@ -1111,14 +1111,14 @@ function MapAddToTripModal({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Trip</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Plan</label>
             <div className="space-y-2">
               <select
                 value={selectedItineraryId || ''}
                 onChange={(e) => onItineraryChange(e.target.value || null)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-sky-400 focus:border-sky-400 bg-white"
               >
-                <option value="">No trip</option>
+                <option value="">No plan</option>
                 {itineraries.map((itinerary) => (
                   <option key={itinerary.id} value={itinerary.id}>
                     {itinerary.name}
@@ -1130,7 +1130,7 @@ function MapAddToTripModal({
                   onClick={() => setShowCreateItinerary(true)}
                   className="w-full px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  + Start a new trip
+                  + Start a new plan
                 </button>
               ) : (
                 <div className="space-y-2">
@@ -1141,7 +1141,7 @@ function MapAddToTripModal({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && newItineraryName.trim()) handleCreateItinerary()
                     }}
-                    placeholder="Trip name"
+                    placeholder="Plan name"
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:ring-2 focus:ring-sky-400 focus:border-sky-400"
                     autoFocus
                   />
@@ -1151,7 +1151,7 @@ function MapAddToTripModal({
                       disabled={!newItineraryName.trim() || creatingItinerary}
                       className="flex-1 px-4 py-2 text-sm font-medium bg-accent text-white rounded-full hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {creatingItinerary ? 'Creating…' : 'Start trip'}
+                      {creatingItinerary ? 'Creating…' : 'Start plan'}
                     </button>
                     <button
                       onClick={() => {

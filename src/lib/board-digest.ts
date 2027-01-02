@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { coverForBoard } from '@/components/CollectionBoardCard'
+import { coverForBoard } from '@/lib/board-cover'
 import type { CatalogueItem } from '@/lib/discover/types'
 import { emailLinkStyle } from '@/lib/email-layout'
 import { createModule, modulesToHtml, type EmailModule } from '@/lib/email-modules'

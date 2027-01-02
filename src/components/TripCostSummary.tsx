@@ -1,5 +1,6 @@
 'use client'
 
+import { displayExperienceTitle } from '@/lib/utils'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import AddTripCostModal from '@/components/AddTripCostModal'
@@ -51,7 +52,7 @@ interface TripCostSummaryProps {
 }
 
 function titleOf(item: SavedItem): string {
-  return item.title || item.place_name || 'Untitled place'
+  return displayExperienceTitle(item)
 }
 
 type CostModal =

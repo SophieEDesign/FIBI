@@ -2,25 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-
-const KINDS = [
-  { value: '', label: 'Not set' },
-  { value: 'place', label: 'Place' },
-  { value: 'day_out', label: 'Day out' },
-  { value: 'attraction', label: 'Attraction' },
-  { value: 'activity', label: 'Activity' },
-  { value: 'weekend_break', label: 'Weekend break' },
-  { value: 'holiday', label: 'Holiday' },
-  { value: 'experience', label: 'Experience' },
-  { value: 'event', label: 'Event' },
-  { value: 'festival', label: 'Festival' },
-  { value: 'concert', label: 'Concert' },
-  { value: 'restaurant', label: 'Restaurant' },
-  { value: 'sport', label: 'Sport' },
-  { value: 'accommodation', label: 'Stay' },
-  { value: 'destination', label: 'Destination' },
-  { value: 'other', label: 'Other' },
-] as const
+import { EXPERIENCE_KINDS as KINDS } from '@/lib/category-labels'
 
 const SCHEDULES = [
   { value: '', label: 'Not set' },

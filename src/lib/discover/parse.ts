@@ -5,6 +5,7 @@ import {
   loadTravelProfileForDiscover,
   travelProfileOriginLabel,
 } from '@/lib/discover/profile-origin'
+import { parseSeason } from '@/lib/discover/seasons'
 import { listPublishedCatalogueItems } from '@/lib/experiences/repository'
 import {
   isExperienceCategory,
@@ -178,6 +179,7 @@ export async function parseDiscoverQuery(params: Params): Promise<DiscoverQuery>
     budgetPence,
     categories,
     stay,
+    season: parseSeason(get(params, 'season')),
     maxMiles,
     maxMinutes,
     month: parseMonth(get(params, 'when')),

@@ -13,7 +13,7 @@ export type EditorialImage = {
 
 const CATEGORY_FALLBACK: Record<ExperienceCategory, EditorialImage> = {
   day_out: { src: '/editorial/coast.jpg', alt: 'Open coastline in soft light', credit: 'Unsplash' },
-  attraction: { src: '/editorial/stones.jpg', alt: 'Historic stones under open sky', credit: 'Unsplash' },
+  attraction: { src: '/editorial/pier.jpg', alt: 'Historic buildings by the river', credit: 'Unsplash' },
   restaurant: { src: '/editorial/food.jpg', alt: 'A shared meal on a wooden table', credit: 'Unsplash' },
   activity: { src: '/editorial/surf.jpg', alt: 'Surfing on a bright sea', credit: 'Unsplash' },
   event: { src: '/editorial/festival.jpg', alt: 'A lively outdoor event', credit: 'Unsplash' },
@@ -109,7 +109,11 @@ const BY_ID: Record<string, EditorialImage> = {
     credit: 'Brad Fergie / Wikimedia Commons (CC BY-SA 3.0)',
   },
   'new-forest': { src: '/editorial/forest.jpg', alt: 'Sunlight through ancient woodland', credit: 'Unsplash' },
-  stonehenge: { src: '/editorial/stones.jpg', alt: 'Standing stones in open countryside', credit: 'Unsplash' },
+  stonehenge: {
+    src: '/editorial/places/stonehenge.jpg',
+    alt: 'Standing stones in open countryside',
+    credit: 'Jorge Franganillo / Wikimedia Commons (CC BY 4.0)',
+  },
   'lake-district-weekend': { src: '/editorial/lakes.jpg', alt: 'A still lake among mountains', credit: 'Unsplash' },
   'pembrokeshire-camping': { src: '/editorial/camping.jpg', alt: 'Camping under open skies', credit: 'Unsplash' },
   'snowdonia-walk': { src: '/editorial/adventure.jpg', alt: 'A mountain path above the clouds', credit: 'Unsplash' },
@@ -163,7 +167,7 @@ export const MOOD_TILES: Array<{
     id: 'celebrate',
     title: 'Celebrate',
     href: '/discover?category=festival',
-    image: { src: '/editorial/festival.jpg', alt: 'A celebration with lights', credit: 'Unsplash' },
+    image: { src: '/editorial/celebrate.jpg', alt: 'A celebration under falling confetti', credit: 'Unsplash' },
   },
   {
     id: 'escape',
@@ -182,7 +186,7 @@ export const SEASON_TILES: Array<{
   {
     id: 'winter',
     title: 'Winter experiences',
-    href: '/discover?category=event',
+    href: '/discover?season=winter',
     image: {
       src: '/editorial/places/hyde-park-winter.jpg',
       alt: 'Festive lights on a winter evening',
@@ -193,18 +197,22 @@ export const SEASON_TILES: Array<{
     id: 'festival',
     title: 'Festival season',
     href: '/discover?category=festival',
-    image: { src: '/editorial/festival.jpg', alt: 'Festival season crowds and lights', credit: 'Unsplash' },
+    image: BY_ID['notting-hill-carnival'],
   },
   {
     id: 'spring',
     title: 'Spring escapes',
-    href: '/discover?stay=overnight',
-    image: { src: '/editorial/spring.jpg', alt: 'Spring blossom and soft light', credit: 'Unsplash' },
+    href: '/discover?season=spring',
+    image: {
+      src: '/editorial/places/spring-blossom.jpg',
+      alt: 'Spring blossom beside a garden path',
+      credit: 'Colin Smith / Wikimedia Commons (CC BY-SA 2.0)',
+    },
   },
   {
     id: 'summer',
     title: 'Summer dreaming',
-    href: '/discover?category=day_out',
+    href: '/discover?season=summer',
     image: {
       src: '/editorial/places/cornwall-coast.jpg',
       alt: 'Long summer days by the water',
@@ -243,7 +251,7 @@ export const ADVENTURE_PANELS: Array<{
     title: 'Escape for the weekend',
     body: 'A little break from everyday life.',
     href: '/discover?stay=overnight',
-    image: { src: '/editorial/weekend.jpg', alt: 'A restful weekend away', credit: 'Unsplash' },
+    image: { src: '/editorial/forest.jpg', alt: 'A quiet forest path for a weekend away', credit: 'Unsplash' },
   },
   {
     id: 'new',
@@ -253,3 +261,51 @@ export const ADVENTURE_PANELS: Array<{
     image: { src: '/editorial/surf.jpg', alt: 'Trying something new outdoors', credit: 'Unsplash' },
   },
 ]
+
+/** Experiences shown in the homepage hero. */
+export const HERO_IDS = [
+  'durdle-door',
+  'bath-weekend',
+  'newquay-surf-lesson',
+  'borough-market',
+  'lake-district-weekend',
+  'longleat',
+] as const
+
+/** Two files holding the same photo. */
+const SAME_PHOTO: Record<string, string> = {
+  '/editorial/places/hidden-gems-village.jpg': '/editorial/places/cotswolds-bibury.jpg',
+}
+
+function photoKey(src: string): string {
+  return SAME_PHOTO[src] ?? src
+}
+
+/** Homepage teasers that avoid the hero and any photo already on the page. */
+export function pickHomepageTeasers(items: CatalogueItem[], count = 6): CatalogueItem[] {
+  const heroIds = new Set<string>(HERO_IDS)
+  const candidates = items.filter((item) => !heroIds.has(item.id))
+  const ordered = [...candidates.filter((i) => i.featured), ...candidates.filter((i) => !i.featured)]
+
+  const used = new Set<string>(
+    [...MOOD_TILES, ...SEASON_TILES, ...ADVENTURE_PANELS].map((tile) => photoKey(tile.image.src))
+  )
+  for (const id of HERO_IDS) {
+    const image = BY_ID[id]
+    if (image) used.add(photoKey(image.src))
+  }
+
+  const picked: CatalogueItem[] = []
+  const repeats: CatalogueItem[] = []
+  for (const item of ordered) {
+    const key = photoKey(coverForExperience(item).src)
+    if (used.has(key)) {
+      repeats.push(item)
+      continue
+    }
+    used.add(key)
+    picked.push(item)
+    if (picked.length === count) return picked
+  }
+  return [...picked, ...repeats].slice(0, count)
+}

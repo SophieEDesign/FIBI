@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/auth'
 import { ensureShareLink } from '@/lib/itinerary-share-link'
+import { isValidEmail, normaliseEmail } from '@/lib/email-validation'
+import { ALREADY_INVITED, inviteCollaborator } from '@/lib/collaborator-invite'
 import { isAnonymousUser } from '@/lib/anonymous-auth'
 
 export const dynamic = 'force-dynamic'
@@ -26,10 +28,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const itinerary_id = body?.itinerary_id
     const share_type = body?.share_type === 'collaborate' ? 'collaborate' : 'copy'
-    const invite_email = typeof body?.invite_email === 'string' ? body.invite_email.trim() || null : null
+    const invite_email = typeof body?.invite_email === 'string' ? normaliseEmail(body.invite_email) || null : null
 
     if (!itinerary_id || typeof itinerary_id !== 'string') {
       return NextResponse.json({ error: 'itinerary_id is required' }, { status: 400 })
+    }
+    if (invite_email && !isValidEmail(invite_email)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
 
     // First, let's check what itineraries the user has access to (for debugging)
@@ -85,16 +90,13 @@ export async function POST(request: NextRequest) {
 
     // If collaborate and invite_email provided, create collaborator invite
     if (share_type === 'collaborate' && invite_email) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-      if (emailRegex.test(invite_email)) {
-        const { error: collabError } = await supabase.from('itinerary_collaborators').insert({
-          itinerary_id,
-          invited_email: invite_email.toLowerCase(),
-          invited_by: user.id,
-        })
-        if (collabError && collabError.code !== '23505') {
-          console.error('Error creating collaborator invite:', collabError)
-        }
+      const result = await inviteCollaborator(supabase, {
+        itineraryId: itinerary_id,
+        email: invite_email,
+        owner: { id: user.id, email: user.email },
+      })
+      if (result === 'already_invited') {
+        return NextResponse.json({ error: ALREADY_INVITED, code: 'already_invited' }, { status: 409 })
       }
     }
 

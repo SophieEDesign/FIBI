@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTripDates } from '@/lib/trip-board-meta'
+import { formatTripDates, hasInvertedDates, planTypeLabel, tripCoverUrl } from '@/lib/trip-board-meta'
 
 describe('formatTripDates', () => {
   it('returns null without dates', () => {
@@ -19,5 +19,35 @@ describe('formatTripDates', () => {
     expect(formatTripDates('2026-06-12', null)).toBe('12 Jun 2026')
     expect(formatTripDates(null, '2026-06-15')).toBe('15 Jun 2026')
     expect(formatTripDates('2026-06-12', '2026-06-12')).toBe('12 Jun 2026')
+  })
+})
+
+describe('plan covers and types', () => {
+  const place = (o: Record<string, unknown>) => o as never
+
+  it('shows both years and flags an inverted range', () => {
+    expect(formatTripDates('2026-05-25', '2026-02-28')).toBe('25 May 2026 – 28 Feb 2026')
+    expect(hasInvertedDates('2026-05-25', '2026-02-28')).toBe(true)
+    expect(hasInvertedDates('2026-05-25', '2026-05-25')).toBe(false)
+    expect(hasInvertedDates('2026-05-25', null)).toBe(false)
+  })
+
+  it('labels dated plans as trips and undated ones as boards', () => {
+    expect(planTypeLabel({ start_date: '2026-05-25', end_date: null })).toBe('Trip')
+    expect(planTypeLabel({ start_date: null, end_date: null })).toBe('Board')
+  })
+
+  it('skips brand images and checks every place in plan order', () => {
+    const places = [
+      place({ trip_position: 2, thumbnail_url: 'https://img.test/late.jpg' }),
+      place({ trip_position: 0, thumbnail_url: 'https://www.fibi.world/hero-image.png' }),
+      place({ trip_position: 1, screenshot_url: 'https://img.test/first.jpg' }),
+    ]
+    expect(tripCoverUrl({ cover_image_url: '/Fibi.world.png' }, places)).toBe('https://img.test/first.jpg')
+    expect(tripCoverUrl({ cover_image_url: 'https://img.test/cover.jpg' }, places)).toBe('https://img.test/cover.jpg')
+    expect(
+      tripCoverUrl({ cover_image_url: 'https://img.test/cover.jpg' }, places, new Set(['https://img.test/cover.jpg']))
+    ).toBe('https://img.test/first.jpg')
+    expect(tripCoverUrl({ cover_image_url: '/hero-image.png' }, [place({})])).toBeNull()
   })
 })

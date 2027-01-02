@@ -1,3 +1,4 @@
+import type { Season } from '@/lib/discover/seasons'
 import type { AgeRules, CostEstimate, CostEstimateInput, FuelType, TransportMode } from '@/lib/costing/types'
 import type { LatLng } from '@/lib/costing/distance'
 import type {
@@ -135,6 +136,7 @@ export interface DiscoverQuery {
   maxMinutes: number | null
   /** 1 to 12. Null means flexible. */
   month: number | null
+  season?: Season | null
   /** Free-text inspiration search across title, place and summary. */
   textQuery?: string | null
   /** Quick filters from the Discover chip row. */

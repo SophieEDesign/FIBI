@@ -62,7 +62,7 @@ export default function AddFromSavedModal({
         item,
         title: displayExperienceTitle(item),
         location: locationOf(item),
-        otherTrip: item.itinerary_id ? tripNames.get(item.itinerary_id) ?? 'another trip' : null,
+        otherTrip: item.itinerary_id ? tripNames.get(item.itinerary_id) ?? 'another plan' : null,
       }))
       .sort((a, b) => Number(!!a.otherTrip) - Number(!!b.otherTrip))
   }, [items, itineraries, trip.id, userId])
@@ -200,7 +200,7 @@ export default function AddFromSavedModal({
             {saving
               ? 'Adding…'
               : selected.length === 0
-                ? 'Add to trip'
+                ? 'Add to plan'
                 : `Add ${selected.length} ${selected.length === 1 ? 'place' : 'places'}`}
           </button>
         </div>

@@ -1,11 +1,11 @@
+import { isValidEmail } from '@/lib/email-validation'
+
 export type BoardClaimInput = {
   claimant_name: string
   claimant_email: string
   claimant_handle: string | null
   message: string | null
 }
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function cleanText(value: unknown, maxLen: number): string | null {
   if (typeof value !== 'string') return null
@@ -15,8 +15,7 @@ function cleanText(value: unknown, maxLen: number): string | null {
 }
 
 export function isValidClaimEmail(email: string): boolean {
-  const trimmed = email.trim()
-  return trimmed.length >= 3 && trimmed.length <= 254 && EMAIL_RE.test(trimmed)
+  return isValidEmail(email)
 }
 
 export function sanitizeBoardClaimInput(

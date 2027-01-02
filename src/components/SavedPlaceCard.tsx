@@ -3,10 +3,24 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { SavedItem } from '@/types/database'
-import { cleanDisplayText, displayExperienceTitle } from '@/lib/utils'
+import { displayCaption, displayExperienceTitle } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 import { requestPersistThumbnail } from '@/lib/persist-thumbnail-client'
 import EmbedPreview from '@/components/EmbedPreview'
+import PreviewFallback from '@/components/PreviewFallback'
+import { formatCategoryLabel } from '@/lib/category-labels'
+
+/** A short label that appears above an icon button on hover or focus. */
+function ButtonHint({ label }: { label: string }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute bottom-full right-0 z-20 mb-1 hidden whitespace-nowrap rounded-md bg-indigo-950 px-2 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity duration-fast group-hover/hint:opacity-100 group-focus-visible/hint:opacity-100 md:block"
+    >
+      {label}
+    </span>
+  )
+}
 
 interface SavedPlaceCardProps {
   item: SavedItem
@@ -51,7 +65,7 @@ function statusMeta(item: SavedItem): { label: string; className: string } {
   }
   if (item.liked) {
     return {
-      label: 'Liked',
+      label: 'Favourite',
       className: 'bg-gold-200 text-[color:var(--status-warn-fg)]',
     }
   }
@@ -73,7 +87,7 @@ export default function SavedPlaceCard({
   price = null,
 }: SavedPlaceCardProps) {
   const displayTitle = displayExperienceTitle(item)
-  const displayDescription = cleanDisplayText(item.description)
+  const displayDescription = displayCaption(item.description)
   const locationLine =
     [item.location_city, item.location_country].filter(Boolean).join(', ') ||
     item.place_name ||
@@ -82,6 +96,10 @@ export default function SavedPlaceCard({
   const status = statusMeta(item)
   const isLiked = item.liked ?? false
   const isPlanned = item.planned ?? false
+  const categoryLabel = formatCategoryLabel(category)
+  const plannedLabel = isPlanned ? 'Remove planned' : 'Mark as planned'
+  const likedLabel = isLiked ? 'Remove favourite' : 'Favourite'
+  const planLabel = item.itinerary_id ? 'Change plan' : 'Add to plan'
   const [thumbFailed, setThumbFailed] = useState(false)
   const [hostedThumb, setHostedThumb] = useState<string | null>(null)
 
@@ -127,6 +145,16 @@ export default function SavedPlaceCard({
               thumbnailUrl={null}
               platform={item.platform}
               displayTitle={displayTitle}
+              placeholder={
+                <>
+                  <div className={layout === 'responsive' ? 'md:hidden' : 'hidden'}>
+                    <PreviewFallback url={item.url} label={item.place_name} compact />
+                  </div>
+                  <div className={layout === 'responsive' ? 'hidden md:block' : undefined}>
+                    <PreviewFallback url={item.url} label={item.place_name} category={category || item.experience_kind} />
+                  </div>
+                </>
+              }
               onImageResolved={(imageUrl) => {
                 void requestPersistThumbnail(item.id, imageUrl).then((durable) => {
                   if (durable) {
@@ -211,9 +239,9 @@ export default function SavedPlaceCard({
             >
               {status.label}
             </span>
-            {category && (
+            {categoryLabel && (
               <span className="inline-flex items-center rounded-full bg-[color:var(--bg-inset)] px-2.5 py-0.5 text-[11px] font-medium text-[color:var(--text-secondary)]">
-                {category}
+                {categoryLabel}
               </span>
             )}
           </div>
@@ -222,13 +250,16 @@ export default function SavedPlaceCard({
             <button
               type="button"
               onClick={onTogglePlanned}
-              className={`rounded-full p-1.5 transition-colors duration-fast ${
+              className={`group/hint relative rounded-full p-1.5 transition-colors duration-fast ${
                 isPlanned
                   ? 'text-orchid-400'
                   : 'text-[color:var(--text-tertiary)] hover:text-[color:var(--text-secondary)]'
               }`}
-              aria-label={isPlanned ? 'Remove planned' : 'Mark as planned'}
+              aria-label={plannedLabel}
+              title={plannedLabel}
+              aria-pressed={isPlanned}
             >
+              <ButtonHint label={plannedLabel} />
               <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
@@ -236,13 +267,16 @@ export default function SavedPlaceCard({
             <button
               type="button"
               onClick={onToggleLiked}
-              className={`rounded-full p-1.5 transition-colors duration-fast ${
+              className={`group/hint relative rounded-full p-1.5 transition-colors duration-fast ${
                 isLiked
                   ? 'text-gold-500'
                   : 'text-[color:var(--text-tertiary)] hover:text-[color:var(--text-secondary)]'
               }`}
-              aria-label={isLiked ? 'Remove liked' : 'Mark as liked'}
+              aria-label={likedLabel}
+              title={likedLabel}
+              aria-pressed={isLiked}
             >
+              <ButtonHint label={likedLabel} />
               <svg
                 className="h-4 w-4"
                 fill={isLiked ? 'currentColor' : 'none'}
@@ -256,9 +290,11 @@ export default function SavedPlaceCard({
             <button
               type="button"
               onClick={onAddToTrip}
-              className="rounded-full p-1.5 text-[color:var(--text-tertiary)] transition-colors duration-fast hover:text-[color:var(--text-secondary)]"
-              aria-label={item.itinerary_id ? 'Change trip' : 'Add to trip'}
+              className="group/hint relative rounded-full p-1.5 text-[color:var(--text-tertiary)] transition-colors duration-fast hover:text-[color:var(--text-secondary)]"
+              aria-label={planLabel}
+              title={planLabel}
             >
+              <ButtonHint label={planLabel} />
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"

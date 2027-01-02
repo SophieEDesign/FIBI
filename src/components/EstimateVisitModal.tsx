@@ -1,5 +1,6 @@
 'use client'
 
+import { displayExperienceTitle } from '@/lib/utils'
 import { useEffect } from 'react'
 import SavedItemCostPanel from '@/components/SavedItemCostPanel'
 import type { CostEstimateInput } from '@/lib/costing/types'
@@ -12,7 +13,7 @@ interface EstimateVisitModalProps {
 }
 
 function titleOf(item: SavedItem): string {
-  return item.place_name || item.title || 'this experience'
+  return displayExperienceTitle({ ...item, title: item.place_name || item.title })
 }
 
 /**

@@ -32,3 +32,21 @@ export function boardPlace(board: Pick<ApprovedDirectoryBoard, 'public_slug' | '
 export function isThemedBoardLabel(label: string | null | undefined): boolean {
   return Boolean(label && THEMED_LABELS.has(label))
 }
+
+export function featuredBadgeIds(boards: Array<Pick<ApprovedDirectoryBoard, 'id' | 'directory_featured'>>, limit = 2): Set<string> {
+  return new Set(boards.filter((board) => board.directory_featured).slice(0, limit).map((board) => board.id))
+}
+
+export function regionSlug(label: string): string {
+  return label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+/** Region filters for the boards on show, in display order. */
+export function boardRegions(boards: Array<Pick<ApprovedDirectoryBoard, 'public_slug'>>): Array<{ slug: string; label: string }> {
+  const regions = new Map<string, string>()
+  for (const board of boards) {
+    const label = REGION_BY_SLUG[board.public_slug]
+    if (label && !regions.has(regionSlug(label))) regions.set(regionSlug(label), label)
+  }
+  return [...regions].map(([slug, label]) => ({ slug, label }))
+}

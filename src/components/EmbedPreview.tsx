@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, type ReactNode } from 'react'
-import { detectPlatform } from '@/lib/utils'
+import PreviewFallback from '@/components/PreviewFallback'
+import { displayCaption } from '@/lib/utils'
 import { getProxiedImageUrl } from '@/lib/image-proxy'
 
 interface EmbedPreviewProps {
@@ -16,6 +17,10 @@ interface EmbedPreviewProps {
   onImageResolved?: (imageUrl: string) => void
   /** Replaces the built-in placeholder while no image is available. */
   placeholder?: ReactNode
+  /** Place name for the fallback. Without it, the fallback names the source. */
+  placeName?: string | null
+  category?: string | null
+  compact?: boolean
 }
 
 interface OEmbedData {
@@ -37,6 +42,9 @@ export default function EmbedPreview({
   onImageLoad,
   onImageResolved,
   placeholder,
+  placeName,
+  category,
+  compact,
 }: EmbedPreviewProps) {
   const [oembedThumbnail, setOembedThumbnail] = useState<string | null>(null)
   const [fetchedOgImage, setFetchedOgImage] = useState<string | null>(null)
@@ -125,17 +133,11 @@ export default function EmbedPreview({
   const showPlaceholder = !rawImageUrl || !imageUrl
 
   const placeholderContent = (
-    <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <div className="text-gray-400 text-4xl mb-2">
-          {platform === 'TikTok' ? '🎵' : platform === 'Instagram' ? '📷' : platform === 'YouTube' ? '▶️' : platform === 'Facebook' ? '📘' : '🔗'}
-        </div>
-        <p className="text-xs text-gray-500">Preview unavailable</p>
-      </div>
-    </div>
+    <PreviewFallback url={url} label={placeName} category={category} compact={compact} />
   )
 
-  const hasCaption = description && description.trim().length > 0
+  const caption = displayCaption(description)
+  const hasCaption = caption.length > 0
 
   return (
     <div className="w-full h-full flex flex-col">
@@ -169,7 +171,7 @@ export default function EmbedPreview({
       {hasCaption && (
         <div className="flex-shrink-0 px-2 py-1.5 bg-gray-50 border-t border-gray-100 overflow-hidden">
           <p className="text-xs text-gray-500 mb-0.5">Post caption</p>
-          <p className="text-xs text-gray-900 whitespace-pre-wrap line-clamp-3 break-words">{description.trim()}</p>
+          <p className="text-xs text-gray-900 whitespace-pre-wrap line-clamp-3 break-words">{caption}</p>
         </div>
       )}
     </div>
