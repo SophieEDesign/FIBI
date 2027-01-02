@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { getSiteUrl } from '@/lib/utils'
 import Link from 'next/link'
 import SocialAuthButtons from '@/components/SocialAuthButtons'
 import { mergeGuestSavesToAccount } from '@/lib/guest-saves'
@@ -132,16 +131,16 @@ export default function LoginClient() {
           return
         }
 
-        const siteUrl = getSiteUrl()
-        const redirectUrl = `${siteUrl}/auth/callback?type=recovery`
-
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: redirectUrl,
+        const res = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
         })
+        const payload = await res.json().catch(() => ({}))
 
-        if (error) {
-          console.error('Password reset error:', error)
-          setError(error.message || "That didn't work. Try again.")
+        if (!res.ok) {
+          console.error('Password reset error:', payload)
+          setError(typeof payload.error === 'string' ? payload.error : "That didn't work. Try again.")
           setLoading(false)
           return
         }
@@ -155,21 +154,16 @@ export default function LoginClient() {
           return
         }
 
-        const siteUrl = getSiteUrl()
-        const callbackUrl = redirectParam
-          ? `${siteUrl}/auth/callback?next=${encodeURIComponent(redirectParam)}`
-          : `${siteUrl}/auth/callback`
-        const { error } = await supabase.auth.signInWithOtp({
-          email,
-          options: {
-            emailRedirectTo: callbackUrl,
-            shouldCreateUser: true,
-          },
+        const res = await fetch('/api/auth/magic-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, next: redirectParam }),
         })
+        const payload = await res.json().catch(() => ({}))
 
-        if (error) {
-          console.error('Magic link error:', error)
-          setError(error.message || "That didn't work. Try again.")
+        if (!res.ok) {
+          console.error('Magic link error:', payload)
+          setError(typeof payload.error === 'string' ? payload.error : "That didn't work. Try again.")
           setLoading(false)
           return
         }

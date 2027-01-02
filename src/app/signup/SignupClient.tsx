@@ -182,20 +182,15 @@ export default function SignupClient() {
           setError("That didn't work. Try again.")
           return
         }
-        const siteUrl = getSiteUrl()
-        const callbackUrl = redirectParam
-          ? `${siteUrl}/auth/callback?next=${encodeURIComponent(redirectParam)}`
-          : `${siteUrl}/auth/callback`
-        const { error: linkError } = await supabase.auth.signInWithOtp({
-          email: email.trim(),
-          options: {
-            emailRedirectTo: callbackUrl,
-            shouldCreateUser: true,
-          },
+        const res = await fetch('/api/auth/magic-link', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), next: redirectParam }),
         })
-        if (linkError) {
-          console.error('Magic link error:', linkError)
-          setError(linkError.message || "That didn't work. Try again.")
+        const payload = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          console.error('Magic link error:', payload)
+          setError(typeof payload.error === 'string' ? payload.error : "That didn't work. Try again.")
           return
         }
         setSuccessMessage('Check your email for a link to finish creating your account.')

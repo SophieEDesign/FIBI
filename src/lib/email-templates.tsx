@@ -288,7 +288,54 @@ export async function sendPasswordResetEmail({
     subject: 'Reset your FIBI password',
     html,
     from: 'FIBI <hello@fibi.world>',
+    transactional: true,
     skipUnsubscribeHeaders: true,
+    preheader: 'Reset your FIBI password',
+    footerReason: 'This message was sent because a password reset was requested for your FIBI account.',
+  })
+}
+
+export function getMagicLinkEmailTemplate({ loginUrl }: { loginUrl: string }): string {
+  const safeUrl = escapeHtml(loginUrl)
+  return `
+${heading('Sign in to FIBI')}
+${p('Use the button below to open your account.')}
+${emailCtaButtonHtml('Sign in', safeUrl, 'left')}
+${p(
+  `Or copy this link into your browser:<br /><a href="${safeUrl}" style="${emailLinkStyle()}word-break:break-all;">${safeUrl}</a>`,
+  'font-size:14px;color:' + t.textMuted + ';'
+)}
+${p('This link expires shortly. If you didn&apos;t ask for it, you can ignore this email.', 'font-size:14px;')}
+`.trim()
+}
+
+export function getMagicLinkEmailText(loginUrl: string): string {
+  return [
+    'Sign in to FIBI',
+    '',
+    'Use this link to open your account:',
+    loginUrl,
+    '',
+    "This link expires shortly. If you didn't ask for it, you can ignore this email.",
+  ].join('\n')
+}
+
+export async function sendMagicLinkEmail({
+  to,
+  loginUrl,
+}: {
+  to: string | string[]
+  loginUrl: string
+}) {
+  return sendEmail({
+    to,
+    subject: 'Your FIBI sign-in link',
+    html: getMagicLinkEmailTemplate({ loginUrl }),
+    text: getMagicLinkEmailText(loginUrl),
+    from: 'FIBI <hello@fibi.world>',
+    transactional: true,
+    preheader: 'One tap to open your account',
+    footerReason: 'This message was sent because a sign-in link was requested for this address.',
   })
 }
 

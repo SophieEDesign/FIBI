@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
-import type { User } from '@supabase/supabase-js'
+import type { EmailOtpType, User } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import {
   applyCookiesToResponse,
@@ -17,6 +17,20 @@ import {
   GOOGLE_NONCE_COOKIE,
   isExpectedGoogleCredential,
 } from '@/lib/google-sign-in'
+
+const EMAIL_OTP_TYPES = new Set<EmailOtpType>([
+  'signup',
+  'invite',
+  'magiclink',
+  'recovery',
+  'email_change',
+  'email',
+])
+
+function parseEmailOtpType(value: string | null): EmailOtpType | null {
+  if (!value) return null
+  return EMAIL_OTP_TYPES.has(value as EmailOtpType) ? (value as EmailOtpType) : null
+}
 
 /**
  * Prefer the request URL origin (www.fibi.world vs fibi.world).
@@ -147,6 +161,32 @@ export async function GET(request: NextRequest) {
     const loginUrl = new URL('/login', origin)
     loginUrl.searchParams.set('error', 'auth_failed')
     loginUrl.searchParams.set('error_description', 'Auth is not configured')
+    return NextResponse.redirect(loginUrl)
+  }
+
+  const tokenHash = requestUrl.searchParams.get('token_hash')
+  const otpType = parseEmailOtpType(type)
+  if (tokenHash && otpType) {
+    const client = createCallbackClient(request, supabaseUrl, supabaseKey)
+    const { error, data } = await client.supabase.auth.verifyOtp({
+      type: otpType,
+      token_hash: tokenHash,
+    })
+
+    if (!error && data.session) {
+      if (otpType === 'recovery') {
+        const resetUrl = new URL('/reset-password', origin)
+        return client.withSession(NextResponse.redirect(resetUrl))
+      }
+      return finishSignIn(request, client, data.session.user, origin, nextParam)
+    }
+
+    console.error('Auth callback token verify failed:', error?.message || 'no session')
+    const loginUrl = loginFallback()
+    loginUrl.searchParams.set('error', 'auth_failed')
+    if (error?.message) {
+      loginUrl.searchParams.set('error_description', error.message)
+    }
     return NextResponse.redirect(loginUrl)
   }
 
